@@ -41360,7 +41360,7 @@
     "/case/intake/draft": {
       "post": {
         "operationId": "draftCaseIntake",
-        "summary": "Sends the member's own description, with known names and number-shaped data masked, to the extraction model and answers a draft of guided answers to review; nothing of the text is stored. 10 per account per day and 3 per minute (429 rate_limited); 404 not_found outside a case; 502 intake_unparsable or intake_failed; 503 intake_unavailable when no model can be reached; 504 intake_timeout",
+        "summary": "Sends the member's own description, with known names and number-shaped data masked, to the extraction model and answers a draft of guided answers to review; this route stores nothing of the text or the reply. 10 per account per day and 3 per minute (429 rate_limited); 404 not_found outside a case; 502 intake_unparsable or intake_failed; 503 intake_unavailable when no model can be reached; 504 intake_timeout",
         "requestBody": {
           "required": true,
           "content": {
@@ -44796,6 +44796,245 @@
                     "moves",
                     "unplanned",
                     "totals"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/case/brief": {
+      "get": {
+        "operationId": "getFamilyBrief",
+        "summary": "The caller's own family brief, or null; 404 not_found outside a case",
+        "responses": {
+          "200": {
+            "description": "The caller's family brief",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brief": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "brief"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "writeFamilyBrief",
+        "summary": "Replaces the caller's family brief and answers it; counts as a case write (429 rate_limited); 404 not_found outside a case",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The caller's family brief",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brief": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "brief"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteFamilyBrief",
+        "summary": "Deletes the caller's family brief, if any, and answers null; counts as a case write (429 rate_limited); 404 not_found outside a case",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The caller's family brief",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brief": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "maxLength": 4000
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "updatedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "brief"
                   ]
                 }
               }

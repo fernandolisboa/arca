@@ -119,6 +119,8 @@ export type {
   FamilyPlan,
   PlannedMove,
   WriteFamilyPlanRequest,
+  FamilyBrief,
+  WriteFamilyBriefRequest,
   WriteComparisonPreferencesRequest,
   SuggestedCriteria,
   UpdateProgress,

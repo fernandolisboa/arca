@@ -640,6 +640,54 @@ export const comparisonPreferences = cases.table(
 );
 
 /**
+ * One member's family brief (ADR-0043): their own text about the family and what it wants. Only
+ * its author reads, writes or deletes it; no other member and no admin sees it. It is under
+ * row-level security rather than vault encryption, because the API reads it to send a masked copy
+ * to the model when its author asks. Deleted with the membership, or by erasure.
+ */
+export const familyBrief = cases.table(
+  'family_brief',
+  {
+    accountId: uuid('account_id').primaryKey(),
+    caseId: uuid('case_id').notNull(),
+    text: text('text').notNull(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    // A member who leaves takes their brief with them.
+    foreignKey({
+      name: 'family_brief_member_fkey',
+      columns: [table.caseId, table.accountId],
+      foreignColumns: [member.caseId, member.accountId],
+    }).onDelete('cascade'),
+    // The intake's cap (spec 0008, R3); the API holds the NFKC form to it too.
+    check('family_brief_text_length', sql`char_length(${table.text}) BETWEEN 1 AND 4000`),
+    pgPolicy('family_brief_select_own', {
+      for: 'select',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+    }),
+    pgPolicy('family_brief_insert_own', {
+      for: 'insert',
+      to: 'app_api',
+      withCheck: sql`${isIdentity(table.accountId)} AND ${isMember(table.caseId)}`,
+    }),
+    pgPolicy('family_brief_update_own', {
+      for: 'update',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+      withCheck: isIdentity(table.accountId),
+    }),
+    pgPolicy('family_brief_delete_own', {
+      for: 'delete',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+    }),
+    ...erasedByJobs('family_brief', table.accountId),
+  ],
+);
+
+/**
  * One move of the family plan (ADR-0040): in a stage, a member of the case applies for a route as
  * principal. Every member of the case reads and writes the plan, which holds no facts about
  * anyone; a write replaces the whole plan. Deleting the principal deletes the move.

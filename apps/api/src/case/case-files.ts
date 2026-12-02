@@ -5,6 +5,7 @@ import type {
   CasePlayback,
   CaseQuestions,
   CaseView,
+  FamilyBrief,
   HandOverCasePersonRequest,
   ReportRuleRequest,
   SetChecklistMarkRequest,
@@ -76,6 +77,7 @@ import { type CaseEvaluationsView, caseEvaluations } from './evaluations.js';
 import { type RouteDocumentsView, type SeenMark, caseRouteDocuments } from './route-documents.js';
 import { caseRecognitionHolders } from './recognition.js';
 import { casePlayback } from './playback.js';
+import { deleteBrief, readBrief, saveBrief } from './brief.js';
 import {
   type FamilyPlanView,
   familyPlan,
@@ -230,6 +232,12 @@ export interface CaseFiles {
   readonly plan: (accountId: string) => Promise<FamilyPlanView | null>;
   /** Replaces the case's family plan; `case_invalid` when it names what the case does not hold. */
   readonly writePlan: (accountId: string, request: WriteFamilyPlanRequest) => Promise<PlanWritten>;
+  /** The viewer's own family brief (ADR-0043); null outside a case. */
+  readonly brief: (accountId: string) => Promise<FamilyBrief | null>;
+  /** Replaces the viewer's family brief; null outside a case. */
+  readonly writeBrief: (accountId: string, text: string) => Promise<FamilyBrief | null>;
+  /** Deletes the viewer's family brief, if any; null outside a case. */
+  readonly deleteBrief: (accountId: string) => Promise<FamilyBrief | null>;
   /** Deletes the account's member row, and with it every person it keeps. */
   readonly leave: (accountId: string) => Promise<'left' | 'not_found'>;
 }
@@ -1059,6 +1067,26 @@ export function createCaseFiles({
       );
       return written ?? { ok: false, reason: 'not_found' };
     },
+
+    brief: (accountId) =>
+      withIdentity(db(), { accountId }, async (tx) =>
+        (await memberCase(tx, accountId)) === undefined ? null : readBrief(tx, accountId),
+      ),
+
+    writeBrief: (accountId, text) =>
+      withIdentity(db(), { accountId }, async (tx) => {
+        const caseId = await memberCase(tx, accountId);
+        if (caseId === undefined) return null;
+        await saveBrief(tx, accountId, caseId, text);
+        return readBrief(tx, accountId);
+      }),
+
+    deleteBrief: (accountId) =>
+      withIdentity(db(), { accountId }, async (tx) => {
+        if ((await memberCase(tx, accountId)) === undefined) return null;
+        await deleteBrief(tx, accountId);
+        return { brief: null };
+      }),
 
     plan: async (accountId) => {
       const [states, { catalog }] = await Promise.all([evaluation.states(), evaluation.rules()]);

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import {
   caseQuery,
   caseQuestionsQuery,
+  familyBriefQuery,
   healthQuery,
   knowledgeVersionsQuery,
   recoveryKitQuery,
@@ -27,7 +28,7 @@ const cardLink = `${textLinkClass} mt-auto`;
 const noticeLink = `${textLinkClass} text-warn-ink decoration-warn-ink`;
 
 const nextLinks = {
-  family: '/family',
+  family: '/family/intake',
   questions: '/family/questions',
   routes: '/family/results',
 } as const satisfies Record<Stage, string>;
@@ -87,26 +88,75 @@ function SignedOut() {
   );
 }
 
-/** The signed-in, confirmed home. */
+/**
+ * The signed-in, confirmed home. The family brief leads (ADR-0043): until the viewer saves one,
+ * telling the family's story is the first call to action, and the questionnaire and the routes
+ * follow with less emphasis.
+ */
 function Overview({ admin }: { readonly admin: boolean }) {
   const familyCase = useQuery(caseQuery);
   const view = familyCase.data?.case;
-  const questions = useQuery({
-    ...caseQuestionsQuery,
-    enabled: view !== undefined && view !== null,
-  });
+  const inCase = view !== undefined && view !== null;
+  const questions = useQuery({ ...caseQuestionsQuery, enabled: inCase });
+  const brief = useQuery({ ...familyBriefQuery, enabled: inCase });
+  const saved = brief.data?.brief;
   const name = view?.people.find((person) => person.id === view.me)?.displayName;
-  const step = view === undefined ? undefined : nextStep(view, questions.data);
+  // Until the brief is read, the stage would guess; a failed read counts as none saved.
+  const briefKnown = !inCase || saved !== undefined || brief.isError;
+  const step =
+    view === undefined || !briefKnown
+      ? undefined
+      : nextStep(view, questions.data, saved !== undefined && saved !== null);
+  const briefFirst = step !== undefined && step.stage !== 'family' && inCase && !saved;
   return (
     <>
       <Greeting name={name} lead={step?.stage} />
-      {step !== undefined && <NextStepCard step={step} />}
+      {briefFirst && <BriefCallCard />}
+      {step !== undefined && <NextStepCard step={step} inCase={inCase} quiet={briefFirst} />}
       <Shortcuts>
+        {saved !== undefined && saved !== null && <BriefCard updatedAt={saved.updatedAt} />}
         <VaultCard />
         <FamilyCard view={view} />
         {admin && <RulesCard />}
       </Shortcuts>
     </>
+  );
+}
+
+/** The call to tell the family's story, for a case that moved on without a brief. */
+function BriefCallCard() {
+  const { t } = useTranslation();
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId} className={`${card} flex flex-col gap-3 p-6 sm:p-8`}>
+      <p className="text-small font-semibold tracking-wide text-accent uppercase">
+        {t('home.brief.kicker')}
+      </p>
+      <h3 id={titleId} className="font-display text-page-title tracking-tight">
+        {t('home.brief.callTitle')}
+      </h3>
+      <p className="max-w-2xl text-muted">{t('home.brief.callBody')}</p>
+      <Link to="/family/intake" className={`${primaryLink} mt-3`}>
+        {t('home.brief.write')}
+        <Icon name="next" size={18} />
+      </Link>
+    </section>
+  );
+}
+
+/** The saved brief, among the shortcuts, to read again and edit. */
+function BriefCard({ updatedAt }: { readonly updatedAt: string }) {
+  const { t } = useTranslation();
+  const when = useDateFormat();
+  return (
+    <ShortcutCard icon="list" title={t('home.brief.title')}>
+      <p className="text-muted">
+        {t('home.brief.updated', { when: when.format(new Date(updatedAt)) })}
+      </p>
+      <Link to="/family/intake" className={cardLink}>
+        {t('home.brief.edit')}
+      </Link>
+    </ShortcutCard>
   );
 }
 
@@ -152,10 +202,21 @@ function Greeting({
   );
 }
 
-function NextStepCard({ step }: { readonly step: NextStep }) {
+function NextStepCard({
+  step,
+  inCase,
+  quiet,
+}: {
+  readonly step: NextStep;
+  readonly inCase: boolean;
+  /** The brief's call leads, so this step's action steps back. */
+  readonly quiet: boolean;
+}) {
   const { t } = useTranslation();
   const current = stages.indexOf(step.stage);
   const titleId = useId();
+  // Before the case exists, the first step is starting it; inside one, telling the story.
+  const key = step.stage === 'family' && !inCase ? 'start' : step.stage;
   return (
     <section
       aria-labelledby={titleId}
@@ -166,13 +227,16 @@ function NextStepCard({ step }: { readonly step: NextStep }) {
           {t('home.nextStep')}
         </p>
         <h3 id={titleId} className="font-display text-page-title tracking-tight">
-          {t(`home.next.${step.stage}.title`)}
+          {t(`home.next.${key}.title`)}
         </h3>
         <p className="max-w-xl text-muted">
-          {t(`home.next.${step.stage}.body`, { left: step.total - step.answered })}
+          {t(`home.next.${key}.body`, { left: step.total - step.answered })}
         </p>
-        <Link to={nextLinks[step.stage]} className={`${primaryLink} mt-3`}>
-          {t(`home.next.${step.stage}.action`)}
+        <Link
+          to={inCase ? nextLinks[step.stage] : '/family'}
+          className={`${quiet ? buttonClass('secondary') : buttonClass('primary')} mt-3 self-start`}
+        >
+          {t(`home.next.${key}.action`)}
           <Icon name="next" size={18} />
         </Link>
       </div>

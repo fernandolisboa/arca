@@ -716,17 +716,18 @@ export const leaveCaseAction = { action: leaveCase.operationId, targets: [] };
 /** The most a member may write for one draft (spec 0008, R3). */
 export const maxIntakeTextLength = 4_000;
 
-export const CaseIntakeDraftRequest = z.strictObject({
-  text: z
-    .string()
-    .trim()
-    .min(1)
-    .max(maxIntakeTextLength)
-    // Masking normalizes to NFKC, which can grow a text many times over (U+FDFA is 18 letters).
-    .refine((text) => text.normalize('NFKC').length <= maxIntakeTextLength, {
-      message: `At most ${String(maxIntakeTextLength)} characters`,
-    }),
-});
+/** A member's own text about the family, as the intake draft and the family brief take it. */
+export const intakeTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(maxIntakeTextLength)
+  // Masking normalizes to NFKC, which can grow a text many times over (U+FDFA is 18 letters).
+  .refine((text) => text.normalize('NFKC').length <= maxIntakeTextLength, {
+    message: `At most ${String(maxIntakeTextLength)} characters`,
+  });
+
+export const CaseIntakeDraftRequest = z.strictObject({ text: intakeTextSchema });
 export type CaseIntakeDraftRequest = z.infer<typeof CaseIntakeDraftRequest>;
 
 /**
@@ -743,7 +744,7 @@ export const draftCaseIntake = {
   path: '/case/intake/draft',
   operationId: 'draftCaseIntake',
   summary:
-    "Sends the member's own description, with known names and number-shaped data masked, to the extraction model and answers a draft of guided answers to review; nothing of the text is stored. 10 per account per day and 3 per minute (429 rate_limited); 404 not_found outside a case; 502 intake_unparsable or intake_failed; 503 intake_unavailable when no model can be reached; 504 intake_timeout",
+    "Sends the member's own description, with known names and number-shaped data masked, to the extraction model and answers a draft of guided answers to review; this route stores nothing of the text or the reply. 10 per account per day and 3 per minute (429 rate_limited); 404 not_found outside a case; 502 intake_unparsable or intake_failed; 503 intake_unavailable when no model can be reached; 504 intake_timeout",
   body: CaseIntakeDraftRequest,
   response: { description: 'The proposed draft', schema: CaseIntakeDraftResponse },
 } as const satisfies RouteDefinition<typeof CaseIntakeDraftResponse>;

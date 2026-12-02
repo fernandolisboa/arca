@@ -51,6 +51,8 @@ import {
   DestinationComparison,
   FamilyPlan,
   planRoutes,
+  FamilyBrief,
+  briefRoutes,
   adminRoutes,
   caseRoutes,
   comparisonRoutes,
@@ -1538,6 +1540,26 @@ export function createApp({
     return outcome.reason === 'not_found'
       ? fail(c, 'not_found', 404)
       : fail(c, outcome.reason, 409);
+  });
+  v1.openapi(openApiRoutes.getFamilyBrief, async (c) => {
+    const account = await caseAccount(c, false);
+    if ('refused' in account) return account.refused;
+    const brief = await account.cases.brief(account.current.accountId);
+    return brief === null ? fail(c, 'not_found', 404) : c.json(FamilyBrief.parse(brief), 200);
+  });
+  v1.openapi(openApiRoutes.writeFamilyBrief, async (c) => {
+    const account = await caseAccount(c, 'write');
+    if ('refused' in account) return account.refused;
+    const { text } = briefRoutes.writeFamilyBrief.body.parse(await c.req.json());
+    const brief = await account.cases.writeBrief(account.current.accountId, text);
+    return brief === null ? fail(c, 'not_found', 404) : c.json(FamilyBrief.parse(brief), 200);
+  });
+  v1.openapi(openApiRoutes.deleteFamilyBrief, async (c) => {
+    const account = await caseAccount(c, 'write');
+    if ('refused' in account) return account.refused;
+    briefRoutes.deleteFamilyBrief.body.parse(await c.req.json());
+    const brief = await account.cases.deleteBrief(account.current.accountId);
+    return brief === null ? fail(c, 'not_found', 404) : c.json(FamilyBrief.parse(brief), 200);
   });
   v1.openapi(openApiRoutes.getDepartureChecklists, async (c) => {
     if ((await signedIn(c)) === null) return unauthorized(c);
