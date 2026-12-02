@@ -237,10 +237,13 @@ const bareScale =
  * an abbreviation not listed still makes the figure unstated.
  */
 const scaleLike =
-  /^[\s\u00a0]*(?!(?:de|do|da|dos|das|e|é|a|à|ao|o|os|as|em|na|no|nas|nos|ou|um|que|se|com|sem|já|há|até|pra|and|or|to|of|in|on|is|are|for|the|per|por|at)(?![\p{L}\p{N}]))(?:\p{L}{1,3}(?![\p{L}\p{N}])|(?:tri|trilh|trillion|quadrilh|quadrillion|lakh|crore|centena|dezena|década|decada|decade|hundred|dozen|dúzia|duzia|vezes|times|x(?![\p{L}])))/iu;
+  /^[\s\u00a0]*[-.(]?[\s\u00a0]*(?!(?:de|do|da|dos|das|e|é|a|à|ao|o|os|as|em|na|no|nas|nos|ou|um|que|se|com|sem|já|há|até|pra|ano|mês|mes|dia|and|or|to|of|in|on|is|are|for|the|per|por|at|day|eur|usd|brl|gbp|aud|jpy|ars|clp|uyu|pyg|dkk|czk|isk|gel|ils)(?![\p{L}\p{N}]))(?:\p{L}{1,3}(?![\p{L}\p{N}])|(?:tri|trilh|trili|trillion|quadrilh|quadrillion|bili|milhar|thousands|grand|lakh|crore|centena|dezena|década|decada|decade|hundred|dozen|dúzia|duzia|vezes|times|x(?![\p{L}])))/iu;
 
-/** A thousands mark other than a dot, a comma or a space, which splits a figure into pieces. */
-const otherGrouping = /\p{N}[\u2019\u2018\u02bc\u00b7_'\u00b4`]\p{N}/u;
+/**
+ * A thousands mark other than a dot, a comma or a space, or an exponent or a product, any of which
+ * splits a figure into pieces each stated alone.
+ */
+const otherGrouping = /\p{N}[\u2019\u2018\u02bc\u00b7_'\u00b4`eE^\u00d7x]\p{N}/u;
 
 /** One separator before exactly three digits: a decimal in the locale, a thousand elsewhere. */
 const ambiguousMark = /^\p{N}{1,3}[.,]\p{N}{3}$/u;
