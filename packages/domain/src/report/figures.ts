@@ -7,6 +7,12 @@ import {
 } from '../quote-check/values.js';
 
 /**
+ * A visa code such as `D2`, `EB-5` or `H-1B`: one or two capitals, one or two digits, a capital
+ * after; short enough that no amount ("EUR500000") passes as one. Its digits state no number.
+ */
+export const visaCode = /(?<![\p{L}\p{N}])\p{Lu}{1,2}-?\p{N}{1,2}\p{Lu}?(?![\p{L}\p{N}])/gu;
+
+/**
  * How the report check reads the figures a model writes (CLAUDE.md rule 3): each figure once, in
  * the report's locale, so "10.000" in Portuguese is ten thousand and never also ten; a figure
  * before a scale word only as the scaled amount; and a number written in words before a unit or
@@ -74,9 +80,12 @@ const numberWords = [
   'quatorze',
   'quinze',
   'dezesseis',
+  'dezasseis',
   'dezessete',
+  'dezassete',
   'dezoito',
   'dezenove',
+  'dezanove',
   'vinte',
   'trinta',
   'quarenta',
@@ -142,8 +151,25 @@ const units = [
   'semanas?',
   'horas?',
   'euros?',
-  'dólares',
-  'dolares',
+  'dólar(?:es)?',
+  'dolar(?:es)?',
+  'usd',
+  'eur',
+  'brl',
+  'gbp',
+  'aud',
+  'jpy',
+  'ars',
+  'clp',
+  'uyu',
+  'pyg',
+  'dkk',
+  'czk',
+  'isk',
+  'gel',
+  'ils',
+  'dúzias?',
+  'duzias?',
   'reais',
   'real',
   'libras?',
@@ -151,6 +177,8 @@ const units = [
   'pesos?',
   'por cento',
   'pontos?',
+  'salários?',
+  'vezes',
   'mil',
   'milh(?:ão|ões|ao|oes)',
   'bilh(?:ão|ões|ao|oes)',
@@ -162,16 +190,37 @@ const units = [
   'dollars?',
   'pounds?',
   'percent',
+  'per cent',
+  '%',
+  'dozens?',
   'points?',
+  'wages?',
+  'salar(?:y|ies)',
+  'times',
   'thousand',
   'millions?',
   'billions?',
   'hundred',
 ];
 
-/** A number in words right before a unit or a scale word: "três anos", "quinhentos mil". */
+/** A number in words right before a unit or a scale word: "três anos", "five-year". */
 const spelledAmount = new RegExp(
-  `(?<![\\p{L}])(?:${numberWords.join('|')})[\\s\\u00a0]+(?:${units.join('|')})(?![\\p{L}])`,
+  `(?<![\\p{L}])(?:${numberWords.join('|')})[\\s\\u00a0-]*(?:${units.join('|')})(?![\\p{L}])`,
+  'iu',
+);
+
+/** The number words other than the articles "um", "uma" and "one". */
+const countingWords = numberWords.filter((word) => !['um', 'uma', 'one'].includes(word));
+
+/** A bound written in words: "menores de dezoito", "acima de dez", "under eighteen". */
+const spelledBound = new RegExp(
+  `(?<![\\p{L}])(?:(?:menores|maiores|acima|abaixo|mais|menos|até)[\\s\\u00a0]+de|under|over|above|below)[\\s\\u00a0]+(?:${countingWords.join('|')})(?![\\p{L}])`,
+  'iu',
+);
+
+/** Any number in words other than the article "um", "uma" or "one". */
+export const spelledNumber = new RegExp(
+  `(?<![\\p{L}])(?:${countingWords.join('|')})(?![\\p{L}])`,
   'iu',
 );
 
@@ -180,18 +229,40 @@ const bareScale =
   /(?<![\p{N}][\s\u00a0]{0,3})(?<![\p{L}])(?:mil|milh(?:ão|ões|ao|oes)|bilh(?:ão|ões|ao|oes)|thousand|millions?|billions?)(?![\p{L}])/iu;
 
 /**
+ * A word after a figure that may scale it: any of one to three letters, such as "M", "bn" or
+ * "tri", other than a few connectives, and the longer scale and multiple words; fail-closed, so
+ * an abbreviation not listed still makes the figure unstated.
+ */
+const scaleLike =
+  /^[\s\u00a0]*(?!(?:de|do|da|dos|das|e|é|a|à|ao|o|os|as|em|na|no|nas|nos|ou|um|que|se|com|sem|já|há|até|pra|and|or|to|of|in|on|is|are|for|the|per|por|at)(?![\p{L}\p{N}]))(?:\p{L}{1,3}(?![\p{L}\p{N}])|(?:tri|trilh|trillion|quadrilh|quadrillion|lakh|crore|centena|dezena|década|decada|decade|hundred|dozen|dúzia|duzia|vezes|times|x(?![\p{L}])))/iu;
+
+/** A thousands mark other than a dot, a comma or a space, which splits a figure into pieces. */
+const otherGrouping = /\p{N}[\u2019\u2018\u02bc\u00b7_'\u00b4`]\p{N}/u;
+
+/** One separator before exactly three digits: a decimal in the locale, a thousand elsewhere. */
+const ambiguousMark = /^\p{N}{1,3}[.,]\p{N}{3}$/u;
+
+/**
  * Whether every figure a text writes is one the input states, read once in the locale and, before
  * a scale word, only as the scaled amount; and whether it writes no amount or duration in words.
  * Digits other than 0 to 9 fail it, so a figure cannot hide in another script.
  */
 export function figuresStated(text: string, numbers: ReadonlySet<string>, locale: string): boolean {
   if (/[^0-9]/u.test((text.match(/\p{Nd}/gu) ?? []).join(''))) return false;
-  if (spelledAmount.test(text) || bareScale.test(text)) return false;
+  if (
+    [spelledAmount, spelledBound, bareScale, otherGrouping].some((pattern) => pattern.test(text))
+  ) {
+    return false;
+  }
   const mark = decimalMark(locale);
   return figureTokens(text).every(({ token, end }) => {
-    const readings = localeReadings(token, mark);
-    if (readings === undefined) return false;
     const zeros = scaleAfter(text, end);
+    if (zeros === undefined && scaleLike.test(text.slice(end, end + 24))) return false;
+    // "10,000" in Portuguese or "1.500" in English: stated only if both readings are.
+    const both =
+      ambiguousMark.test(token) && token.includes(mark) ? [readToken(token, undefined)] : [];
+    const readings = localeReadings(token, mark)?.concat(both.flatMap((read) => read ?? []));
+    if (readings === undefined || both.includes(undefined)) return false;
     return readings.every((read) => numbers.has(zeros === undefined ? read : shifted(read, zeros)));
   });
 }

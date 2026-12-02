@@ -26,6 +26,8 @@ export const sharedNamePlaceholder = '[nome]';
 
 /** A known person's placeholder, `[P1]`, `[P2]` … in the order given. */
 export const placeholderPattern = /\[P[0-9]{1,3}\]/u;
+/** Every placeholder in a text. */
+export const anyPlaceholder = new RegExp(placeholderPattern.source, 'gu');
 
 /** Each person's placeholder, in the order given: what a model reads in place of their name. */
 export function personPlaceholders(ids: readonly string[]): ReadonlyMap<string, string> {

@@ -2,15 +2,18 @@ import {
   calendarDateSchema,
   caseIntakeDraftSchema,
   costTotalSchema,
+  originalTitleSchema,
+  shownRouteSchema,
+  shownSourcesSchema,
+  shownTitleSchema,
+  unitsMoneySchema,
   shownRouteResultSchema,
   plainSourceSchema,
   tagSchema,
   countryCodeSchema,
-  decimalSchema,
   durationSchema,
   routeIdSchema,
   slugSchema,
-  sourceSchema,
   displayNameSchema,
   isNewReference,
   maxCaseMembers,
@@ -362,15 +365,6 @@ export const getCasePlayback = {
   response: { description: 'The case read back', schema: CasePlayback },
 } as const satisfies RouteDefinition<typeof CasePlayback>;
 
-const currency = z.string().regex(/^[A-Z]{3}$/);
-const unitsMoney = z.object({ amount: decimalSchema, currency });
-const sources = z.array(sourceSchema).max(50);
-/** A version's title, in the screen's language when it has a translation (ADR-0037). */
-const shownText = z.string().max(400);
-/** The version's own English title, given only when the shown one is a translation. */
-const originalText = z.string().max(200).nullable();
-
-/** A cost per currency, summed in code: what certainly applies, and what may on top. */
 export const CostTotal = costTotalSchema;
 
 /** One route for one principal, as `shownRouteResult` in the domain lays it out (spec 0007, R6). */
@@ -415,7 +409,7 @@ export const DocumentGuideView = z.object({
     .max(2000)
     .nullable(),
   /** In the issuing country's currency, as units. */
-  cost: z.object({ min: unitsMoney, max: unitsMoney }).nullable(),
+  cost: z.object({ min: unitsMoneySchema, max: unitsMoneySchema }).nullable(),
   leadTime: z
     .object({ min: durationSchema, max: durationSchema, businessDays: z.boolean() })
     .nullable(),
@@ -436,8 +430,8 @@ export type ChecklistMarkView = z.infer<typeof ChecklistMarkView>;
 /** One document a route version asks for, as it reads for one person or for the unit. */
 export const DocumentItemView = z.object({
   documentId: slugSchema,
-  title: shownText,
-  original: originalText,
+  title: shownTitleSchema,
+  original: originalTitleSchema,
   /** The open document kind the guides share, such as `birth_certificate`. */
   kind: tagSchema,
   /** `unknown` when its condition reads a fact the viewer's case lacks: "may apply". */
@@ -446,9 +440,9 @@ export const DocumentItemView = z.object({
   apostille: z.boolean().nullable(),
   translation: tagSchema.nullable(),
   validity: durationSchema.nullable(),
-  note: shownText.nullable(),
-  noteOriginal: originalText,
-  sources,
+  note: shownTitleSchema.nullable(),
+  noteOriginal: originalTitleSchema,
+  sources: shownSourcesSchema,
   /** For an item that may apply, the questions that would settle it. */
   dependsOn,
   /** Empty when no guide covers the kind for the person's citizenships. */
@@ -482,8 +476,8 @@ const NoLongerAsked = z
       personId: z.uuid(),
       documentId: slugSchema,
       /** From the newest earlier version that listed it; null when none did. */
-      title: shownText.nullable(),
-      original: originalText,
+      title: shownTitleSchema.nullable(),
+      original: originalTitleSchema,
       /** The viewer keeps the person, so may take the mark off. */
       editable: z.boolean(),
       mark: ChecklistMarkView,
@@ -496,9 +490,7 @@ export const RouteDocuments = z.object({
   principalId: z.uuid(),
   /** The version in effect: active, waiting for activation (ADR-0014), or none. */
   status: z.enum(['active', 'pending_activation', 'unavailable']),
-  route: z
-    .object({ title: shownText, original: originalText, country: countryCodeSchema })
-    .nullable(),
+  route: shownRouteSchema,
   version: z.object({ number: z.int().min(1) }).nullable(),
   newerProposedVersion: z.object({ number: z.int().min(1), from: calendarDateSchema }).nullable(),
   /**

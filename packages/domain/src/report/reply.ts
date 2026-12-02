@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { countryCodeSchema } from '../case/snapshot.js';
 import { type PlanMove, maxPlanMoves, sameApplication, validMove } from '../plan/family-plan.js';
+import { placeholderPattern } from '../intake/mask.js';
 import { routeIdSchema } from '../rules/route-version.js';
 import { slugSchema } from '../rules/expression.js';
-import { figuresStated } from './figures.js';
+import { figuresStated, spelledNumber, visaCode } from './figures.js';
 import { type ReportBounds, digestItemList } from './input.js';
 
 /**
- * What the report writer answers : a closed schema of plain texts, references to what
+ * What the report writer answers: a closed schema of plain texts, references to what
  * it was sent and nothing else. It never states a status, an amount or a rule: code joins those
  * from the engine. Every text is untrusted and checked by {@link checkReply}.
  */
@@ -18,8 +19,12 @@ export const maxOpenPoints = 5;
 export const maxLeads = 5;
 export const maxArguments = 8;
 export const maxSetAside = 20;
+/** The longest text a reply holds, before the document puts names in. */
+export const maxReplyText = 800;
+/** The most placeholders one text may hold, so its names fit the document's bound. */
+export const maxPlaceholdersPerText = 8;
 
-const placeholderSchema = z.string().regex(/^\[P[0-9]{1,3}\]$/);
+const placeholderSchema = z.string().regex(new RegExp(`^${placeholderPattern.source}$`, 'u'));
 const text = (max: number) => z.string().min(1).max(max);
 
 /** An argument: a pro, a con, a point of attention or a reason, with the rule items it rests on. */
@@ -50,7 +55,7 @@ export const reportReplySchema = z.strictObject({
     .array(
       z.strictObject({
         title: text(120),
-        summary: text(800),
+        summary: text(maxReplyText),
         moves: z
           .array(
             z.strictObject({
@@ -147,22 +152,30 @@ const linkPatterns = [
   /\]\(/u,
   /!\[/u,
   /[<>]/u,
-  // A bare host such as `gov.example.pt` or `EVIL.COM`: labels ending in a letters-only one.
-  /(?:^|[^\p{L}\p{N}.-])(?:[\p{L}\p{N}-]+\.)+[a-z]{2,24}(?![\p{L}\p{N}])/iu,
+  // A bare host such as `gov.example.pt`, `EVIL.COM`, `...evil.com` or `пример.рф`: labels
+  // ending in a letters-only one.
+  /(?<![\p{L}\p{N}-])(?:[\p{L}\p{N}-]+\.)+\p{L}{2,24}(?![\p{L}\p{N}])/u,
 ];
 
-/** Control and format characters, such as a bidi override, which can reorder what a reader sees. */
-const invisible = /[\p{Cc}\p{Cf}]/u;
+/**
+ * Control, format and ignorable characters, such as a bidi override, which can reorder what a
+ * reader sees, or a variation selector, which can hide text.
+ */
+const invisible = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u;
 
 /**
- * Every string of a reply in NFKC, with look-alike full stops as dots, so full-width digits and
- * letters and an ideographic dot are checked as what they look like, and stored so.
+ * Every string of a reply in NFKC, with look-alike full stops as dots and line breaks and tabs as
+ * spaces, so full-width digits and letters and an ideographic dot are checked as what they look
+ * like, and stored so.
  */
 function normalized(reply: unknown): unknown {
   try {
     return JSON.parse(JSON.stringify(reply), (_key, value: unknown) =>
       typeof value === 'string'
-        ? value.normalize('NFKC').replace(/[\u3002\uff0e\uff61\u2024]/gu, '.')
+        ? value
+            .normalize('NFKC')
+            .replace(/[\u3002\uff0e\uff61\u2024]/gu, '.')
+            .replace(/[\r\n\t]+/gu, ' ')
         : value,
     ) as unknown;
   } catch {
@@ -173,19 +186,27 @@ function normalized(reply: unknown): unknown {
 /** Whether a text is safe to show: no link of any kind, nothing invisible, only placeholders sent. */
 function plainText(text: string, bounds: ReportBounds): boolean {
   if (invisible.test(text) || linkPatterns.some((pattern) => pattern.test(text))) return false;
-  return [...text.matchAll(anyBracket)].every(([token]) => bounds.placeholders.has(token));
+  const tokens = [...text.matchAll(anyBracket)];
+  return (
+    tokens.length <= maxPlaceholdersPerText &&
+    tokens.every(([token]) => bounds.placeholders.has(token))
+  );
 }
 
 /** A text the report may show: plain, and with only figures the input states. */
 function shownText(text: string, bounds: ReportBounds): boolean {
   return (
     plainText(text, bounds) &&
-    figuresStated(text.replace(anyBracket, ' '), bounds.numbers, bounds.locale)
+    figuresStated(
+      text.replace(anyBracket, ' ').replace(visaCode, ' '),
+      bounds.numbers,
+      bounds.locale,
+    )
   );
 }
 
 /**
- * Checks a reply against what its call sent . A text with a link, an unknown
+ * Checks a reply against what its call sent. A text with a link, an unknown
  * placeholder or a figure the input does not state, a reference to a route, item, person or
  * aspiration the call did not send, and a move the family plan's rules refuse are each dropped as
  * an item and counted. A strategy left with no move, a recommended strategy dropped, or a reply
@@ -303,17 +324,11 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
   };
 }
 
-/**
- * A visa code such as `D2`, `EB-5` or `H-1B`: one or two capitals, one or two digits, a capital
- * after; short enough that no amount ("EUR500000") passes as one.
- */
-const visaCode = /(?<![\p{L}\p{N}])\p{Lu}{1,2}-?\p{N}{1,2}\p{Lu}?(?![\p{L}\p{N}])/gu;
-
 const noNumbers: ReadonlySet<string> = new Set();
 
 /**
  * A lead names a visa to research and why, with no requirement, amount or deadline: its name holds
- * figures only inside a visa code, and its reason holds none, in digits or in words.
+ * figures only inside a visa code, and its reason holds none, in digits or in words, beyond "um".
  */
 function leadShown(
   { name, reason }: { readonly name: string; readonly reason: string },
@@ -324,7 +339,9 @@ function leadShown(
     plainText(name, bounds) &&
     plainText(reason, bounds) &&
     figuresStated(bare(name).replace(visaCode, ' '), noNumbers, bounds.locale) &&
-    figuresStated(bare(reason), noNumbers, bounds.locale)
+    figuresStated(bare(reason), noNumbers, bounds.locale) &&
+    !spelledNumber.test(name) &&
+    !spelledNumber.test(reason)
   );
 }
 

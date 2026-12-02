@@ -9,9 +9,10 @@ import {
   listProgress,
   routeDocuments,
   routeProgress,
+  translatedTitle,
   unitsAmount,
 } from '@arca/domain';
-import { translatedText, viewedSnapshot } from './case-snapshot.js';
+import { viewedSnapshot } from './case-snapshot.js';
 import type { EvaluationSettings } from './evaluations.js';
 import type { CaseRows } from './view.js';
 
@@ -68,7 +69,7 @@ export function caseRouteDocuments(
     };
   }
   const { entry, checklist, newerProposedVersion } = selected;
-  const translated = translatedText(texts, routeId);
+  const translated = translatedTitle(texts, routeId);
   const title = translated(entry.version.title);
   const citizenships = new Map(
     snapshot.people.map((person) => [person.id, citizenshipsHeldOn(person, today)]),
@@ -78,14 +79,14 @@ export function caseRouteDocuments(
     const note = document.note === undefined ? undefined : translated(document.note);
     return {
       documentId: document.documentId,
-      title: itemTitle.text,
+      title: itemTitle.title,
       original: itemTitle.original,
       kind: document.kind,
       applies: document.applies,
       apostille: document.apostille ?? null,
       translation: document.translation ?? null,
       validity: document.validity ?? null,
-      note: note?.text ?? null,
+      note: note?.title ?? null,
       noteOriginal: note?.original ?? null,
       sources: document.sources,
       dependsOn: decisiveQuestions([document], kept, bornOn).map((question) => ({
@@ -169,7 +170,7 @@ export function caseRouteDocuments(
         {
           personId,
           documentId,
-          title: shownTitle?.text ?? null,
+          title: shownTitle?.title ?? null,
           original: shownTitle?.original ?? null,
           editable: editable(personId),
           mark,
@@ -203,7 +204,7 @@ export function caseRouteDocuments(
   return {
     ...none,
     status: 'active',
-    route: { title: title.text, original: title.original, country: entry.version.country },
+    route: { title: title.title, original: title.original, country: entry.version.country },
     version: { number: entry.identity.number },
     newerProposedVersion:
       newerProposedVersion === undefined

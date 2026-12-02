@@ -5,13 +5,14 @@ import { dateRange } from '../calendar/partial-date.js';
 import { type RouteResult, bornOnOf, decisiveQuestions, routeResult } from '../case/results.js';
 import type { CaseSnapshot, Person } from '../case/snapshot.js';
 import { asDataText } from '../data-text.js';
-import { maskIntakeText, personPlaceholders, placeholderPattern } from '../intake/mask.js';
+import { anyPlaceholder, maskIntakeText, personPlaceholders } from '../intake/mask.js';
 import type { PlanMove } from '../plan/family-plan.js';
 import type { CatalogEntry, RouteCatalog } from '../rules/catalog.js';
 import type { EvaluationContext } from '../rules/context.js';
 import { activeEntryAt, evaluateRoute } from '../rules/engine.js';
+import { readsCase } from '../rules/expression.js';
 import { canonicalNumber, numbersIn } from '../quote-check/values.js';
-import { scaledReadings } from './figures.js';
+import { scaledReadings, visaCode } from './figures.js';
 
 /**
  * What the report writer reads: the public catalog digest, the minimal family digest and the
@@ -90,15 +91,23 @@ export interface ReportInputArguments {
   readonly locale: string;
 }
 
-/** The report writer's input, and what the reply check and the document need to read it back. */
-export interface ReportInput {
+/** What the report writer is sent, and nothing else. */
+export interface ReportRequest {
   /** The same bytes for every family until a rule changes, so the prompt cache can hold it. */
   readonly catalogDigest: string;
   readonly familyDigest: string;
   /** The brief masked and framed as data. */
   readonly brief: string;
   readonly locale: string;
-  /** What the reply may name and the case it was built from; never sent. */
+}
+
+/**
+ * The request, and apart from it what the reply check and the document need to read the reply
+ * back: the case itself, which never leaves the server, so a port typed on the request alone
+ * cannot send it.
+ */
+export interface ReportInput {
+  readonly request: ReportRequest;
   readonly bounds: ReportBounds;
 }
 
@@ -157,6 +166,15 @@ export function reportInput(args: ReportInputArguments): ReportInput {
   const { snapshot, catalog, context } = args;
   const routes = catalogRoutes(catalog, args.routeIds, context);
   const catalogDigest = JSON.stringify(routes);
+  const totalsShown = new Set(
+    routes
+      .filter(({ routeId }) =>
+        activeEntryAt(catalog, routeId, context)?.version.costs.every(
+          ({ amount }) => !readsCase(amount),
+        ),
+      )
+      .map(({ routeId }) => routeId),
+  );
   const placeholders = personPlaceholders(snapshot.people.map(({ id }) => id));
   const placeholderOf = (id: string) => {
     const placeholder = placeholders.get(id);
@@ -168,6 +186,9 @@ export function reportInput(args: ReportInputArguments): ReportInput {
       routeResult(evaluateRoute(snapshot, catalog, routeId, principal, context), principal),
     ),
   );
+  // A total summed from a cost that reads the case could restate an income or an asset.
+  const sentTotals = (result: RouteResult) =>
+    totalsShown.has(result.routeId) ? result.totals : null;
   const plan = args.plan.filter((move) =>
     [move.principalId, ...move.dependentIds].every((id) => placeholders.has(id)),
   );
@@ -203,7 +224,7 @@ export function reportInput(args: ReportInputArguments): ReportInput {
       assessments: result.assessments.map(({ id }) => id),
       dependents: result.dependents.map(placeholderOf),
       possibleDependents: result.possibleDependents.map(placeholderOf),
-      totals: result.totals,
+      totals: sentTotals(result),
       durations: result.durations.map(({ id, min, max }) => ({ id, min, max })),
     })),
     questions: decisiveQuestions(results, args.keptPeople, bornOnOf(snapshot)).map(
@@ -222,14 +243,18 @@ export function reportInput(args: ReportInputArguments): ReportInput {
     args.writerId,
   ).masked;
   return {
-    catalogDigest,
-    familyDigest,
-    brief: asDataText(masked),
-    locale: args.locale,
+    request: { catalogDigest, familyDigest, brief: asDataText(masked), locale: args.locale },
     bounds: {
       routes: new Map(routes.map((route) => [route.routeId, route])),
       placeholders: new Map([...placeholders].map(([id, placeholder]) => [placeholder, id])),
-      numbers: statedNumbers(routes, people, results, masked),
+      numbers: statedNumbers({
+        routes,
+        people,
+        totals: results.flatMap((result) => sentTotals(result) ?? []),
+        results,
+        stages: plan.map(({ stage }) => stage),
+        maskedBrief: masked,
+      }),
       locale: args.locale,
       snapshot,
       catalog,
@@ -240,21 +265,29 @@ export function reportInput(args: ReportInputArguments): ReportInput {
   };
 }
 
-const anyPlaceholder = new RegExp(placeholderPattern.source, 'gu');
-
 type Age = number | { readonly min: number; readonly max: number } | null;
 
 /**
- * The numbers the input states as values: the catalog's titles, the ages, the cost totals, the
- * durations (also as months or years, so "P1Y6M" may be restated as 18 months) and the brief,
- * with "30 mil" also read as 30000. Placeholders, stages, levels and codes state no number.
+ * The numbers the input states as values: the catalog's titles, the ages, the cost totals sent,
+ * the durations (also as months or years, so "P1Y6M" may be restated as 18 months), the plan's
+ * stages and the brief, with "30 mil" also read as 30000. Placeholders, levels, codes and counts
+ * state no number.
  */
-function statedNumbers(
-  routes: readonly DigestRoute[],
-  people: readonly { readonly age: Age }[],
-  results: readonly RouteResult[],
-  maskedBrief: string,
-): ReadonlySet<string> {
+function statedNumbers({
+  routes,
+  people,
+  totals,
+  results,
+  stages,
+  maskedBrief,
+}: {
+  readonly routes: readonly DigestRoute[];
+  readonly people: readonly { readonly age: Age }[];
+  readonly totals: RouteResult['totals'];
+  readonly results: readonly RouteResult[];
+  readonly stages: readonly number[];
+  readonly maskedBrief: string;
+}): ReadonlySet<string> {
   const titles = routes.flatMap((route) => [
     route.title,
     ...digestItemList(route).map(({ title }) => title),
@@ -262,19 +295,18 @@ function statedNumbers(
   const ages = people.flatMap(({ age: years }) =>
     years === null ? [] : typeof years === 'number' ? [years] : [years.min, years.max],
   );
-  const amounts = results.flatMap(({ totals }) =>
-    totals.flatMap(({ certain, possibleExtra }) =>
-      [certain.min, certain.max, possibleExtra.min, possibleExtra.max].flatMap(
-        (money) => money?.amount ?? [],
-      ),
+  const amounts = totals.flatMap(({ certain, possibleExtra }) =>
+    [certain.min, certain.max, possibleExtra.min, possibleExtra.max].flatMap(
+      (money) => money?.amount ?? [],
     ),
   );
   const brief = maskedBrief.replace(anyPlaceholder, ' ');
   return new Set([
-    ...titles.flatMap((title) => [...numbersIn(title)]),
+    ...titles.flatMap((title) => [...numbersIn(title.replace(visaCode, ' '))]),
     ...ages.map(String),
     ...amounts.map(canonicalNumber),
     ...durationNumbers(results),
+    ...stages.map(String),
     ...numbersIn(brief),
     ...scaledReadings(brief),
   ]);

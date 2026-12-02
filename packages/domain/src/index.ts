@@ -236,6 +236,7 @@ export {
   type ReportBounds,
   type ReportInput,
   type ReportInputArguments,
+  type ReportRequest,
   reportInput,
 } from './report/input.js';
 export {
@@ -267,9 +268,15 @@ export {
   type ShowSettings,
   type ShownRouteResult,
   costTotalSchema,
+  originalTitleSchema,
   routeStatuses,
   shownRouteResult,
   shownRouteResultSchema,
+  shownRouteSchema,
+  shownSourcesSchema,
+  shownTitleSchema,
+  translatedTitle,
+  unitsMoneySchema,
 } from './case/shown-result.js';
 export { type CheckIssue, type PinnedClassifications } from './rules/check.js';
 export {

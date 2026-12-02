@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { calendarDateSchema } from '../calendar/calendar-date.js';
 import { durationSchema } from '../calendar/duration.js';
-import { decimalPattern } from '../money/decimal.js';
+import { decimalTextSchema } from '../money/decimal.js';
 import type { DecisionStates, RouteCatalog } from '../rules/catalog.js';
 import { routeIdSchema, sourceSchema } from '../rules/route-version.js';
 import type { RouteResult } from './results.js';
@@ -23,19 +23,20 @@ export const routeStatuses = [
 ] as const;
 
 export const truthSchema = z.union([z.boolean(), z.literal('unknown')]);
-const currency = z.string().regex(/^[A-Z]{3}$/);
+export const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 /** An amount in a currency's units, as `unitsAmount` writes it. */
-const unitsMoney = z.object({ amount: z.string().regex(decimalPattern), currency });
-const sources = z.array(sourceSchema).max(50).readonly();
+export const unitsMoneySchema = z.object({ amount: decimalTextSchema, currency: currencySchema });
+export const shownSourcesSchema = z.array(sourceSchema).max(50).readonly();
+const sources = shownSourcesSchema;
 /** A version's title, in the screen's language when it has a translation (ADR-0037). */
 export const shownTitleSchema = z.string().max(400);
 /** The version's own English title, given only when the shown one is a translation. */
 export const originalTitleSchema = z.string().max(200).nullable();
-const unitsRange = z.object({ min: unitsMoney.nullable(), max: unitsMoney.nullable() });
+const unitsRange = z.object({ min: unitsMoneySchema.nullable(), max: unitsMoneySchema.nullable() });
 
 /** A cost per currency, summed in code: what certainly applies, and what may on top. */
 export const costTotalSchema = z.object({
-  currency,
+  currency: currencySchema,
   certain: unitsRange,
   possibleExtra: unitsRange,
 });
@@ -94,8 +95,8 @@ export function shownRouteResultSchema<Id extends z.ZodType<string>>(personId: I
           appliesTo: z.enum(['principal', 'each_dependent', 'unit']),
           personId: personId.nullable(),
           applies: truthSchema,
-          min: unitsMoney.nullable(),
-          max: unitsMoney.nullable(),
+          min: unitsMoneySchema.nullable(),
+          max: unitsMoneySchema.nullable(),
           sources,
         }),
       )
@@ -121,7 +122,7 @@ export function shownRouteResultSchema<Id extends z.ZodType<string>>(personId: I
     closureSources: sources,
     /** Rates the exchange table lacks; no one in the family can answer them. */
     missingRates: z
-      .array(z.object({ from: currency, to: currency }))
+      .array(z.object({ from: currencySchema, to: currencySchema }))
       .max(50)
       .readonly(),
     /** Reference dates the version reads that the case does not set yet. */

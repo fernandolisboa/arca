@@ -6,11 +6,13 @@ export const decimalPattern = /^(-?)(0|[1-9]\d{0,17})(?:\.(\d{1,12}))?$/;
  * A decimal string with up to 12 fractional digits, for multipliers, shares and FX rates. Never a
  * floating-point number (spec 0002, R2).
  */
-export const decimalSchema = z
+/** The same decimal string, unbranded, for a value only shown, such as an amount in a view. */
+export const decimalTextSchema = z
   .string()
   .regex(decimalPattern)
-  .refine((value) => !/^-0(?:\.0+)?$/.test(value), { message: 'Negative zero is not a decimal' })
-  .brand<'Decimal'>();
+  .refine((value) => !/^-0(?:\.0+)?$/.test(value), { message: 'Negative zero is not a decimal' });
+
+export const decimalSchema = decimalTextSchema.brand<'Decimal'>();
 
 export type Decimal = z.infer<typeof decimalSchema>;
 

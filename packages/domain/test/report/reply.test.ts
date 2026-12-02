@@ -117,6 +117,26 @@ describe('checkReply (spec #560)', () => {
     ['a bidi override', pro('Texto \u202Einvertido.'), 1],
     ['a URL', pro('Veja https://gov.example/lei.'), 1],
     ['a bare host', pro('Consulte gov.example.pt antes.'), 1],
+    ['a host after an ellipsis', pro('Veja ...evil.com agora.'), 1],
+    ['a host after a typographic ellipsis', pro('Veja \u2026evil.com agora.'), 1],
+    ['a host after a dot', pro('Veja .evil.com agora.'), 1],
+    ['a host with a non-ASCII top-level domain', pro('Veja evil.\u0440\u0444 agora.'), 1],
+    ['a variation selector', pro('Texto\u{E0100} oculto.'), 1],
+    ['a Hangul filler', pro('Texto\u3164oculto.'), 1],
+    ['a line break, read as a space', pro('Linha\nnova.'), 0],
+    ['a visa code', pro('O EB-5 é uma opção.'), 0],
+    ['a figure with a short scale abbreviation', pro('Investimento de US$ 2M.'), 1],
+    ['a figure glued to a scale abbreviation', pro('Custa \u20ac2bn.'), 1],
+    ['a figure before "tri"', pro('Custa R$ 2 tri.'), 1],
+    ['a figure before trillions', pro('Custa 2 trilh\u00f5es.'), 1],
+    ['a figure before decades', pro('Prazo de 2 d\u00e9cadas.'), 1],
+    ['a figure grouped by an apostrophe', pro('Custa 2\u2019000 euros.'), 1],
+    ['a figure grouped by a middle dot', pro('Custa 2\u00b7000 euros.'), 1],
+    ['a US-style thousand in Portuguese', pro('Investimento de US$ 10,000.'), 1],
+    ['a bound in words', pro('Filhos menores de dezoito.'), 1],
+    ['a multiple of a wage in words', pro('Renda de dez sal\u00e1rios m\u00ednimos.'), 1],
+    ['a hyphenated duration in words', pro('A five-year visa.'), 1],
+    ['an amount in words before a currency code', pro('Custa cinquenta USD.'), 1],
     ['a Markdown link', pro('Veja [a lei](x).'), 1],
     ['a Markdown image', pro('Veja ![logo](x).'), 1],
     ['markup', pro('Leia <a>isto</a>.'), 1],
@@ -193,6 +213,20 @@ describe('checkReply (spec #560)', () => {
       'a lead whose reason states a duration in words',
       (reply) => {
         reply.leads.push({ country: 'ES', name: 'Visto', reason: 'Sai em dois anos.' });
+      },
+      1,
+    ],
+    [
+      'a lead whose reason states a threshold in words',
+      (reply) => {
+        reply.leads.push({ country: 'ES', name: 'Visto', reason: 'Para menores de dezoito.' });
+      },
+      1,
+    ],
+    [
+      'a lead whose reason states a number in words with no unit',
+      (reply) => {
+        reply.leads.push({ country: 'ES', name: 'Visto', reason: 'Pede dez vezes a renda.' });
       },
       1,
     ],
@@ -279,6 +313,8 @@ describe('figuresStated', () => {
     ['22 anos', 'pt-BR', false],
     ['1,6 milhão', 'pt-BR', false],
     ['21 mil', 'pt-BR', false],
+    ['10M', 'en', false],
+    ['1.500', 'en', false],
   ])('%s in %s → %s', (text, locale, stated) => {
     expect(figuresStated(text, numbers, locale)).toBe(stated);
   });

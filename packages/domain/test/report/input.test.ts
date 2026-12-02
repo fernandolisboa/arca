@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { parsePartialDate } from '../../src/calendar/partial-date.js';
 import { roleOf } from '../../src/report/input.js';
 import { snapshot } from '../case/builders.js';
-import { catalogOf, family, hashed, input, sample, statesOf, today } from './fixtures.js';
+import { catalogOf, family, hashed, input, other, sample, statesOf, today } from './fixtures.js';
 
 describe('reportInput (spec #560)', () => {
   it('sends no name, birth date, document number or amount of the family', () => {
-    const { catalogDigest, familyDigest, brief } = input();
+    const { catalogDigest, familyDigest, brief } = input().request;
     const sent = [catalogDigest, familyDigest, brief].join('\n');
     for (const secret of [
       'Joana',
@@ -32,13 +32,13 @@ describe('reportInput (spec #560)', () => {
   });
 
   it('keeps the catalog digest byte-stable across families, runs and route order', () => {
-    const first = input().catalogDigest;
+    const first = input().request.catalogDigest;
     const alone = input({
       snapshot: snapshot({ members: ['p1'], people: [{ id: 'p1' }] }),
       writerId: 'p1',
       routeIds: ['qm-other', 'qm-sample', 'qm-other'],
       brief: 'Outro texto.',
-    }).catalogDigest;
+    }).request.catalogDigest;
     expect(alone).toBe(first);
     expect(first).not.toContain('https://');
     expect(first).not.toContain('2026');
@@ -50,13 +50,13 @@ describe('reportInput (spec #560)', () => {
     const changed = input({
       catalog: catalogOf(entries),
       context: { ...today, states: statesOf(entries) },
-    }).catalogDigest;
-    expect(changed).not.toBe(input().catalogDigest);
+    }).request.catalogDigest;
+    expect(changed).not.toBe(input().request.catalogDigest);
     expect(changed).toContain('revised');
   });
 
   it('describes people by placeholder, role, age and codes', () => {
-    const digest = JSON.parse(input().familyDigest) as {
+    const digest = JSON.parse(input().request.familyDigest) as {
       people: {
         ref: string;
         role: string;
@@ -92,7 +92,7 @@ describe('reportInput (spec #560)', () => {
     const people = base.people.map((person) =>
       person.id === 'p2' ? { ...person, birthDate: parsePartialDate('1989') } : person,
     );
-    const digest = JSON.parse(input({ snapshot: { ...base, people } }).familyDigest) as {
+    const digest = JSON.parse(input({ snapshot: { ...base, people } }).request.familyDigest) as {
       people: { age: unknown }[];
     };
     expect(digest.people[1]?.age).toEqual({ min: 36, max: 37 });
@@ -106,6 +106,43 @@ describe('reportInput (spec #560)', () => {
     for (const number of ['1', '3', '7', '2211']) expect(numbers.has(number)).toBe(false);
   });
 
+  it('states a plan stage, and no digit of a visa code in a title', () => {
+    const coded = hashed({ title: 'Visto D7 and EB-5 route' });
+    const { numbers } = input({
+      catalog: catalogOf([coded, other]),
+      context: { ...today, states: statesOf([coded, other]) },
+      plan: [{ stage: 2, routeId: 'qm-sample', principalId: 'p1', dependentIds: [] }],
+    }).bounds;
+    expect(numbers.has('2')).toBe(true);
+    for (const number of ['7', '5']) expect(numbers.has(number)).toBe(false);
+  });
+
+  it('sends no cost total of a route whose cost reads the case', () => {
+    const share = hashed({
+      costs: [
+        {
+          id: 'share',
+          title: 'Share of the investment',
+          kind: 'fee',
+          amount: { op: 'mul', operand: { op: 'fact', key: 'unit.liquidAssets' }, by: '0.1' },
+          appliesTo: 'principal',
+          sources: ['law'],
+        },
+      ],
+    });
+    const sent = input({
+      catalog: catalogOf([share, other]),
+      context: { ...today, states: statesOf([share, other]) },
+    });
+    const digest = JSON.parse(sent.request.familyDigest) as {
+      results: { routeId: string; totals: unknown }[];
+    };
+    const sampleResults = digest.results.filter(({ routeId }) => routeId === 'qm-sample');
+    expect(sampleResults.length).toBeGreaterThan(0);
+    for (const result of sampleResults) expect(result.totals).toBeNull();
+    expect(sent.request.familyDigest).not.toContain('876');
+  });
+
   it('reads no content of a version that is not active, even one in effect', () => {
     const proposed = hashed(
       { number: 2, effectiveFrom: '2026-01-01', title: 'Unreviewed proposal' },
@@ -116,7 +153,7 @@ describe('reportInput (spec #560)', () => {
       catalog: catalogOf(entries),
       context: { ...today, states: statesOf([sample]) },
     });
-    expect(sent.catalogDigest).not.toContain('Unreviewed');
+    expect(sent.request.catalogDigest).not.toContain('Unreviewed');
     expect(sent.bounds.routes.has('qm-sample')).toBe(false);
   });
 });

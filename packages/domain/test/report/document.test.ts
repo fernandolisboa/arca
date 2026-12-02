@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { evaluatePlan } from '../../src/plan/family-plan.js';
 import {
   type ReportDocumentArguments,
@@ -7,7 +8,13 @@ import {
   reportOutOfDate,
   reportStyleSchema,
 } from '../../src/report/document.js';
-import { type CheckedReply, type ReportReply, checkReply } from '../../src/report/reply.js';
+import {
+  type CheckedReply,
+  type ReportReply,
+  checkReply,
+  maxPlaceholdersPerText,
+  maxReplyText,
+} from '../../src/report/reply.js';
 import {
   catalog,
   catalogOf,
@@ -67,6 +74,7 @@ function written(overrides: Partial<ReportDocumentArguments> = {}) {
       { ...doctor, id: 'elsewhere', destinations: [{ country: 'QN', steps: [] }] },
     ],
     departureCountries: ['AR', 'BR'],
+    style: 'dossier',
     ...overrides,
   });
 }
@@ -187,6 +195,32 @@ describe('reportDocument (spec #560)', () => {
     const { document } = written();
     const copy: unknown = JSON.parse(JSON.stringify(document));
     expect(reportDocumentSchema.parse(copy)).toEqual(document);
+  });
+
+  it('fits the longest texts with the longest names in its own schema', () => {
+    const named = new Map(
+      [...people].map(([id, each]) => [id, { ...each, name: 'N'.repeat(200) }]),
+    );
+    const placeholders = '[P1] '.repeat(maxPlaceholdersPerText);
+    const long = JSON.parse(JSON.stringify(reply)) as ReportReply;
+    const first = long.strategies[0];
+    if (first === undefined) throw new Error('The fixture has a strategy');
+    first.summary = placeholders + 'a'.repeat(maxReplyText - placeholders.length);
+    const check = checkReply(long, sent.bounds);
+    if (!check.ok) throw new Error('The long reply passes the check');
+    const { document } = written({ reply: check.reply, people: named });
+    expect(reportDocumentSchema.safeParse(document).success).toBe(true);
+  });
+
+  it('drops a text with more placeholders than a document can name', () => {
+    const crowded = JSON.parse(JSON.stringify(reply)) as ReportReply;
+    crowded.understood.openPoints = ['[P1] '.repeat(maxPlaceholdersPerText + 1)];
+    expect(checkReply(crowded, sent.bounds)).toMatchObject({ ok: true, dropped: 1 });
+  });
+
+  it('keeps the stored shape until its schema version changes', () => {
+    // A stored report must still parse: a change here needs a new schemaVersion and a reader.
+    expect(z.toJSONSchema(reportDocumentSchema)).toMatchSnapshot();
   });
 
   it('carries a translated title beside its English', () => {

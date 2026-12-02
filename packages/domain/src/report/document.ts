@@ -15,7 +15,7 @@ import {
   translatedTitle,
 } from '../case/shown-result.js';
 import { type CaseSnapshot, countryCodeSchema, maxCasePeople } from '../case/snapshot.js';
-import { placeholderPattern } from '../intake/mask.js';
+import { anyPlaceholder } from '../intake/mask.js';
 import { dependentFits, evaluatePlan, maxPlanMoves, maxPlanStages } from '../plan/family-plan.js';
 import { type RecognitionTrackView, recognitionHolders } from '../recognition/tracks.js';
 import type { RouteCatalog } from '../rules/catalog.js';
@@ -36,6 +36,8 @@ import {
   maxAspirations,
   maxLeads,
   maxOpenPoints,
+  maxPlaceholdersPerText,
+  maxReplyText,
   maxSetAside,
   maxStrategies,
 } from './reply.js';
@@ -52,7 +54,11 @@ const list = <Item extends z.ZodType>(item: Item, max: number) => z.array(item).
 
 /** A person as the caller stores them, such as a case UUID. */
 const personIdSchema = z.string().min(1).max(64);
-const reportText = z.string().max(1000);
+const maxNameLength = 200;
+/** A reply text with its placeholders turned into names, each at most a name long. */
+const reportText = z.string().max(maxReplyText + maxPlaceholdersPerText * maxNameLength);
+/** Routes outside the strategies: a generous bound on a catalog's routes for every member. */
+const maxOtherRoutes = 5000;
 const status = z.enum(routeStatuses);
 const sources = list(sourceSchema, 50);
 const titled = { title: shownTitleSchema, original: originalTitleSchema };
@@ -84,7 +90,10 @@ const moveSchema = z.strictObject({
 export const reportDocumentSchema = z.strictObject({
   schemaVersion: z.literal(1),
   writtenOn: calendarDateSchema,
-  people: list(z.strictObject({ id: personIdSchema, name: z.string().max(200) }), maxCasePeople),
+  people: list(
+    z.strictObject({ id: personIdSchema, name: z.string().max(maxNameLength) }),
+    maxCasePeople,
+  ),
   understood: z.strictObject({
     aspirations: list(
       z.strictObject({
@@ -135,14 +144,14 @@ export const reportDocumentSchema = z.strictObject({
           principalId: personIdSchema,
           failed: failedSchema,
         }),
-        5000,
+        maxOtherRoutes,
       ),
     }),
     routeStatuses.length,
   ),
   /** Visas the knowledge base does not hold: named only, never a requirement or an amount. */
   leads: list(
-    z.strictObject({ country: countryCodeSchema, name: z.string().max(200), reason: reportText }),
+    z.strictObject({ country: countryCodeSchema, name: reportText, reason: reportText }),
     maxLeads,
   ),
   nextSteps: z.strictObject({
@@ -174,7 +183,9 @@ export type ReportDocument = z.infer<typeof reportDocumentSchema>;
 
 /**
  * How a report is shown: chosen when it is requested and stored with it, never part of the
- * document, so every style renders the same content. Adding one is a renderer and an entry here.
+ * document, so every style renders the same content. The list only grows: adding one is a
+ * renderer and an entry here, and an entry is never removed or renamed, so a stored report's
+ * style always parses.
  */
 export const reportStyles = ['dossier', 'dashboard', 'journey'] as const;
 export const reportStyleSchema = z.enum(reportStyles);
@@ -193,6 +204,8 @@ export type MoveFingerprint = z.infer<typeof moveFingerprintSchema>;
 
 export interface ReportDocumentArguments {
   readonly reply: CheckedReply;
+  /** The style the report was requested in, stored beside the document. */
+  readonly style: ReportStyle;
   /** The bounds of the input the reply answers: the requester's view the document is built from. */
   readonly bounds: ReportBounds;
   /** Each snapshot person's ID as the caller stores it, and their display name that day. */
@@ -208,10 +221,9 @@ export interface ReportDocumentArguments {
 
 export interface WrittenReport {
   readonly document: ReportDocument;
+  readonly style: ReportStyle;
   readonly fingerprints: readonly MoveFingerprint[];
 }
-
-const anyPlaceholder = new RegExp(placeholderPattern.source, 'gu');
 
 /** Every item of a version an argument may rest on, whatever its kind. */
 const versionItems = (version: RouteVersion) => [
@@ -378,6 +390,7 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
   };
   return {
     document,
+    style: args.style,
     fingerprints: fingerprints(
       strategies.map(({ plan }) => plan),
       callerId,
