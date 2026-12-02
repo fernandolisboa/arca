@@ -27,6 +27,9 @@ test('keeps the brief, then saves the facts the member kept from it', async ({ p
   await expect(
     page.getByRole('heading', { level: 3, name: 'Conte a história da sua família' }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Prefere ir direto ao questionário?' }),
+  ).toHaveAttribute('href', '/family/questions');
   await page.getByRole('link', { name: 'Escrever o relato' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Relato da família' })).toBeVisible();
 
@@ -47,7 +50,7 @@ test('keeps the brief, then saves the facts the member kept from it', async ({ p
 
   // An unsaved edit holds the facts back until it is saved.
   await brief.fill(`${story} `.repeat(2).trim());
-  const facts = page.getByRole('button', { name: 'Ver os fatos que o Arca tirou do relato' });
+  const facts = page.getByRole('button', { name: 'Pedir ao Arca os fatos do relato' });
   await expect(facts).toBeDisabled();
   await brief.fill(story);
   await facts.click();

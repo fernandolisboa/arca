@@ -22,14 +22,14 @@ export type FamilyBrief = z.infer<typeof FamilyBrief>;
 export const WriteFamilyBriefRequest = z.strictObject({ text: intakeTextSchema });
 export type WriteFamilyBriefRequest = z.infer<typeof WriteFamilyBriefRequest>;
 
-const answer = { description: "The caller's family brief", schema: FamilyBrief };
+const briefAnswer = { description: "The caller's family brief", schema: FamilyBrief };
 
 export const getFamilyBrief = {
   method: 'get',
   path: '/case/brief',
   operationId: 'getFamilyBrief',
   summary: "The caller's own family brief, or null; 404 not_found outside a case",
-  response: answer,
+  response: briefAnswer,
 } as const satisfies RouteDefinition<typeof FamilyBrief>;
 
 export const writeFamilyBrief = {
@@ -39,7 +39,7 @@ export const writeFamilyBrief = {
   summary:
     "Replaces the caller's family brief and answers it; counts as a case write (429 rate_limited); 404 not_found outside a case",
   body: WriteFamilyBriefRequest,
-  response: answer,
+  response: briefAnswer,
 } as const satisfies RouteDefinition<typeof FamilyBrief>;
 
 export const deleteFamilyBrief = {
@@ -49,7 +49,7 @@ export const deleteFamilyBrief = {
   summary:
     "Deletes the caller's family brief, if any, and answers null; counts as a case write (429 rate_limited); 404 not_found outside a case",
   body: z.strictObject({}),
-  response: answer,
+  response: briefAnswer,
 } as const satisfies RouteDefinition<typeof FamilyBrief>;
 
 export const briefRoutes = { getFamilyBrief, writeFamilyBrief, deleteFamilyBrief } as const;

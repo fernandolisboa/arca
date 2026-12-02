@@ -40,11 +40,11 @@ describe('nextStep', () => {
   it.each([
     ['no case yet', null, undefined, false, { stage: 'family', answered: 0, total: 0 }],
     [
-      'a case with only the viewer and no brief',
+      'a case with only the viewer and no brief, even with answers',
       alone,
       questionsWith([answered, open]),
       false,
-      { stage: 'family', answered: 0, total: 0 },
+      { stage: 'family', answered: 1, total: 2 },
     ],
     [
       'a saved brief, even with only the viewer',

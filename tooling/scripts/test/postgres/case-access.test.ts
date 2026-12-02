@@ -1298,6 +1298,14 @@ describe('family briefs (ADR-0043)', () => {
         checkViolation,
       );
     });
+    // An admin of the app, Diana here, still reads only her own.
+    await withClient(adminTarget(database), (client) =>
+      client.query(
+        `INSERT INTO knowledge.admin_grant (kind, grantee_account_id, actor_account_id, actor_basis, step_up_id)
+         VALUES ('grant', $1, $2, 'owner_list', $3)`,
+        [diana, alice, randomUUID()],
+      ),
+    );
     for (const [account, expected] of [
       [bruno, `${bruno}:b`],
       [diana, `${diana}:d`],

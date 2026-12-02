@@ -27,11 +27,13 @@ const primaryLink = `${buttonClass('primary')} self-start`;
 const cardLink = `${textLinkClass} mt-auto`;
 const noticeLink = `${textLinkClass} text-warn-ink decoration-warn-ink`;
 
+/** Where each step leads; `start` is the first stage before the case exists. */
 const nextLinks = {
+  start: '/family',
   family: '/family/intake',
   questions: '/family/questions',
   routes: '/family/results',
-} as const satisfies Record<Stage, string>;
+} as const satisfies Record<Stage | 'start', string>;
 
 /** The home (spec 0006, revised 2026-11-06): where the case stands, then the way into each area. */
 function Home() {
@@ -100,21 +102,20 @@ function Overview({ admin }: { readonly admin: boolean }) {
   const questions = useQuery({ ...caseQuestionsQuery, enabled: inCase });
   const brief = useQuery({ ...familyBriefQuery, enabled: inCase });
   const saved = brief.data?.brief;
+  const hasBrief = saved !== undefined && saved !== null;
   const name = view?.people.find((person) => person.id === view.me)?.displayName;
   // Until the brief is read, the stage would guess; a failed read counts as none saved.
   const briefKnown = !inCase || saved !== undefined || brief.isError;
   const step =
-    view === undefined || !briefKnown
-      ? undefined
-      : nextStep(view, questions.data, saved !== undefined && saved !== null);
-  const briefFirst = step !== undefined && step.stage !== 'family' && inCase && !saved;
+    view === undefined || !briefKnown ? undefined : nextStep(view, questions.data, hasBrief);
+  const briefFirst = step !== undefined && step.stage !== 'family' && inCase && !hasBrief;
   return (
     <>
       <Greeting name={name} lead={step?.stage} />
       {briefFirst && <BriefCallCard />}
       {step !== undefined && <NextStepCard step={step} inCase={inCase} quiet={briefFirst} />}
       <Shortcuts>
-        {saved !== undefined && saved !== null && <BriefCard updatedAt={saved.updatedAt} />}
+        {hasBrief && <BriefCard updatedAt={saved.updatedAt} />}
         <VaultCard />
         <FamilyCard view={view} />
         {admin && <RulesCard />}
@@ -233,12 +234,17 @@ function NextStepCard({
           {t(`home.next.${key}.body`, { left: step.total - step.answered })}
         </p>
         <Link
-          to={inCase ? nextLinks[step.stage] : '/family'}
+          to={nextLinks[key]}
           className={`${quiet ? buttonClass('secondary') : buttonClass('primary')} mt-3 self-start`}
         >
           {t(`home.next.${key}.action`)}
           <Icon name="next" size={18} />
         </Link>
+        {key === 'family' && (
+          <Link to="/family/questions" className={`${textLinkClass} self-start`}>
+            {t('home.next.family.secondary')}
+          </Link>
+        )}
       </div>
       <ol
         aria-label={t('home.stages.label')}

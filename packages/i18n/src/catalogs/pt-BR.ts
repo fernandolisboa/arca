@@ -426,8 +426,9 @@ export const ptBR = {
     next: {
       family: {
         title: 'Conte a história da sua família',
-        body: 'Quem vocês são, o que fazem e o que querem do novo país, do seu jeito. O Arca guarda o relato e parte dele.',
+        body: 'Quem vocês são, o que fazem e o que querem do novo país, do seu jeito. O Arca guarda o relato, e só você lê.',
         action: 'Escrever o relato',
+        secondary: 'Prefere ir direto ao questionário?',
       },
       start: {
         title: 'Começar o caso',
@@ -995,7 +996,7 @@ export const ptBR = {
     signIn: 'Entre para escrever o relato da sua família.',
     loadFailure: 'Não conseguimos carregar o relato agora.',
     noCase: 'Comece o caso na área da família. Depois volte para escrever o relato.',
-    lead: 'Conte quem vocês são, o que fazem e o que querem do novo país. O Arca guarda o relato e parte dele para planejar a mudança.',
+    lead: 'Conte quem vocês são, o que fazem e o que querem do novo país. O Arca guarda o relato, e só você lê.',
     label: 'O relato da sua família',
     placeholder:
       'Por exemplo: somos quatro. Sou médico, nasci em 1985, e minha esposa é engenheira. Temos dois filhos, de 8 e 11 anos. Pensamos em abrir um negócio da família em Portugal ou na Espanha. Queremos morar perto do mar. Dá para vender o apartamento e mudar em até dois anos.',
@@ -1009,7 +1010,7 @@ export const ptBR = {
     deleted: 'Relato apagado.',
     briefFailure:
       '{reason, select, not_found {Comece o caso na área da família antes de salvar o relato.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
-    facts: 'Ver os fatos que o Arca tirou do relato',
+    facts: 'Pedir ao Arca os fatos do relato',
     factsNeedSave: 'Salve o relato para o Arca ler a versão nova.',
     drafting: 'Lendo o seu relato…',
     failure:
@@ -1024,10 +1025,12 @@ export const ptBR = {
       money: 'Com quanto dinheiro contam e de onde ele vem.',
       timing: 'Quando querem ir e quem vai primeiro.',
     },
-    tip: 'Para quem ainda não está no caso, escreva “minha esposa” ou “meu filho mais velho” em vez do nome. Assim o nome não sai do Arca.',
+    tip: 'Para quem ainda não está no caso, escreva “minha esposa” ou “meu filho mais velho” em vez do nome. Assim o nome não sai do Arca. Não escreva números de documentos nem de contas: o relato fica guardado como você escreveu.',
+    vendorShort:
+      'Ao pedir os fatos, uma cópia do relato vai para o Claude, a IA da Anthropic, com os nomes de quem está no caso e números como CPF trocados por marcadores.',
     privacyTitle: 'Quem lê o relato',
     privacy:
-      'O relato fica guardado no Arca e só você lê. As outras pessoas do caso não têm acesso, nem quem administra o Arca. Você apaga quando quiser.',
+      'O relato fica guardado no Arca e, no app, só você lê: nem as outras pessoas do caso nem os administradores têm acesso. Você apaga quando quiser.',
     vendor:
       'Quando você pede ao Arca para ler o relato, uma cópia vai para o Claude, a IA da Anthropic. Antes do envio, os nomes de quem está no caso, emails e números como CPF e telefone viram marcadores. A Anthropic apaga a cópia em até 30 dias, salvo as exceções dos termos dela, e não usa o texto para treinar a IA.',
     delete: 'Apagar o relato',

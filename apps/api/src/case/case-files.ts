@@ -1077,13 +1077,18 @@ export function createCaseFiles({
       withIdentity(db(), { accountId }, async (tx) => {
         const caseId = await memberCase(tx, accountId);
         if (caseId === undefined) return null;
+        // Under the case's lock, so leaving the case cannot remove the member row in between.
+        await lockCase(tx, caseId);
+        if ((await memberCase(tx, accountId)) === undefined) return null;
         await saveBrief(tx, accountId, caseId, text);
         return readBrief(tx, accountId);
       }),
 
     deleteBrief: (accountId) =>
       withIdentity(db(), { accountId }, async (tx) => {
-        if ((await memberCase(tx, accountId)) === undefined) return null;
+        const caseId = await memberCase(tx, accountId);
+        if (caseId === undefined) return null;
+        await lockCase(tx, caseId);
         await deleteBrief(tx, accountId);
         return { brief: null };
       }),

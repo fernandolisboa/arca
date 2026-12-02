@@ -8,7 +8,7 @@ import {
   type CaseView,
   type FamilyBrief,
 } from '@arca/api-contract/client';
-import { Button, ChoiceGroup } from '@arca/ui';
+import { Button, ChoiceGroup, cardClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
@@ -158,7 +158,7 @@ type Outcome =
 /** What a brief may cover, in the order the screen lists it. */
 const briefTopics = ['who', 'work', 'wishes', 'limits', 'money', 'timing'] as const;
 
-const panel = 'flex flex-col gap-3 rounded-card border border-line bg-surface p-5';
+const panel = `${cardClass} flex flex-col gap-3 p-5`;
 
 function Drafting({
   view,
@@ -194,7 +194,7 @@ function Drafting({
       />
     );
   }
-  const stored = (next: FamilyBrief) => {
+  const keepBrief = (next: FamilyBrief) => {
     queryClient.setQueryData(familyBriefQuery.queryKey, next);
     setSaved(next.brief);
   };
@@ -209,7 +209,7 @@ function Drafting({
     run('save', () =>
       reach(api.call(routes.writeFamilyBrief, { text }))
         .then((next) => {
-          stored(next);
+          keepBrief(next);
           setText(next.brief?.text ?? '');
           setOutcome({ kind: 'saved' });
         })
@@ -222,7 +222,7 @@ function Drafting({
     run('delete', () =>
       reach(api.call(routes.deleteFamilyBrief, {}))
         .then((next) => {
-          stored(next);
+          keepBrief(next);
           setText('');
           setConfirmingDelete(false);
           setOutcome({ kind: 'deleted' });
@@ -243,22 +243,24 @@ function Drafting({
   };
   const length = text.trim().length;
   const unsaved = text.trim() !== (saved?.text ?? '');
-  const status =
-    busy === 'save'
-      ? t('intake.saving')
-      : busy === 'delete'
-        ? t('intake.deleting')
-        : busy === 'draft'
-          ? t('intake.drafting')
-          : outcome?.kind === 'saved'
-            ? t('intake.saved')
-            : outcome?.kind === 'deleted'
-              ? t('intake.deleted')
-              : outcome?.kind === 'briefFailure'
-                ? t('intake.briefFailure', { reason: outcome.reason })
-                : outcome?.kind === 'draftFailure'
-                  ? t('intake.failure', { reason: outcome.reason })
-                  : '';
+  // The work running, else how the last one ended.
+  const status = (() => {
+    if (busy === 'save') return t('intake.saving');
+    if (busy === 'delete') return t('intake.deleting');
+    if (busy === 'draft') return t('intake.drafting');
+    switch (outcome?.kind) {
+      case undefined:
+        return '';
+      case 'saved':
+        return t('intake.saved');
+      case 'deleted':
+        return t('intake.deleted');
+      case 'briefFailure':
+        return t('intake.briefFailure', { reason: outcome.reason });
+      case 'draftFailure':
+        return t('intake.failure', { reason: outcome.reason });
+    }
+  })();
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <form
@@ -268,6 +270,10 @@ function Drafting({
           save();
         }}
       >
+        <div className="flex flex-col gap-2 rounded-control border border-line bg-soft p-3">
+          <p>{t('intake.vendorShort')}</p>
+          <p className="text-small text-muted">{t('intake.tip')}</p>
+        </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={textId} className="font-medium">
             {t('intake.label')}
@@ -316,7 +322,14 @@ function Drafting({
             </Button>
           )}
         </div>
-        <p role="status" className={outcome?.kind.endsWith('Failure') ? 'text-ink' : 'text-muted'}>
+        <p
+          role="status"
+          className={
+            outcome?.kind === 'briefFailure' || outcome?.kind === 'draftFailure'
+              ? 'text-ink'
+              : 'text-muted'
+          }
+        >
           {status}
         </p>
         {saved !== null && unsaved && (
@@ -331,7 +344,6 @@ function Drafting({
               <li key={item}>{t(`intake.what.${item}`)}</li>
             ))}
           </ul>
-          <p className="text-small text-muted">{t('intake.tip')}</p>
         </section>
         <section className={panel}>
           <h2 className="text-lead font-semibold tracking-tight">{t('intake.privacyTitle')}</h2>
