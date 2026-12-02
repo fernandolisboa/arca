@@ -117,6 +117,8 @@ export interface ReportBounds {
   readonly placeholders: ReadonlyMap<string, string>;
   /** Every number the input states as a value, never the digits of a placeholder or a code. */
   readonly numbers: ReadonlySet<string>;
+  /** The visa codes the catalog's titles and the brief write, whose digits a text may repeat. */
+  readonly visaCodes: ReadonlySet<string>;
   readonly locale: string;
   /** The requester's view the input was built from, which the document is built from too. */
   readonly snapshot: CaseSnapshot;
@@ -255,6 +257,15 @@ export function reportInput(args: ReportInputArguments): ReportInput {
         stages: plan.map(({ stage }) => stage),
         maskedBrief: masked,
       }),
+      visaCodes: new Set(
+        [
+          ...routes.flatMap((route) => [
+            route.title,
+            ...digestItemList(route).map(({ title }) => title),
+          ]),
+          masked,
+        ].flatMap((text) => [...text.matchAll(visaCode)].map(([code]) => code)),
+      ),
       locale: args.locale,
       snapshot,
       catalog,
@@ -300,7 +311,7 @@ function statedNumbers({
       (money) => money?.amount ?? [],
     ),
   );
-  const brief = maskedBrief.replace(anyPlaceholder, ' ');
+  const brief = maskedBrief.replace(anyPlaceholder, ' ').replace(visaCode, ' ');
   return new Set([
     ...titles.flatMap((title) => [...numbersIn(title.replace(visaCode, ' '))]),
     ...ages.map(String),

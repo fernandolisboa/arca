@@ -212,9 +212,12 @@ const spelledAmount = new RegExp(
 /** The number words other than the articles "um", "uma" and "one". */
 const countingWords = numberWords.filter((word) => !['um', 'uma', 'one'].includes(word));
 
-/** A bound written in words: "menores de dezoito", "acima de dez", "under eighteen". */
+/**
+ * A bound or multiple written in words: "menores de dezoito", "dezoito ou mais", "under
+ * eighteen", "o dobro".
+ */
 const spelledBound = new RegExp(
-  `(?<![\\p{L}])(?:(?:menores|maiores|acima|abaixo|mais|menos|até)[\\s\\u00a0]+de|under|over|above|below)[\\s\\u00a0]+(?:${countingWords.join('|')})(?![\\p{L}])`,
+  `(?<![\\p{L}])(?:(?:menores|maiores|acima|abaixo|mais|menos|até|partir|mínima|minima|máxima|maxima|mínimo|minimo|máximo|maximo)[\\s\\u00a0]+de|under|over|above|below|least|most)[\\s\\u00a0]+(?:${countingWords.join('|')})(?![\\p{L}])|(?<![\\p{L}])(?:${countingWords.join('|')})[\\s\\u00a0]+(?:ou|or)[\\s\\u00a0]+(?:mais|menos|more|less|fewer)(?![\\p{L}])|(?<![\\p{L}])(?:dobro|triplo|quádruplo|quadruplo|double|triple|twice|thrice)(?![\\p{L}])`,
   'iu',
 );
 

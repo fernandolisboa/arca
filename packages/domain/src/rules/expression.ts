@@ -287,6 +287,9 @@ export function readsCase(expression: Expression): boolean {
     expression.op === 'fact' ||
     expression.op === 'sum' ||
     expression.op === 'covers' ||
+    expression.op === 'count' ||
+    expression.op === 'some' ||
+    expression.op === 'every' ||
     childrenOf(expression).some(readsCase)
   );
 }

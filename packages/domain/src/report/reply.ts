@@ -198,7 +198,9 @@ function shownText(text: string, bounds: ReportBounds): boolean {
   return (
     plainText(text, bounds) &&
     figuresStated(
-      text.replace(anyBracket, ' ').replace(visaCode, ' '),
+      text
+        .replace(anyBracket, ' ')
+        .replace(visaCode, (code) => (bounds.visaCodes.has(code) ? ' ' : code)),
       bounds.numbers,
       bounds.locale,
     )
