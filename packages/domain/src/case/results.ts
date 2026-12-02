@@ -6,9 +6,10 @@ import type { AmountRange, EvaluationStatus, RouteEvaluation } from '../rules/en
 import type { RecordList } from '../rules/expression.js';
 import { resolveFactReference } from '../rules/fact-reference.js';
 import type { MissingFact } from '../rules/missing.js';
-import type { Source } from '../rules/route-version.js';
+import type { AppliesTo, Source } from '../rules/route-version.js';
+import type { Duration } from '../calendar/duration.js';
 import type { FactKey } from './facts.js';
-import { endpoints } from './snapshot.js';
+import { type CaseSnapshot, endpoints } from './snapshot.js';
 import { type QuestionId, questionIds } from './questions.js';
 
 /** The guided question that sets each fact the rules read (spec 0007, R4 and R6). */
@@ -159,6 +160,13 @@ function asked(
   }
 }
 
+/** The people whose birth date is answered, even in part, which the decisive questions read. */
+export function bornOnOf(snapshot: Pick<CaseSnapshot, 'people'>): ReadonlySet<string> {
+  return new Set(
+    snapshot.people.filter(({ birthDate }) => birthDate !== undefined).map(({ id }) => id),
+  );
+}
+
 const flowOrder = new Map(questionIds.map((id, index) => [id, index]));
 
 /**
@@ -254,7 +262,7 @@ export interface RouteResult {
   readonly costs: readonly {
     readonly costId: string;
     readonly title: string;
-    readonly appliesTo: string;
+    readonly appliesTo: AppliesTo;
     readonly personId: string | null;
     readonly applies: Truth;
     readonly min: UnitsMoney | null;
@@ -264,8 +272,8 @@ export interface RouteResult {
   readonly durations: readonly {
     readonly id: string;
     readonly title: string;
-    readonly min: string;
-    readonly max: string;
+    readonly min: Duration;
+    readonly max: Duration;
     readonly sources: readonly Source[];
   }[];
   /**

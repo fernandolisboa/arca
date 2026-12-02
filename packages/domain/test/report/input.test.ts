@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePartialDate } from '../../src/calendar/partial-date.js';
 import { roleOf } from '../../src/report/input.js';
 import { snapshot } from '../case/builders.js';
-import { entry } from '../rules/fixtures.js';
-import { catalogOf, family, input, sample, statesOf, today } from './fixtures.js';
+import { catalogOf, family, hashed, input, sample, statesOf, today } from './fixtures.js';
 
 describe('reportInput (spec #560)', () => {
   it('sends no name, birth date, document number or amount of the family', () => {
@@ -21,6 +20,8 @@ describe('reportInput (spec #560)', () => {
       '2016-06-30',
       '2012-05-05',
       '8765',
+      '4321',
+      '98765',
       '123.456.789-09',
     ]) {
       expect(sent).not.toContain(secret);
@@ -44,7 +45,7 @@ describe('reportInput (spec #560)', () => {
   });
 
   it('changes the catalog digest when a rule changes', () => {
-    const corrected = entry({ number: 2, title: 'Sample residence route, revised' });
+    const corrected = hashed({ number: 2, title: 'Sample residence route, revised' }, '3');
     const entries = [sample, corrected];
     const changed = input({
       catalog: catalogOf(entries),
@@ -97,10 +98,26 @@ describe('reportInput (spec #560)', () => {
     expect(digest.people[1]?.age).toEqual({ min: 36, max: 37 });
   });
 
-  it('collects the numbers the input states, for the reply check', () => {
+  it('collects the numbers the input states as values, for the reply check', () => {
     const { numbers } = input().bounds;
     // "under 21" in the catalog, the age 39, "30 mil" in the brief, a six-month duration.
-    for (const number of ['21', '39', '30', '6']) expect(numbers.has(number)).toBe(true);
+    for (const number of ['21', '39', '30', '30000', '6']) expect(numbers.has(number)).toBe(true);
+    // Placeholder digits, the education level and the occupation code state no number.
+    for (const number of ['1', '3', '7', '2211']) expect(numbers.has(number)).toBe(false);
+  });
+
+  it('reads no content of a version that is not active, even one in effect', () => {
+    const proposed = hashed(
+      { number: 2, effectiveFrom: '2026-01-01', title: 'Unreviewed proposal' },
+      '4',
+    );
+    const entries = [sample, proposed];
+    const sent = input({
+      catalog: catalogOf(entries),
+      context: { ...today, states: statesOf([sample]) },
+    });
+    expect(sent.catalogDigest).not.toContain('Unreviewed');
+    expect(sent.bounds.routes.has('qm-sample')).toBe(false);
   });
 });
 

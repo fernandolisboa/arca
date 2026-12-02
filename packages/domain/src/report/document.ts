@@ -1,214 +1,203 @@
 import { z } from 'zod';
 import { calendarDateSchema } from '../calendar/calendar-date.js';
-import {
-  type RouteResult,
-  decisiveQuestions,
-  routeResult,
-  routeStatusOrder,
-} from '../case/results.js';
 import { questionIds } from '../case/questions.js';
-import type { CaseSnapshot } from '../case/snapshot.js';
-import { dependentFits, evaluatePlan } from '../plan/family-plan.js';
-import { recognitionHolders, type RecognitionTrackView } from '../recognition/tracks.js';
+import { type RouteResult, bornOnOf, decisiveQuestions, routeResult } from '../case/results.js';
+import {
+  type RouteTexts,
+  costTotalSchema,
+  originalTitleSchema,
+  routeStatuses,
+  shownRoute,
+  shownRouteResult,
+  shownRouteResultSchema,
+  shownRouteSchema,
+  shownTitleSchema,
+  translatedTitle,
+} from '../case/shown-result.js';
+import { type CaseSnapshot, countryCodeSchema, maxCasePeople } from '../case/snapshot.js';
+import { placeholderPattern } from '../intake/mask.js';
+import { dependentFits, evaluatePlan, maxPlanMoves, maxPlanStages } from '../plan/family-plan.js';
+import { type RecognitionTrackView, recognitionHolders } from '../recognition/tracks.js';
 import type { RouteCatalog } from '../rules/catalog.js';
 import type { EvaluationContext } from '../rules/context.js';
-import { evaluateRoute } from '../rules/engine.js';
-import { citations, sourceSchema } from '../rules/route-version.js';
-import { type ReportBounds, activeEntryAt } from './input.js';
-import { type CheckedReply, type ReplyArgument, aspirationKinds } from './reply.js';
+import { activeEntryAt, evaluateRoute } from '../rules/engine.js';
+import {
+  type RouteVersion,
+  citations,
+  routeIdSchema,
+  sourceSchema,
+} from '../rules/route-version.js';
+import type { ReportBounds } from './input.js';
+import {
+  type CheckedReply,
+  type ReplyArgument,
+  aspirationKinds,
+  maxArguments,
+  maxAspirations,
+  maxLeads,
+  maxOpenPoints,
+  maxSetAside,
+  maxStrategies,
+} from './reply.js';
 
 /**
- * The family report as stored (spec #560): a checked reply joined with that day's engine results
- * and display names into one frozen, dated document that the screen, the shares, the link and the
- * generated files all render. Every status, number and source in it comes from the engine and the
- * knowledge base; the model's texts are arguments only.
+ * The family report as stored: a checked reply joined with that day's engine results and display
+ * names into one frozen, dated document that the screen, the shares, the link and the generated
+ * files all render. Every status, number and source in it comes from the engine and the knowledge
+ * base; the model's texts are arguments only.
  */
 
-/** A list the document holds; read-only, as the engine's results are. */
-const list = <Item extends z.ZodType>(item: Item) => z.array(item).readonly();
+/** A list the document holds, read-only as the engine's results are. */
+const list = <Item extends z.ZodType>(item: Item, max: number) => z.array(item).max(max).readonly();
 
-const truthSchema = z.union([z.boolean(), z.literal('unknown')]);
-const routeStatusSchema = z.enum(routeStatusOrder as [string, ...string[]]);
-const idSchema = z.string().min(1).max(64);
-const unitsMoneySchema = z.strictObject({ amount: z.string(), currency: z.string() });
-const unitsRangeSchema = z.strictObject({
-  min: unitsMoneySchema.nullable(),
-  max: unitsMoneySchema.nullable(),
-});
-const totalSchema = z.strictObject({
-  currency: z.string(),
-  certain: unitsRangeSchema,
-  possibleExtra: unitsRangeSchema,
-});
-const titleSchema = { title: z.string(), original: z.string().nullable() };
-const versionSchema = z.strictObject({ number: z.number().int(), hash: z.string() });
-const routeLabelSchema = z.strictObject({ ...titleSchema, country: z.string() }).nullable();
-
-const resultSchema = z.strictObject({
-  status: routeStatusSchema,
-  version: versionSchema.nullable(),
-  stale: z.boolean(),
-  newerProposedVersion: z
-    .strictObject({ number: z.number().int(), from: calendarDateSchema })
-    .nullable(),
-  dependents: list(idSchema),
-  possibleDependents: list(idSchema),
-  unitOpen: z.boolean(),
-  requirements: list(
-    z.strictObject({
-      id: z.string(),
-      ...titleSchema,
-      result: truthSchema,
-      sources: list(sourceSchema),
-    }),
-  ),
-  assessments: list(
-    z.strictObject({ id: z.string(), ...titleSchema, sources: list(sourceSchema) }),
-  ),
-  costs: list(
-    z.strictObject({
-      costId: z.string(),
-      ...titleSchema,
-      appliesTo: z.string(),
-      personId: idSchema.nullable(),
-      applies: truthSchema,
-      min: unitsMoneySchema.nullable(),
-      max: unitsMoneySchema.nullable(),
-      sources: list(sourceSchema),
-    }),
-  ),
-  durations: list(
-    z.strictObject({
-      id: z.string(),
-      ...titleSchema,
-      min: z.string(),
-      max: z.string(),
-      sources: list(sourceSchema),
-    }),
-  ),
-  totals: list(totalSchema),
-  missingRates: list(z.strictObject({ from: z.string(), to: z.string() })),
-  missingDates: list(z.string()),
-});
+/** A person as the caller stores them, such as a case UUID. */
+const personIdSchema = z.string().min(1).max(64);
+const reportText = z.string().max(1000);
+const status = z.enum(routeStatuses);
+const sources = list(sourceSchema, 50);
+const titled = { title: shownTitleSchema, original: originalTitleSchema };
 
 /** A rule item an argument rests on, with its sources as the knowledge base holds them. */
 const basisSchema = z.strictObject({
-  routeId: z.string(),
-  itemId: z.string(),
-  ...titleSchema,
-  sources: list(sourceSchema),
+  routeId: routeIdSchema,
+  itemId: z.string().max(64),
+  ...titled,
+  sources,
 });
 
 /** An argument: with no basis, the screen labels it as Arca's own reading. */
-const argumentSchema = z.strictObject({ text: z.string(), basis: list(basisSchema) });
+const argumentSchema = z.strictObject({ text: reportText, basis: list(basisSchema, 5) });
+const argumentsSchema = list(argumentSchema, maxArguments);
+
+const failedSchema = list(z.strictObject({ id: z.string().max(64), ...titled, sources }), 50);
 
 const moveSchema = z.strictObject({
-  stage: z.number().int(),
-  routeId: z.string(),
-  route: routeLabelSchema,
-  principalId: idSchema,
-  dependents: list(z.strictObject({ personId: idSchema, fit: z.enum(dependentFits) })),
-  principalGoesFrom: z.number().int().nullable(),
-  result: resultSchema,
+  stage: z.int().min(1).max(maxPlanStages),
+  dependents: list(
+    z.strictObject({ personId: personIdSchema, fit: z.enum(dependentFits) }),
+    maxCasePeople,
+  ),
+  principalGoesFrom: z.int().min(1).max(maxPlanStages).nullable(),
+  result: shownRouteResultSchema(personIdSchema),
 });
 
 export const reportDocumentSchema = z.strictObject({
   schemaVersion: z.literal(1),
   writtenOn: calendarDateSchema,
-  people: list(z.strictObject({ id: idSchema, name: z.string() })),
+  people: list(z.strictObject({ id: personIdSchema, name: z.string().max(200) }), maxCasePeople),
   understood: z.strictObject({
     aspirations: list(
       z.strictObject({
-        text: z.string(),
+        text: reportText,
         kind: z.enum(aspirationKinds),
-        personIds: list(idSchema),
+        personIds: list(personIdSchema, maxCasePeople),
       }),
+      maxAspirations,
     ),
-    openPoints: list(z.string()),
+    openPoints: list(reportText, maxOpenPoints),
   }),
   strategies: list(
     z.strictObject({
-      title: z.string(),
-      summary: z.string(),
+      title: reportText,
+      summary: reportText,
       recommended: z.boolean(),
-      moves: list(moveSchema),
+      moves: list(moveSchema, maxPlanMoves),
       /** Every move's certain and possible costs added per currency, as the family plan adds them. */
-      totals: list(totalSchema),
-      pros: list(argumentSchema),
-      cons: list(argumentSchema),
-      attention: list(argumentSchema),
+      totals: list(costTotalSchema, 50),
+      pros: argumentsSchema,
+      cons: argumentsSchema,
+      attention: argumentsSchema,
       /** Indexes into `understood.aspirations`. */
-      serves: list(z.number().int()),
+      serves: list(z.int().min(0), maxAspirations),
     }),
+    maxStrategies,
   ),
   setAside: list(
     z.strictObject({
-      routeId: z.string(),
-      route: routeLabelSchema,
+      routeId: routeIdSchema,
+      route: shownRouteSchema,
       reason: argumentSchema,
-      results: list(z.strictObject({ principalId: idSchema, status: routeStatusSchema })),
+      results: list(
+        z.strictObject({ principalId: personIdSchema, status, failed: failedSchema }),
+        maxCasePeople,
+      ),
     }),
+    maxSetAside,
   ),
   /** Routes in no strategy and not set aside, by the engine's status, best first. */
   otherRoutes: list(
     z.strictObject({
-      status: routeStatusSchema,
+      status,
       routes: list(
         z.strictObject({
-          routeId: z.string(),
-          route: routeLabelSchema,
-          principalId: idSchema,
-          failed: list(
-            z.strictObject({ id: z.string(), ...titleSchema, sources: list(sourceSchema) }),
-          ),
+          routeId: routeIdSchema,
+          route: shownRouteSchema,
+          principalId: personIdSchema,
+          failed: failedSchema,
         }),
+        5000,
       ),
     }),
+    routeStatuses.length,
   ),
   /** Visas the knowledge base does not hold: named only, never a requirement or an amount. */
-  leads: list(z.strictObject({ country: z.string(), name: z.string(), reason: z.string() })),
+  leads: list(
+    z.strictObject({ country: countryCodeSchema, name: z.string().max(200), reason: reportText }),
+    maxLeads,
+  ),
   nextSteps: z.strictObject({
     /** The questions that would settle the recommended strategy's moves. */
     questions: list(
       z.strictObject({
-        personId: idSchema,
+        personId: personIdSchema,
         question: z.enum(questionIds),
-        decides: z.number().int(),
+        decides: z.int().min(1),
         kept: z.boolean(),
       }),
+      200,
     ),
     /** The recommended strategy's routes, each with its document checklist. */
-    checklists: list(z.string()),
-    recognitionTracks: list(z.strictObject({ trackId: z.string(), personIds: list(idSchema) })),
+    checklists: list(routeIdSchema, maxPlanMoves),
+    recognitionTracks: list(
+      z.strictObject({
+        trackId: z.string().max(64),
+        personIds: list(personIdSchema, maxCasePeople),
+      }),
+      50,
+    ),
     /** Countries the people in the recommended moves leave that have a departure checklist. */
-    departureCountries: list(z.string()),
+    departureCountries: list(countryCodeSchema, 50),
   }),
 });
 
 export type ReportDocument = z.infer<typeof reportDocumentSchema>;
 
+/**
+ * How a report is shown: chosen when it is requested and stored with it, never part of the
+ * document, so every style renders the same content. Adding one is a renderer and an entry here.
+ */
+export const reportStyles = ['dossier', 'dashboard', 'journey'] as const;
+export const reportStyleSchema = z.enum(reportStyles);
+export type ReportStyle = z.infer<typeof reportStyleSchema>;
+
 /** What a move was at writing: its version and status, to tell later whether it changed. */
 export const moveFingerprintSchema = z.strictObject({
-  routeId: z.string(),
-  principalId: idSchema,
-  dependentIds: list(idSchema),
-  version: versionSchema.nullable(),
-  status: routeStatusSchema,
+  routeId: routeIdSchema,
+  principalId: personIdSchema,
+  dependentIds: list(personIdSchema, maxCasePeople),
+  version: z.strictObject({ number: z.int().min(1), hash: z.string().max(64) }).nullable(),
+  status,
 });
 
 export type MoveFingerprint = z.infer<typeof moveFingerprintSchema>;
 
 export interface ReportDocumentArguments {
   readonly reply: CheckedReply;
+  /** The bounds of the input the reply answers: the requester's view the document is built from. */
   readonly bounds: ReportBounds;
-  readonly snapshot: CaseSnapshot;
-  readonly catalog: RouteCatalog;
-  readonly context: EvaluationContext;
   /** Each snapshot person's ID as the caller stores it, and their display name that day. */
   readonly people: ReadonlyMap<string, { readonly id: string; readonly name: string }>;
-  readonly kept: ReadonlySet<string>;
-  /** A route item's title in the screen's language, when it has one. */
-  readonly texts?: (routeId: string, english: string) => string | undefined;
+  readonly texts?: RouteTexts;
   readonly recognitionTracks: readonly Pick<
     RecognitionTrackView,
     'id' | 'occupations' | 'studyFields' | 'destinations'
@@ -222,125 +211,95 @@ export interface WrittenReport {
   readonly fingerprints: readonly MoveFingerprint[];
 }
 
+const anyPlaceholder = new RegExp(placeholderPattern.source, 'gu');
+
+/** Every item of a version an argument may rest on, whatever its kind. */
+const versionItems = (version: RouteVersion) => [
+  ...version.requirements,
+  ...version.assessments,
+  ...version.costs,
+  ...version.durations,
+  ...version.dependents,
+];
+
 /**
- * Joins a checked reply with the engine (spec #560): each move evaluated with only the people it
- * takes as of the context's day, placeholders turned into the names given, the routes outside the
- * strategies grouped by status, and next steps computed in code.
+ * Joins a checked reply with the engine: each move evaluated with only the people it takes, as of
+ * the input's day and from the same view of the case; placeholders turned into the names given;
+ * the routes outside the strategies grouped by status; and next steps computed in code.
  */
 export function reportDocument(args: ReportDocumentArguments): WrittenReport {
-  const { reply, bounds, snapshot, catalog, context } = args;
-  const callerId = (id: string) => {
-    const found = args.people.get(id)?.id;
-    if (found === undefined) throw new RangeError('A person without a caller ID');
+  const { reply, bounds } = args;
+  const { snapshot, catalog, context } = bounds;
+  const person = (id: string) => {
+    const found = args.people.get(id);
+    if (found === undefined) throw new RangeError('A person without a caller ID and a name');
     return found;
   };
-  const names = new Map(
-    [...bounds.placeholders].map(([placeholder, id]) => [
-      placeholder,
-      args.people.get(id)?.name ?? '',
-    ]),
-  );
+  const callerId = (id: string) => person(id).id;
   const named = (text: string) =>
-    text.replace(/\[P[0-9]{1,3}\]/gu, (placeholder) => names.get(placeholder) ?? placeholder);
-  const translated = (routeId: string) => (english: string) => {
-    const shown = args.texts?.(routeId, english);
-    return shown === undefined
-      ? { title: english, original: null }
-      : { title: shown, original: english };
-  };
-  const routeLabel = (routeId: string) => {
-    const entry = activeEntryAt(catalog, routeId, context);
-    return entry === undefined
-      ? null
-      : { ...translated(routeId)(entry.version.title), country: entry.version.country };
-  };
+    text.replace(anyPlaceholder, (placeholder) => {
+      const id = bounds.placeholders.get(placeholder);
+      if (id === undefined) throw new RangeError('A checked text holds a placeholder not sent');
+      return person(id).name;
+    });
+  const settings = { catalog, states: context.states, texts: args.texts };
+  const shown = shownRouteResult({ ...settings, personId: callerId });
+  const failed = (result: RouteResult) =>
+    result.requirements
+      .filter(({ result: met }) => met === false)
+      .map(({ id, title, sources: cited }) => ({
+        id,
+        ...translatedTitle(args.texts, result.routeId)(title),
+        sources: cited,
+      }));
   const basisOf = ({ basis }: ReplyArgument) =>
     (basis ?? []).flatMap(({ routeId, itemId }) => {
-      const entry = activeEntryAt(catalog, routeId, context);
-      if (entry === undefined) return [];
-      const { version } = entry;
-      const item = [
-        ...version.requirements,
-        ...version.assessments,
-        ...version.costs,
-        ...version.durations,
-        ...version.dependents,
-      ].find(({ id }) => id === itemId);
-      if (item === undefined) return [];
+      const version = activeEntryAt(catalog, routeId, context)?.version;
+      const item = version && versionItems(version).find(({ id }) => id === itemId);
+      if (version === undefined || item === undefined) return [];
       return [
         {
           routeId,
           itemId,
-          ...translated(routeId)(item.title),
+          ...translatedTitle(args.texts, routeId)(item.title),
           sources: citations(version.sources)(item.sources),
         },
       ];
     });
-  const shownArgument = (item: ReplyArgument) => ({ text: named(item.text), basis: basisOf(item) });
-  const resultView = (result: RouteResult) =>
-    resultDocument(result, callerId, translated(result.routeId));
-
-  const strategies = reply.strategies.map((strategy, index) => {
-    const plan = evaluatePlan(snapshot, catalog, strategy.moves, context);
-    return {
-      plan,
-      shown: {
-        title: named(strategy.title),
-        summary: named(strategy.summary),
-        recommended: index === reply.recommended,
-        moves: plan.moves.map((move) => ({
-          stage: move.stage,
-          routeId: move.result.routeId,
-          route: routeLabel(move.result.routeId),
-          principalId: callerId(move.result.principalId),
-          dependents: move.dependents.map(({ personId, fit }) => ({
-            personId: callerId(personId),
-            fit,
-          })),
-          principalGoesFrom: move.principalGoesFrom,
-          result: resultView(move.result),
-        })),
-        totals: plan.totals,
-        pros: strategy.pros.map(shownArgument),
-        cons: strategy.cons.map(shownArgument),
-        attention: strategy.attention.map(shownArgument),
-        serves: [...strategy.serves],
-      },
-    };
+  const shownArgument = (item: ReplyArgument) => ({
+    text: named(item.text),
+    basis: basisOf(item),
   });
 
-  const inStrategies = new Set(
-    reply.strategies.flatMap(({ moves }) => moves.map(({ routeId }) => routeId)),
-  );
-  const asideRoutes = new Set(reply.setAside.map(({ routeId }) => routeId));
-  const others = bounds.results.filter(
-    ({ routeId }) => !inStrategies.has(routeId) && !asideRoutes.has(routeId),
-  );
-
-  const recommended = strategies[reply.recommended];
-  if (recommended === undefined)
+  const strategies = reply.strategies.map((strategy, index) => ({
+    plan: evaluatePlan(snapshot, catalog, strategy.moves, context),
+    strategy,
+    recommended: index === reply.recommended,
+  }));
+  const recommended = strategies.find((each) => each.recommended);
+  if (recommended === undefined) {
     throw new RangeError('A checked reply recommends a strategy it holds');
-  const moved = new Set(
-    recommended.plan.moves.flatMap(({ result, dependents }) => [
-      result.principalId,
-      ...dependents.map(({ personId }) => personId),
+  }
+
+  const placed = new Set([
+    ...reply.strategies.flatMap(({ moves }) => moves.map(({ routeId }) => routeId)),
+    ...reply.setAside.map(({ routeId }) => routeId),
+  ]);
+  const movedIds = new Set(
+    recommended.strategy.moves.flatMap(({ principalId, dependentIds }) => [
+      principalId,
+      ...dependentIds,
     ]),
   );
+  const moved = snapshot.people.filter(({ id }) => movedIds.has(id));
   const destinations = new Set(
-    recommended.plan.moves.flatMap(({ result }) => routeLabel(result.routeId)?.country ?? []),
+    recommended.plan.moves.flatMap(({ result }) => shownRoute(settings, result)?.country ?? []),
   );
-  const bornOn = new Set(
-    snapshot.people.filter(({ birthDate }) => birthDate !== undefined).map(({ id }) => id),
-  );
-  const movedPeople = snapshot.people.filter(({ id }) => moved.has(id));
 
   const document: ReportDocument = {
     schemaVersion: 1,
     writtenOn: context.today,
-    people: snapshot.people.map(({ id }) => ({
-      id: callerId(id),
-      name: args.people.get(id)?.name ?? '',
-    })),
+    people: snapshot.people.map(({ id }) => person(id)),
     understood: {
       aspirations: reply.understood.aspirations.map(({ text, kind, personIds }) => ({
         text: named(text),
@@ -349,31 +308,48 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
       })),
       openPoints: reply.understood.openPoints.map(named),
     },
-    strategies: strategies.map(({ shown }) => shown),
-    setAside: reply.setAside.map(({ routeId, reason }) => ({
-      routeId,
-      route: routeLabel(routeId),
-      reason: shownArgument(reason),
-      results: bounds.results
-        .filter((result) => result.routeId === routeId)
-        .map(({ principalId, status }) => ({ principalId: callerId(principalId), status })),
+    strategies: strategies.map(({ plan, strategy, recommended: isRecommended }) => ({
+      title: named(strategy.title),
+      summary: named(strategy.summary),
+      recommended: isRecommended,
+      moves: plan.moves.map((move) => ({
+        stage: move.stage,
+        dependents: move.dependents.map(({ personId, fit }) => ({
+          personId: callerId(personId),
+          fit,
+        })),
+        principalGoesFrom: move.principalGoesFrom,
+        result: shown(move.result),
+      })),
+      totals: plan.totals,
+      pros: strategy.pros.map(shownArgument),
+      cons: strategy.cons.map(shownArgument),
+      attention: strategy.attention.map(shownArgument),
+      serves: strategy.serves,
     })),
-    otherRoutes: routeStatusOrder.flatMap((status) => {
-      const routes = others
-        .filter((result) => result.status === status)
+    setAside: reply.setAside.map(({ routeId, reason }) => {
+      const results = bounds.results.filter((result) => result.routeId === routeId);
+      return {
+        routeId,
+        route: results[0] === undefined ? null : shownRoute(settings, results[0]),
+        reason: shownArgument(reason),
+        results: results.map((result) => ({
+          principalId: callerId(result.principalId),
+          status: result.status,
+          failed: failed(result),
+        })),
+      };
+    }),
+    otherRoutes: routeStatuses.flatMap((each) => {
+      const routes = bounds.results
+        .filter((result) => result.status === each && !placed.has(result.routeId))
         .map((result) => ({
           routeId: result.routeId,
-          route: routeLabel(result.routeId),
+          route: shownRoute(settings, result),
           principalId: callerId(result.principalId),
-          failed: result.requirements
-            .filter(({ result: met }) => met === false)
-            .map(({ id, title, sources }) => ({
-              id,
-              ...translated(result.routeId)(title),
-              sources,
-            })),
+          failed: failed(result),
         }));
-      return routes.length === 0 ? [] : [{ status, routes }];
+      return routes.length === 0 ? [] : [{ status: each, routes }];
     }),
     leads: reply.leads.map(({ country, name, reason }) => ({
       country,
@@ -383,12 +359,12 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
     nextSteps: {
       questions: decisiveQuestions(
         recommended.plan.moves.map(({ result }) => result),
-        args.kept,
-        bornOn,
+        bounds.keptPeople,
+        bornOnOf(snapshot),
       ).map((question) => ({ ...question, personId: callerId(question.personId) })),
-      checklists: [...new Set(recommended.plan.moves.map(({ result }) => result.routeId))],
+      checklists: [...new Set(recommended.strategy.moves.map(({ routeId }) => routeId))],
       recognitionTracks: recognitionHolders(
-        { people: movedPeople },
+        { people: moved },
         args.recognitionTracks.filter(({ destinations: tracked }) =>
           tracked.some(({ country }) => destinations.has(country)),
         ),
@@ -396,14 +372,27 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
         personIds.length === 0 ? [] : [{ trackId, personIds: personIds.map(callerId) }],
       ),
       departureCountries: args.departureCountries.filter((country) =>
-        movedPeople.some(({ residenceCountry }) => residenceCountry === country),
+        moved.some(({ residenceCountry }) => residenceCountry === country),
       ),
     },
   };
+  return {
+    document,
+    fingerprints: fingerprints(
+      strategies.map(({ plan }) => plan),
+      callerId,
+    ),
+  };
+}
 
-  const fingerprints = new Map<string, MoveFingerprint>();
-  for (const { plan } of strategies) {
-    for (const { result, dependents } of plan.moves) {
+/** One fingerprint per distinct move of the strategies: route, principal and people taken. */
+function fingerprints(
+  plans: readonly ReturnType<typeof evaluatePlan>[],
+  callerId: (id: string) => string,
+): MoveFingerprint[] {
+  const byMove = new Map<string, MoveFingerprint>();
+  for (const { moves } of plans) {
+    for (const { result, dependents } of moves) {
       const print = {
         routeId: result.routeId,
         principalId: callerId(result.principalId),
@@ -411,45 +400,13 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
         version: result.version,
         status: result.status,
       };
-      fingerprints.set(
-        JSON.stringify([print.routeId, print.principalId, print.dependentIds]),
-        print,
-      );
+      byMove.set(JSON.stringify([print.routeId, print.principalId, print.dependentIds]), print);
     }
   }
-  return { document, fingerprints: [...fingerprints.values()] };
+  return [...byMove.values()];
 }
 
-function resultDocument(
-  result: RouteResult,
-  callerId: (id: string) => string,
-  translated: (english: string) => { title: string; original: string | null },
-): ReportDocument['strategies'][number]['moves'][number]['result'] {
-  const titled = <Item extends { readonly title: string }>({ title, ...rest }: Item) => ({
-    ...rest,
-    ...translated(title),
-  });
-  return {
-    status: result.status,
-    version: result.version,
-    stale: result.stale,
-    newerProposedVersion: result.newerProposedVersion,
-    dependents: result.dependents.map(callerId),
-    possibleDependents: result.possibleDependents.map(callerId),
-    unitOpen: result.unitOpen,
-    requirements: result.requirements.map(titled),
-    assessments: result.assessments.map(titled),
-    costs: result.costs.map((cost) => ({
-      ...titled(cost),
-      personId: cost.personId === null ? null : callerId(cost.personId),
-    })),
-    durations: result.durations.map(titled),
-    totals: result.totals,
-    missingRates: result.missingRates,
-    missingDates: result.missingDates,
-  };
-}
-
+/** The author's view of the case today, which a report's freshness is judged against. */
 export interface TodaysCase {
   readonly snapshot: CaseSnapshot;
   readonly catalog: RouteCatalog;
@@ -459,9 +416,9 @@ export interface TodaysCase {
 }
 
 /**
- * Whether a report is out of date (spec #560): some move, evaluated today exactly as it was at
- * writing, has another version or status, or names someone no longer in the case or the planning.
- * A changed brief also makes a report out of date, which the caller tells from its own times.
+ * Whether a report is out of date: some move, evaluated today exactly as it was at writing, has
+ * another version or status, or names someone no longer in the case or the planning. A changed
+ * brief also makes a report out of date, which the caller tells from its own times.
  */
 export function reportOutOfDate(
   fingerprints: readonly MoveFingerprint[],

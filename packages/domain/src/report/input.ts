@@ -2,21 +2,22 @@ import { ageYears } from '../calendar/age.js';
 import { type CalendarDate, compareDates } from '../calendar/calendar-date.js';
 import { durationParts, parseDuration } from '../calendar/duration.js';
 import { dateRange } from '../calendar/partial-date.js';
-import { type RouteResult, decisiveQuestions, routeResult } from '../case/results.js';
+import { type RouteResult, bornOnOf, decisiveQuestions, routeResult } from '../case/results.js';
 import type { CaseSnapshot, Person } from '../case/snapshot.js';
 import { asDataText } from '../data-text.js';
-import { maskIntakeText } from '../intake/mask.js';
+import { maskIntakeText, personPlaceholders, placeholderPattern } from '../intake/mask.js';
 import type { PlanMove } from '../plan/family-plan.js';
-import { type CatalogEntry, type RouteCatalog, selectVersion } from '../rules/catalog.js';
+import type { CatalogEntry, RouteCatalog } from '../rules/catalog.js';
 import type { EvaluationContext } from '../rules/context.js';
-import { evaluateRoute } from '../rules/engine.js';
+import { activeEntryAt, evaluateRoute } from '../rules/engine.js';
 import { canonicalNumber, numbersIn } from '../quote-check/values.js';
+import { scaledReadings } from './figures.js';
 
 /**
- * What the family report's writer reads (spec #560): the public catalog digest, the minimal
- * family digest and the masked brief, built from what the requesting member sees, so a hidden
- * fact is an unknown one. Nothing here holds a name, a birth date, a document or account number,
- * an income or an asset amount. The model refers to people only by placeholder.
+ * What the report writer reads: the public catalog digest, the minimal family digest and the
+ * masked brief, built from what the requesting member sees, so a hidden fact is an unknown one.
+ * Nothing here holds a name, a birth date, a document or account number, an income or an asset
+ * amount; the model refers to people only by placeholder.
  */
 
 /** A person's place relative to the brief's writer, read from the case's relationships. */
@@ -37,7 +38,7 @@ export const reportRoles = [
 ] as const;
 export type ReportRole = (typeof reportRoles)[number];
 
-/** The items of a route a reply may name as the basis of an argument. */
+/** A route as the catalog digest names it: the items a reply may cite as an argument's basis. */
 export interface DigestRoute {
   readonly routeId: string;
   readonly country: string;
@@ -56,10 +57,20 @@ export interface DigestItem {
   readonly title: string;
 }
 
+/** Every item of a digest route, whatever its kind. */
+export const digestItemList = (route: DigestRoute): DigestItem[] => [
+  ...route.requirements,
+  ...route.assessments,
+  ...route.costs,
+  ...route.durations,
+  ...route.dependentRules,
+];
+
 export interface ReportInputArguments {
   /** The case as the requesting member sees it. */
   readonly snapshot: CaseSnapshot;
   readonly catalog: RouteCatalog;
+  /** Every route of the catalog, never a list chosen for the family, so the digest stays public. */
   readonly routeIds: readonly string[];
   /** Today's rules and facts; its `today` is the report's date. */
   readonly context: EvaluationContext;
@@ -68,8 +79,8 @@ export interface ReportInputArguments {
   /** Each person's display name by snapshot ID, used only to mask the brief. */
   readonly names: ReadonlyMap<string, string>;
   /** People the requester keeps, as the decisive questions read them. */
-  readonly kept: ReadonlySet<string>;
-  /** The case's family plan, with snapshot IDs. */
+  readonly keptPeople: ReadonlySet<string>;
+  /** The family plan with snapshot IDs; a move naming someone not in the snapshot is left out. */
   readonly plan: readonly PlanMove[];
   /** An occupation code's English label, from the classification the case uses. */
   readonly occupationLabel: (code: string) => string | undefined;
@@ -87,7 +98,7 @@ export interface ReportInput {
   /** The brief masked and framed as data. */
   readonly brief: string;
   readonly locale: string;
-  /** What the reply may name, and the facts the document is built from; never sent. */
+  /** What the reply may name and the case it was built from; never sent. */
   readonly bounds: ReportBounds;
 }
 
@@ -95,26 +106,27 @@ export interface ReportBounds {
   readonly routes: ReadonlyMap<string, DigestRoute>;
   /** Each placeholder sent, to its snapshot ID. */
   readonly placeholders: ReadonlyMap<string, string>;
-  /** The placeholders of the people in the planning, the only possible principals. */
-  readonly members: ReadonlySet<string>;
-  /** Every number the input states, as `numbersIn` reads it. */
+  /** Every number the input states as a value, never the digits of a placeholder or a code. */
   readonly numbers: ReadonlySet<string>;
+  readonly locale: string;
+  /** The requester's view the input was built from, which the document is built from too. */
+  readonly snapshot: CaseSnapshot;
+  readonly catalog: RouteCatalog;
+  readonly context: EvaluationContext;
+  readonly keptPeople: ReadonlySet<string>;
   /** Every route for every member as principal, evaluated today. */
   readonly results: readonly RouteResult[];
-  readonly today: CalendarDate;
 }
 
-const placeholderOf = (index: number) => `[P${String(index + 1)}]`;
-
 /**
- * The catalog digest: each route with an active version in effect today, by route ID, with its
- * country, title, tags and the IDs and titles of its items. No expressions, source addresses or
- * dates, so it changes only when a rule does.
+ * The catalog digest's routes: each route with an active version in effect today, by route ID,
+ * with its country, title, tags and the IDs and titles of its items. No expressions, source
+ * addresses or dates, so it changes only when a rule does.
  */
-export function catalogRoutes(
+function catalogRoutes(
   catalog: RouteCatalog,
   routeIds: readonly string[],
-  context: Pick<EvaluationContext, 'rulesAsOf' | 'states'>,
+  context: EvaluationContext,
 ): DigestRoute[] {
   return [...new Set(routeIds)].sort().flatMap((routeId) => {
     const entry = activeEntryAt(catalog, routeId, context);
@@ -122,18 +134,7 @@ export function catalogRoutes(
   });
 }
 
-/** The active version selection picks for a route at `rulesAsOf`, if any. */
-export function activeEntryAt(
-  catalog: RouteCatalog,
-  routeId: string,
-  { rulesAsOf, states }: Pick<EvaluationContext, 'rulesAsOf' | 'states'>,
-): CatalogEntry | undefined {
-  const selection = selectVersion(catalog.identities(routeId), rulesAsOf, states);
-  if (selection?.state !== 'active') return undefined;
-  return catalog.activeEntry(selection.identity, states);
-}
-
-const items = (list: readonly DigestItem[]): DigestItem[] =>
+const digestItems = (list: readonly DigestItem[]): DigestItem[] =>
   list.map(({ id, title }) => ({ id, title }));
 
 function digestRoute({ version }: CatalogEntry): DigestRoute {
@@ -143,34 +144,21 @@ function digestRoute({ version }: CatalogEntry): DigestRoute {
     title: version.title,
     tags: [...version.tags],
     open: version.status === 'open',
-    requirements: items(version.requirements),
-    assessments: items(version.assessments),
-    costs: items(version.costs),
-    durations: items(version.durations),
-    dependentRules: items(version.dependents),
+    requirements: digestItems(version.requirements),
+    assessments: digestItems(version.assessments),
+    costs: digestItems(version.costs),
+    durations: digestItems(version.durations),
+    dependentRules: digestItems(version.dependents),
   };
 }
 
-/** Every item ID a route's digest names, which a reply's basis may cite. */
-export function digestItemIds(route: DigestRoute): ReadonlySet<string> {
-  return new Set(
-    [
-      route.requirements,
-      route.assessments,
-      route.costs,
-      route.durations,
-      route.dependentRules,
-    ].flatMap((list) => list.map(({ id }) => id)),
-  );
-}
-
-/** Builds the report writer's input from what the requesting member sees (spec #560). */
+/** Builds the report writer's input from what the requesting member sees. */
 export function reportInput(args: ReportInputArguments): ReportInput {
   const { snapshot, catalog, context } = args;
   const routes = catalogRoutes(catalog, args.routeIds, context);
   const catalogDigest = JSON.stringify(routes);
-  const placeholders = new Map(snapshot.people.map(({ id }, index) => [id, placeholderOf(index)]));
-  const ref = (id: string) => {
+  const placeholders = personPlaceholders(snapshot.people.map(({ id }) => id));
+  const placeholderOf = (id: string) => {
     const placeholder = placeholders.get(id);
     if (placeholder === undefined) throw new RangeError('A person not in the snapshot');
     return placeholder;
@@ -180,51 +168,52 @@ export function reportInput(args: ReportInputArguments): ReportInput {
       routeResult(evaluateRoute(snapshot, catalog, routeId, principal, context), principal),
     ),
   );
-  const bornOn = new Set(
-    snapshot.people.filter(({ birthDate }) => birthDate !== undefined).map(({ id }) => id),
+  const plan = args.plan.filter((move) =>
+    [move.principalId, ...move.dependentIds].every((id) => placeholders.has(id)),
   );
-  const familyDigest = JSON.stringify({
-    people: snapshot.people.map((person) => ({
-      ref: ref(person.id),
-      role: args.writerId === undefined ? null : roleOf(snapshot, args.writerId, person.id),
-      age: age(person, context.today),
-      citizenships: (person.citizenships ?? []).map(({ country }) => country),
-      residenceCountry: person.residenceCountry ?? null,
-      educationLevel: person.educationLevel ?? null,
-      occupations: occupations(person).map((code) => ({
-        code,
-        label: args.occupationLabel(code) ?? null,
-      })),
-      inPlanning: snapshot.members.includes(person.id),
+  const people = snapshot.people.map((person) => ({
+    ref: placeholderOf(person.id),
+    role: args.writerId === undefined ? null : roleOf(snapshot, args.writerId, person.id),
+    age: age(person, context.today),
+    citizenships: (person.citizenships ?? []).map(({ country }) => country),
+    residenceCountry: person.residenceCountry ?? null,
+    educationLevel: person.educationLevel ?? null,
+    occupations: occupations(person).map((code) => ({
+      code,
+      label: args.occupationLabel(code) ?? null,
     })),
+    inPlanning: snapshot.members.includes(person.id),
+  }));
+  const familyDigest = JSON.stringify({
+    people,
     relationships: snapshot.relationships.map((edge) =>
       edge.kind === 'parent'
-        ? { kind: 'parent', parent: ref(edge.parent), child: ref(edge.child) }
+        ? { kind: 'parent', parent: placeholderOf(edge.parent), child: placeholderOf(edge.child) }
         : {
             kind: edge.kind,
-            people: edge.people.map(ref),
+            people: edge.people.map(placeholderOf),
             ended: edge.end === undefined ? null : edge.end !== 'none',
           },
     ),
     results: results.map((result) => ({
       routeId: result.routeId,
-      principal: ref(result.principalId),
+      principal: placeholderOf(result.principalId),
       status: result.status,
       requirements: result.requirements.map(({ id, result: met }) => ({ id, met })),
       assessments: result.assessments.map(({ id }) => id),
-      dependents: result.dependents.map(ref),
-      possibleDependents: result.possibleDependents.map(ref),
+      dependents: result.dependents.map(placeholderOf),
+      possibleDependents: result.possibleDependents.map(placeholderOf),
       totals: result.totals,
       durations: result.durations.map(({ id, min, max }) => ({ id, min, max })),
     })),
-    questions: decisiveQuestions(results, args.kept, bornOn).map(
-      ({ personId, question, decides }) => ({ person: ref(personId), question, decides }),
+    questions: decisiveQuestions(results, args.keptPeople, bornOnOf(snapshot)).map(
+      ({ personId, question, decides }) => ({ person: placeholderOf(personId), question, decides }),
     ),
-    plan: args.plan.map((move) => ({
+    plan: plan.map((move) => ({
       stage: move.stage,
       routeId: move.routeId,
-      principal: ref(move.principalId),
-      dependents: move.dependentIds.map(ref),
+      principal: placeholderOf(move.principalId),
+      dependents: move.dependentIds.map(placeholderOf),
     })),
   });
   const masked = maskIntakeText(
@@ -232,30 +221,67 @@ export function reportInput(args: ReportInputArguments): ReportInput {
     snapshot.people.map(({ id }) => ({ id, displayName: args.names.get(id) ?? '' })),
     args.writerId,
   ).masked;
-  const brief = asDataText(masked);
   return {
     catalogDigest,
     familyDigest,
-    brief,
+    brief: asDataText(masked),
     locale: args.locale,
     bounds: {
       routes: new Map(routes.map((route) => [route.routeId, route])),
       placeholders: new Map([...placeholders].map(([id, placeholder]) => [placeholder, id])),
-      members: new Set(snapshot.members.map(ref)),
-      numbers: new Set([
-        ...numbersIn(catalogDigest),
-        ...numbersIn(familyDigest),
-        ...numbersIn(brief),
-        ...durationNumbers(results),
-      ]),
+      numbers: statedNumbers(routes, people, results, masked),
+      locale: args.locale,
+      snapshot,
+      catalog,
+      context,
+      keptPeople: args.keptPeople,
       results,
-      today: context.today,
     },
   };
 }
 
+const anyPlaceholder = new RegExp(placeholderPattern.source, 'gu');
+
+type Age = number | { readonly min: number; readonly max: number } | null;
+
+/**
+ * The numbers the input states as values: the catalog's titles, the ages, the cost totals, the
+ * durations (also as months or years, so "P1Y6M" may be restated as 18 months) and the brief,
+ * with "30 mil" also read as 30000. Placeholders, stages, levels and codes state no number.
+ */
+function statedNumbers(
+  routes: readonly DigestRoute[],
+  people: readonly { readonly age: Age }[],
+  results: readonly RouteResult[],
+  maskedBrief: string,
+): ReadonlySet<string> {
+  const titles = routes.flatMap((route) => [
+    route.title,
+    ...digestItemList(route).map(({ title }) => title),
+  ]);
+  const ages = people.flatMap(({ age: years }) =>
+    years === null ? [] : typeof years === 'number' ? [years] : [years.min, years.max],
+  );
+  const amounts = results.flatMap(({ totals }) =>
+    totals.flatMap(({ certain, possibleExtra }) =>
+      [certain.min, certain.max, possibleExtra.min, possibleExtra.max].flatMap(
+        (money) => money?.amount ?? [],
+      ),
+    ),
+  );
+  const brief = maskedBrief.replace(anyPlaceholder, ' ');
+  return new Set([
+    ...titles.flatMap((title) => [...numbersIn(title)]),
+    ...ages.map(String),
+    ...amounts.map(canonicalNumber),
+    ...durationNumbers(results),
+    ...numbersIn(brief),
+    ...scaledReadings(brief),
+  ]);
+}
+
 /** Whole years of age today: one number, or a range when only the year or month is known. */
-function age(person: Person, today: CalendarDate): number | { min: number; max: number } | null {
+function age(person: Person, today: CalendarDate): Age {
   if (person.birthDate === undefined) return null;
   const { min, max } = dateRange(person.birthDate);
   if (compareDates(min, today) > 0) return null;
@@ -277,19 +303,16 @@ function occupations(person: Person): string[] {
   ].sort();
 }
 
-/**
- * A duration as the reply may restate it: months as years, or years and months as months
- * ("P1Y6M" as 18 months), so a faithful restatement is not taken for an invented number.
- */
+/** Each duration's parts, its total in months, and in years when the months make whole years. */
 function durationNumbers(results: readonly RouteResult[]): string[] {
   return results.flatMap(({ durations }) =>
     durations.flatMap(({ min, max }) =>
       [min, max].flatMap((duration) => {
-        const { years, months } = durationParts(parseDuration(duration));
+        const { years, months, days } = durationParts(parseDuration(duration));
         const total = years * 12 + months;
-        return [String(total), ...(total % 12 === 0 ? [String(total / 12)] : [])].map(
-          canonicalNumber,
-        );
+        return [years, months, days, total, ...(total % 12 === 0 ? [total / 12] : [])]
+          .filter((value) => value > 0)
+          .map(String);
       }),
     ),
   );

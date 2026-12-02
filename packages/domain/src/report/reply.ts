@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { countryCodeSchema } from '../case/snapshot.js';
-import { maxPlanMoves, maxPlanStages, sameApplication } from '../plan/family-plan.js';
-import { canonicalNumber, numbersIn } from '../quote-check/values.js';
+import { type PlanMove, maxPlanMoves, sameApplication, validMove } from '../plan/family-plan.js';
 import { routeIdSchema } from '../rules/route-version.js';
 import { slugSchema } from '../rules/expression.js';
-import { type ReportBounds, digestItemIds } from './input.js';
+import { figuresStated } from './figures.js';
+import { type ReportBounds, digestItemList } from './input.js';
 
 /**
- * What the report writer answers (spec #560): a closed schema of plain texts, references to what
+ * What the report writer answers : a closed schema of plain texts, references to what
  * it was sent and nothing else. It never states a status, an amount or a rule: code joins those
  * from the engine. Every text is untrusted and checked by {@link checkReply}.
  */
@@ -91,18 +91,10 @@ export const reportReplySchema = z.strictObject({
 export type ReportReply = z.infer<typeof reportReplySchema>;
 export type ReplyArgument = z.infer<typeof argumentSchema>;
 
-/** A move of a checked strategy, with snapshot IDs. */
-export interface CheckedMove {
-  readonly stage: number;
-  readonly routeId: string;
-  readonly principalId: string;
-  readonly dependentIds: readonly string[];
-}
-
 export interface CheckedStrategy {
   readonly title: string;
   readonly summary: string;
-  readonly moves: readonly CheckedMove[];
+  readonly moves: readonly PlanMove[];
   readonly pros: readonly ReplyArgument[];
   readonly cons: readonly ReplyArgument[];
   readonly attention: readonly ReplyArgument[];
@@ -144,72 +136,63 @@ export type ReplyCheck =
   | { readonly ok: true; readonly reply: CheckedReply; readonly dropped: number }
   | { readonly ok: false; readonly failure: ReplyFailure; readonly dropped: number };
 
-const anyBracket = /\[[^\]]*\]/gu;
-const urlPatterns = [
+const anyBracket = /\[[^[\]]{0,40}\]/gu;
+
+/** Any address or markup: a scheme, `www.`, an e-mail, a bare host, a Markdown link or a tag. */
+const linkPatterns = [
   /[a-z][a-z0-9+.-]*:\/\//iu,
   /\bwww\./iu,
   /\b(?:javascript|data|vbscript|mailto|tel|file):/iu,
+  /@/u,
   /\]\(/u,
   /!\[/u,
-  /<\s*\/?\s*[a-z]/iu,
-  // A bare host such as `gov.example.pt`: lowercase labels ending in a letters-only label.
-  /(?:^|[^\p{L}\p{N}@.-])(?:[a-z0-9-]{2,}\.)+[a-z]{2,24}(?![\p{L}\p{N}])/u,
+  /[<>]/u,
+  // A bare host such as `gov.example.pt` or `EVIL.COM`: labels ending in a letters-only one.
+  /(?:^|[^\p{L}\p{N}.-])(?:[\p{L}\p{N}-]+\.)+[a-z]{2,24}(?![\p{L}\p{N}])/iu,
 ];
 
-const scaleWords: readonly [RegExp, number][] = [
-  [/^\s*(?:mil|thousand|k)\b/iu, 3],
-  [/^\s*(?:milh(?:ão|ões|ao|oes)|million(?:s)?|mi)\b/iu, 6],
-  [/^\s*(?:bilh(?:ão|ões|ao|oes)|billion(?:s)?|bi)\b/iu, 9],
-];
-
-/** A canonical decimal times ten to the `zeros`, moved as text so nothing rounds it. */
-function scaled(decimal: string, zeros: number): string {
-  const [whole = '', fraction = ''] = decimal.split('.');
-  const padded = fraction.padEnd(zeros, '0');
-  return canonicalNumber(`${whole}${padded.slice(0, zeros)}.${padded.slice(zeros)}`);
-}
-
-const figure = /\d+(?:[.,]\d+)*/gu;
+/** Control and format characters, such as a bidi override, which can reorder what a reader sees. */
+const invisible = /[\p{Cc}\p{Cf}]/u;
 
 /**
- * Whether every figure a text writes is one the input states, read with a dot, a comma or no
- * decimal mark, and scaled by a word after it ("1,5 milhão"), so a restated amount passes and an
- * invented threshold does not (spec #560; CLAUDE.md rule 3).
+ * Every string of a reply in NFKC, with look-alike full stops as dots, so full-width digits and
+ * letters and an ideographic dot are checked as what they look like, and stored so.
  */
-export function figuresStated(text: string, numbers: ReadonlySet<string>): boolean {
-  for (const match of text.matchAll(figure)) {
-    const readings = [...numbersIn(match[0])];
-    const after = text.slice(match.index + match[0].length, match.index + match[0].length + 12);
-    const zeros = scaleWords.find(([word]) => word.test(after))?.[1];
-    const candidates =
-      zeros === undefined
-        ? readings
-        : [...readings, ...readings.map((read) => scaled(read, zeros))];
-    if (!candidates.some((read) => numbers.has(read))) return false;
+function normalized(reply: unknown): unknown {
+  try {
+    return JSON.parse(JSON.stringify(reply), (_key, value: unknown) =>
+      typeof value === 'string'
+        ? value.normalize('NFKC').replace(/[\u3002\uff0e\uff61\u2024]/gu, '.')
+        : value,
+    ) as unknown;
+  } catch {
+    return undefined;
   }
-  return true;
 }
 
-/** Whether a text is safe to show: no link of any kind and only the placeholders that were sent. */
+/** Whether a text is safe to show: no link of any kind, nothing invisible, only placeholders sent. */
 function plainText(text: string, bounds: ReportBounds): boolean {
-  if (urlPatterns.some((pattern) => pattern.test(text))) return false;
+  if (invisible.test(text) || linkPatterns.some((pattern) => pattern.test(text))) return false;
   return [...text.matchAll(anyBracket)].every(([token]) => bounds.placeholders.has(token));
 }
 
 /** A text the report may show: plain, and with only figures the input states. */
 function shownText(text: string, bounds: ReportBounds): boolean {
-  return plainText(text, bounds) && figuresStated(text.replace(anyBracket, ''), bounds.numbers);
+  return (
+    plainText(text, bounds) &&
+    figuresStated(text.replace(anyBracket, ' '), bounds.numbers, bounds.locale)
+  );
 }
 
 /**
- * Checks a reply against what its call sent (spec #560). A text with a link, an unknown
+ * Checks a reply against what its call sent . A text with a link, an unknown
  * placeholder or a figure the input does not state, a reference to a route, item, person or
  * aspiration the call did not send, and a move the family plan's rules refuse are each dropped as
  * an item and counted. A strategy left with no move, a recommended strategy dropped, or a reply
  * left with no strategy fails it.
  */
 export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
-  const parsed = reportReplySchema.safeParse(reply);
+  const parsed = reportReplySchema.safeParse(normalized(reply));
   if (!parsed.success) return { ok: false, failure: 'unparsable', dropped: 0 };
   const { understood, strategies, recommended, setAside, leads } = parsed.data;
   let dropped = 0;
@@ -223,7 +206,7 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
   const knownBasis = ({ basis }: ReplyArgument) =>
     (basis ?? []).every(({ routeId, itemId }) => {
       const route = bounds.routes.get(routeId);
-      return route !== undefined && digestItemIds(route).has(itemId);
+      return route !== undefined && digestItemList(route).some(({ id }) => id === itemId);
     });
   const argumentShown = (item: ReplyArgument) => shownText(item.text, bounds) && knownBasis(item);
 
@@ -255,7 +238,7 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
       dropped += 1;
       return 'dropped';
     }
-    const moves: CheckedMove[] = [];
+    const moves: PlanMove[] = [];
     for (const move of strategy.moves) {
       const checked = checkedMove(move, bounds);
       if (checked === undefined || moves.some((other) => sameApplication(other, checked))) {
@@ -279,9 +262,9 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
       serves: [...new Set(serves)],
     };
   });
-  const kept = outcomes.filter((outcome) => typeof outcome !== 'string');
+  const keptStrategies = outcomes.filter((outcome) => typeof outcome !== 'string');
   if (outcomes.includes('emptied')) return { ok: false, failure: 'emptied_strategy', dropped };
-  if (kept.length === 0) return { ok: false, failure: 'no_strategy', dropped };
+  if (keptStrategies.length === 0) return { ok: false, failure: 'no_strategy', dropped };
   const recommendedKept = strategyIndex.get(recommended);
   if (recommendedKept === undefined) {
     return {
@@ -291,7 +274,9 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
     };
   }
 
-  const inStrategies = new Set(kept.flatMap(({ moves }) => moves.map(({ routeId }) => routeId)));
+  const inStrategies = new Set(
+    keptStrategies.flatMap(({ moves }) => moves.map(({ routeId }) => routeId)),
+  );
   const asideRoutes = new Set<string>();
   const asides = keep(setAside, ({ routeId, reason }) => {
     const valid =
@@ -310,7 +295,7 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
     dropped,
     reply: {
       understood: { aspirations, openPoints },
-      strategies: kept,
+      strategies: keptStrategies,
       recommended: recommendedKept,
       setAside: asides,
       leads: shownLeads,
@@ -318,12 +303,17 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
   };
 }
 
-/** A visa code such as `D2`, `EB-5` or `H-1B`: letters, then digits, glued or by one hyphen. */
-const visaCode = /\p{L}+-?\p{N}+\p{L}*/gu;
+/**
+ * A visa code such as `D2`, `EB-5` or `H-1B`: one or two capitals, one or two digits, a capital
+ * after; short enough that no amount ("EUR500000") passes as one.
+ */
+const visaCode = /(?<![\p{L}\p{N}])\p{Lu}{1,2}-?\p{N}{1,2}\p{Lu}?(?![\p{L}\p{N}])/gu;
+
+const noNumbers: ReadonlySet<string> = new Set();
 
 /**
  * A lead names a visa to research and why, with no requirement, amount or deadline: its name holds
- * figures only inside a visa code, and its reason holds none.
+ * figures only inside a visa code, and its reason holds none, in digits or in words.
  */
 function leadShown(
   { name, reason }: { readonly name: string; readonly reason: string },
@@ -333,37 +323,28 @@ function leadShown(
   return (
     plainText(name, bounds) &&
     plainText(reason, bounds) &&
-    !/\p{N}/u.test(bare(name).replace(visaCode, '')) &&
-    !/\p{N}/u.test(bare(reason))
+    figuresStated(bare(name).replace(visaCode, ' '), noNumbers, bounds.locale) &&
+    figuresStated(bare(reason), noNumbers, bounds.locale)
   );
 }
 
-/**
- * A move as the family plan's rules allow it: a known route, a member in the planning as
- * principal, other known people taken along once each, and a stage in range.
- */
+/** A move with snapshot IDs, when it names people sent and the family plan's rules allow it. */
 function checkedMove(
   move: ReportReply['strategies'][number]['moves'][number],
   bounds: ReportBounds,
-): CheckedMove | undefined {
+): PlanMove | undefined {
   const principalId = bounds.placeholders.get(move.principal);
-  if (
-    principalId === undefined ||
-    !bounds.members.has(move.principal) ||
-    !bounds.routes.has(move.routeId) ||
-    move.stage < 1 ||
-    move.stage > maxPlanStages ||
-    new Set(move.dependents).size !== move.dependents.length ||
-    move.dependents.includes(move.principal)
-  ) {
-    return undefined;
-  }
-  const dependentIds = move.dependents.map((placeholder) => bounds.placeholders.get(placeholder));
-  if (dependentIds.some((id) => id === undefined)) return undefined;
-  return {
-    stage: move.stage,
-    routeId: move.routeId,
-    principalId,
-    dependentIds: dependentIds.filter((id) => id !== undefined),
-  };
+  const dependentIds = move.dependents.flatMap(
+    (placeholder) => bounds.placeholders.get(placeholder) ?? [],
+  );
+  if (principalId === undefined || dependentIds.length !== move.dependents.length) return undefined;
+  const checked = { stage: move.stage, routeId: move.routeId, principalId, dependentIds };
+  const { snapshot } = bounds;
+  return validMove(checked, {
+    members: new Set(snapshot.members),
+    people: new Set(snapshot.people.map(({ id }) => id)),
+    routeIds: new Set(bounds.routes.keys()),
+  })
+    ? checked
+    : undefined;
 }

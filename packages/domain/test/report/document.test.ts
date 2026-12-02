@@ -5,13 +5,14 @@ import {
   reportDocument,
   reportDocumentSchema,
   reportOutOfDate,
+  reportStyleSchema,
 } from '../../src/report/document.js';
 import { type CheckedReply, type ReportReply, checkReply } from '../../src/report/reply.js';
-import { entry } from '../rules/fixtures.js';
 import {
   catalog,
   catalogOf,
   family,
+  hashed,
   input,
   other,
   people,
@@ -60,11 +61,7 @@ function written(overrides: Partial<ReportDocumentArguments> = {}) {
   return reportDocument({
     reply: checked(),
     bounds: sent.bounds,
-    snapshot: family(),
-    catalog,
-    context: today,
     people,
-    kept: new Set(['p1', 'p2', 'p3']),
     recognitionTracks: [
       doctor,
       { ...doctor, id: 'elsewhere', destinations: [{ country: 'QN', steps: [] }] },
@@ -91,7 +88,11 @@ describe('reportDocument (spec #560)', () => {
       engine?.result.requirements.map(({ id, result }) => [id, result]),
     );
     expect(move?.result.dependents).toEqual(['case-p2', 'case-p3']);
-    expect(move?.route).toEqual({ title: 'Sample residence route', original: null, country: 'QM' });
+    expect(move?.result.route).toEqual({
+      title: 'Sample residence route',
+      original: null,
+      country: 'QM',
+    });
     expect(document.strategies[0]?.totals).toEqual(plan.totals);
     expect(document.strategies[0]?.pros[0]?.basis[0]?.sources[0]?.url).toBe(
       'https://www.gov.example/law',
@@ -128,6 +129,46 @@ describe('reportDocument (spec #560)', () => {
       .find(({ principalId }) => principalId === 'case-p3');
     expect(child?.status).toBe('not_eligible');
     expect(child?.failed.map(({ id }) => id)).toContain('adult');
+  });
+
+  it('gives a set-aside route its engine status and failed requirements', () => {
+    const aside = checkReply(
+      { ...reply, setAside: [{ routeId: 'qm-other', reason: { text: 'Não combina.' } }] },
+      sent.bounds,
+    );
+    if (!aside.ok) throw new Error('The reply passes the check');
+    const { document } = written({ reply: aside.reply });
+    const [entry] = document.setAside;
+    expect(entry?.route?.title).toBe('Another route');
+    const child = entry?.results.find(({ principalId }) => principalId === 'case-p3');
+    expect(child?.status).toBe('not_eligible');
+    expect(child?.failed.map(({ id }) => id)).toContain('adult');
+    expect(document.otherRoutes).toEqual([]);
+  });
+
+  it('shows a move whose version waits for activation by its identity only', () => {
+    const proposed = hashed({ number: 2, effectiveFrom: '2026-01-01', title: 'Unreviewed' }, '4');
+    const entries = [sample, proposed, other];
+    const pending = input({
+      catalog: catalogOf(entries),
+      context: { ...today, states: statesOf([sample, other]) },
+    });
+    const check = checkReply(
+      {
+        ...reply,
+        strategies: [
+          {
+            ...reply.strategies[0],
+            moves: [{ principal: '[P1]', routeId: 'qm-other', dependents: [], stage: 1 }],
+            pros: [],
+          },
+        ],
+      },
+      pending.bounds,
+    );
+    if (!check.ok) throw new Error('The reply passes the check');
+    const { document } = written({ reply: check.reply, bounds: pending.bounds });
+    expect(JSON.stringify(document)).not.toContain('Unreviewed');
   });
 
   it('computes next steps in code', () => {
@@ -170,7 +211,7 @@ describe('reportOutOfDate', () => {
         routeId: 'qm-sample',
         principalId: 'case-p1',
         dependentIds: ['case-p2', 'case-p3'],
-        version: { number: 1, hash: 'hash-1' },
+        version: { number: 1, hash: '1'.repeat(64) },
         status: expect.any(String) as string,
       },
     ]);
@@ -178,7 +219,7 @@ describe('reportOutOfDate', () => {
       reportOutOfDate(fingerprints, { snapshot: family(), catalog, context: today, snapshotIdOf }),
     ).toBe(false);
 
-    const revised = entry({ number: 2, effectiveFrom: '2026-01-01' });
+    const revised = hashed({ number: 2, effectiveFrom: '2026-01-01' }, '3');
     const entries = [sample, revised, other];
     expect(
       reportOutOfDate(fingerprints, {
@@ -212,5 +253,15 @@ describe('reportOutOfDate', () => {
         snapshotIdOf: (id) => (id === 'case-p3' ? undefined : snapshotIdOf(id)),
       }),
     ).toBe(true);
+  });
+});
+
+describe('reportStyleSchema', () => {
+  it.each(['dossier', 'dashboard', 'journey'])('accepts %s', (style) => {
+    expect(reportStyleSchema.parse(style)).toBe(style);
+  });
+
+  it('refuses a style the list lacks', () => {
+    expect(reportStyleSchema.safeParse('slides').success).toBe(false);
   });
 });

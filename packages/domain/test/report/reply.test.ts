@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type ReportReply, checkReply, figuresStated } from '../../src/report/reply.js';
+import { figuresStated } from '../../src/report/figures.js';
+import { type ReportReply, checkReply } from '../../src/report/reply.js';
 import { input } from './fixtures.js';
 
 /** A reply as the writer would answer the synthetic family, every text invented. */
@@ -98,6 +99,22 @@ describe('checkReply (spec #560)', () => {
     ],
     ['an invented number', pro('A taxa é de 987 euros.'), 1],
     ['an invented threshold in words and figures', pro('Pede 2,5 milhões.'), 1],
+    ['an amount restated with thousands dots', pro('Os 30.000 do relato.'), 0],
+    ['an invented amount with thousands dots', pro('Exige 10.000 euros.'), 1],
+    ['an invented amount grouped by spaces', pro('Exige 1 000 000 euros.'), 1],
+    ['a small figure before a scale word', pro('Exige 3 milhões.'), 1],
+    ['one before a scale word', pro('Exige 1 milhão.'), 1],
+    ['a figure the input holds only unscaled', pro('Taxa de 21 mil.'), 1],
+    ['an invented duration with a small figure', pro('Leva 4 anos.'), 1],
+    ['full-width digits', pro('Taxa de ９８７ euros.'), 1],
+    ['digits of another script', pro('Taxa de ٩٨٧ euros.'), 1],
+    ['a duration in words', pro('Leva três anos.'), 1],
+    ['an amount in words', pro('Exige quinhentos mil euros.'), 1],
+    ['a scale word with no figure', pro('Exige meio milhão.'), 1],
+    ['an e-mail address', pro('Escreva para contato@evil.example.'), 1],
+    ['a host in capitals', pro('Veja EVIL.COM agora.'), 1],
+    ['a host with an ideographic dot', pro('Veja evil。com agora.'), 1],
+    ['a bidi override', pro('Texto \u202Einvertido.'), 1],
     ['a URL', pro('Veja https://gov.example/lei.'), 1],
     ['a bare host', pro('Consulte gov.example.pt antes.'), 1],
     ['a Markdown link', pro('Veja [a lei](x).'), 1],
@@ -140,14 +157,14 @@ describe('checkReply (spec #560)', () => {
     [
       'a set-aside route that a strategy uses',
       (reply) => {
-        reply.setAside.push({ routeId: 'qm-sample', reason: { text: 'Cara.' } });
+        reply.setAside.push({ routeId: 'qm-sample', reason: { text: 'Custa caro.' } });
       },
       1,
     ],
     [
       'a set-aside route the catalog lacks',
       (reply) => {
-        reply.setAside.push({ routeId: 'qm-missing', reason: { text: 'Cara.' } });
+        reply.setAside.push({ routeId: 'qm-missing', reason: { text: 'Custa caro.' } });
       },
       1,
     ],
@@ -162,6 +179,20 @@ describe('checkReply (spec #560)', () => {
       'a lead whose name states an amount',
       (reply) => {
         reply.leads.push({ country: 'ES', name: 'Visto de 30 mil', reason: 'Negócio próprio.' });
+      },
+      1,
+    ],
+    [
+      'a lead named with an amount glued to letters',
+      (reply) => {
+        reply.leads.push({ country: 'ES', name: 'Visto EUR500000', reason: 'Negócio próprio.' });
+      },
+      1,
+    ],
+    [
+      'a lead whose reason states a duration in words',
+      (reply) => {
+        reply.leads.push({ country: 'ES', name: 'Visto', reason: 'Sai em dois anos.' });
       },
       1,
     ],
@@ -233,17 +264,22 @@ describe('checkReply (spec #560)', () => {
 });
 
 describe('figuresStated', () => {
-  const numbers = new Set(['1500000', '920', '21']);
+  const numbers = new Set(['1500000', '920', '21', '10000']);
   it.each([
-    ['1,5 milhão', true],
-    ['1.500.000', true],
-    ['1,5 million', true],
-    ['R$ 920,00', true],
-    ['21 anos', true],
-    ['sem números', true],
-    ['22 anos', false],
-    ['1,6 milhão', false],
-  ])('%s → %s', (text, stated) => {
-    expect(figuresStated(text, numbers)).toBe(stated);
+    ['1,5 milhão', 'pt-BR', true],
+    ['1.500.000', 'pt-BR', true],
+    ['R$ 920,00', 'pt-BR', true],
+    ['10.000', 'pt-BR', true],
+    ['10,000', 'en', true],
+    ['21 anos', 'pt-BR', true],
+    ['sem números', 'pt-BR', true],
+    ['os dois querem ir', 'pt-BR', true],
+    ['10,000', 'pt-BR', false],
+    ['1.5 milhão', 'pt-BR', false],
+    ['22 anos', 'pt-BR', false],
+    ['1,6 milhão', 'pt-BR', false],
+    ['21 mil', 'pt-BR', false],
+  ])('%s in %s → %s', (text, locale, stated) => {
+    expect(figuresStated(text, numbers, locale)).toBe(stated);
   });
 });

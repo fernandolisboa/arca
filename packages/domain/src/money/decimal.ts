@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const decimalPattern = /^(-?)(0|[1-9]\d{0,17})(?:\.(\d{1,12}))?$/;
+export const decimalPattern = /^(-?)(0|[1-9]\d{0,17})(?:\.(\d{1,12}))?$/;
 
 /**
  * A decimal string with up to 12 fractional digits, for multipliers, shares and FX rates. Never a

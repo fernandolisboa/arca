@@ -288,6 +288,16 @@ export function selectRouteVersion(
   };
 }
 
+/** The active version selection picks for a route, the one `evaluateRoute` evaluates, if any. */
+export function activeEntryAt(
+  catalog: RouteCatalog,
+  routeId: string,
+  context: Pick<EvaluationContext, 'rulesAsOf' | 'today' | 'states'>,
+): CatalogEntry | undefined {
+  const selected = selectRouteVersion(catalog, routeId, context);
+  return selected.kind === 'active' ? selected.entry : undefined;
+}
+
 /** {@link selectRouteVersion}, then `evaluateVersion` on the active version it finds. */
 export function evaluateRoute(
   snapshot: CaseSnapshot,

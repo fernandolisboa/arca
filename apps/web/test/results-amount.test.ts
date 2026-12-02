@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type UnitsMoney, amountForm, shownTotals } from '../src/results/amount.js';
 
-// The contract brands its decimals; these are written out.
-const money = (amount: string, currency: string) => ({ amount, currency }) as UnitsMoney;
+const money = (amount: string, currency: string): UnitsMoney => ({ amount, currency });
 const eur = (amount: string) => money(amount, 'EUR');
 
 describe('amountForm', () => {
