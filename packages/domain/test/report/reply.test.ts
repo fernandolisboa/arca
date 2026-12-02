@@ -1,0 +1,249 @@
+import { describe, expect, it } from 'vitest';
+import { type ReportReply, checkReply, figuresStated } from '../../src/report/reply.js';
+import { input } from './fixtures.js';
+
+/** A reply as the writer would answer the synthetic family, every text invented. */
+function valid(): ReportReply {
+  return {
+    understood: {
+      aspirations: [
+        { text: '[P2] quer abrir um negócio da família.', kind: 'goal', people: ['[P2]'] },
+        { text: 'Ir todos juntos.', kind: 'preference', people: [] },
+      ],
+      openPoints: ['Quanto a família pode investir.'],
+    },
+    strategies: [
+      {
+        title: 'Todos juntos pela rota de residência',
+        summary: '[P1] pede a residência e leva [P2] e [P3].',
+        moves: [
+          { principal: '[P1]', routeId: 'qm-sample', dependents: ['[P2]', '[P3]'], stage: 1 },
+        ],
+        pros: [
+          {
+            text: 'Cobre filhos solteiros menores de 21 anos.',
+            basis: [{ routeId: 'qm-sample', itemId: 'children' }],
+          },
+        ],
+        cons: [
+          { text: 'Exige prova de meios.', basis: [{ routeId: 'qm-sample', itemId: 'means' }] },
+        ],
+        attention: [{ text: 'Os 30 mil do relato podem não bastar.' }],
+        serves: [0, 1],
+      },
+    ],
+    recommended: 0,
+    setAside: [{ routeId: 'qm-other', reason: { text: 'Não combina com o negócio próprio.' } }],
+    leads: [{ country: 'PT', name: 'Visto D2', reason: 'Serve a quem abre um negócio.' }],
+  };
+}
+
+const bounds = input().bounds;
+
+type Patch = (reply: ReportReply) => void;
+
+const strategy = (reply: ReportReply) => {
+  const first = reply.strategies[0];
+  if (first === undefined) throw new Error('The fixture has a strategy');
+  return first;
+};
+
+const pro =
+  (text: string, basis?: { routeId: string; itemId: string }[]): Patch =>
+  (reply) => {
+    strategy(reply).pros.push(basis === undefined ? { text } : { text, basis });
+  };
+
+const extraMove =
+  (move: ReportReply['strategies'][number]['moves'][number]): Patch =>
+  (reply) => {
+    strategy(reply).moves.push(move);
+  };
+
+describe('checkReply (spec #560)', () => {
+  it('keeps a valid reply whole, with snapshot IDs in its moves', () => {
+    const check = checkReply(valid(), bounds);
+    expect(check).toMatchObject({ ok: true, dropped: 0 });
+    if (!check.ok) return;
+    expect(check.reply.strategies[0]?.moves).toEqual([
+      { stage: 1, routeId: 'qm-sample', principalId: 'p1', dependentIds: ['p2', 'p3'] },
+    ]);
+    expect(check.reply.understood.aspirations[0]?.personIds).toEqual(['p2']);
+    expect(check.reply.leads).toHaveLength(1);
+  });
+
+  it.each<[string, Patch, number]>([
+    ['a number the input states (an age)', pro('[P3] tem 10 anos.'), 0],
+    ['an amount restated with a scale word', pro('Cerca de 30 mil reais.'), 0],
+    [
+      'a move to an unknown route',
+      extraMove({ principal: '[P1]', routeId: 'qm-missing', dependents: [], stage: 2 }),
+      1,
+    ],
+    ['a basis on an unknown route', pro('Algo.', [{ routeId: 'qm-missing', itemId: 'fee' }]), 1],
+    ['a basis on an unknown item', pro('Algo.', [{ routeId: 'qm-sample', itemId: 'nothing' }]), 1],
+    [
+      'an aspiration about an unknown person, and the index that named it',
+      (reply) => {
+        reply.understood.aspirations[1]?.people.push('[P9]');
+      },
+      2,
+    ],
+    [
+      'an unknown aspiration index',
+      (reply) => {
+        strategy(reply).serves.push(7);
+      },
+      1,
+    ],
+    ['an invented number', pro('A taxa é de 987 euros.'), 1],
+    ['an invented threshold in words and figures', pro('Pede 2,5 milhões.'), 1],
+    ['a URL', pro('Veja https://gov.example/lei.'), 1],
+    ['a bare host', pro('Consulte gov.example.pt antes.'), 1],
+    ['a Markdown link', pro('Veja [a lei](x).'), 1],
+    ['a Markdown image', pro('Veja ![logo](x).'), 1],
+    ['markup', pro('Leia <a>isto</a>.'), 1],
+    ['an unknown placeholder', pro('[P9] vai depois.'), 1],
+    ['a masked number', pro('O documento [número] vence.'), 1],
+    [
+      'an open point with a link',
+      (reply) => {
+        reply.understood.openPoints.push('www.exemplo.com');
+      },
+      1,
+    ],
+    [
+      'a principal outside the planning',
+      extraMove({ principal: '[P4]', routeId: 'qm-other', dependents: [], stage: 2 }),
+      1,
+    ],
+    [
+      'a stage past the last',
+      extraMove({ principal: '[P2]', routeId: 'qm-other', dependents: [], stage: 7 }),
+      1,
+    ],
+    [
+      'the principal taken along',
+      extraMove({ principal: '[P2]', routeId: 'qm-other', dependents: ['[P2]'], stage: 2 }),
+      1,
+    ],
+    [
+      'an unknown dependent',
+      extraMove({ principal: '[P2]', routeId: 'qm-other', dependents: ['[P8]'], stage: 2 }),
+      1,
+    ],
+    [
+      'the same application twice',
+      extraMove({ principal: '[P1]', routeId: 'qm-sample', dependents: [], stage: 2 }),
+      1,
+    ],
+    [
+      'a set-aside route that a strategy uses',
+      (reply) => {
+        reply.setAside.push({ routeId: 'qm-sample', reason: { text: 'Cara.' } });
+      },
+      1,
+    ],
+    [
+      'a set-aside route the catalog lacks',
+      (reply) => {
+        reply.setAside.push({ routeId: 'qm-missing', reason: { text: 'Cara.' } });
+      },
+      1,
+    ],
+    [
+      'a lead whose reason states an amount, even one the input holds',
+      (reply) => {
+        reply.leads.push({ country: 'ES', name: 'Visto de empreendedor', reason: 'Pede 30 mil.' });
+      },
+      1,
+    ],
+    [
+      'a lead whose name states an amount',
+      (reply) => {
+        reply.leads.push({ country: 'ES', name: 'Visto de 30 mil', reason: 'Negócio próprio.' });
+      },
+      1,
+    ],
+    [
+      'a lead with a link',
+      (reply) => {
+        reply.leads.push({ country: 'ES', name: 'Visto', reason: 'Veja https://x.example.' });
+      },
+      1,
+    ],
+  ])('handles %s', (_label, patch, dropped) => {
+    const reply = valid();
+    patch(reply);
+    const check = checkReply(reply, bounds);
+    expect(check).toMatchObject({ ok: true, dropped });
+  });
+
+  it('keeps a lead named by a visa code', () => {
+    const reply = valid();
+    reply.leads = [{ country: 'US', name: 'EB-5 ou H-1B', reason: 'Negócio próprio nos EUA.' }];
+    const check = checkReply(reply, bounds);
+    expect(check.ok && check.reply.leads).toHaveLength(1);
+  });
+
+  it.each<[string, unknown, string]>([
+    ['a reply that does not parse', {}, 'unparsable'],
+    [
+      'a recommendation of a strategy it does not hold',
+      ((reply: ReportReply) => {
+        reply.recommended = 4;
+      }) satisfies Patch,
+      'unparsable',
+    ],
+    [
+      'a strategy emptied by drops',
+      ((reply: ReportReply) => {
+        strategy(reply).moves = [
+          { principal: '[P4]', routeId: 'qm-sample', dependents: [], stage: 1 },
+        ];
+      }) satisfies Patch,
+      'emptied_strategy',
+    ],
+    [
+      'a reply left with no strategy',
+      ((reply: ReportReply) => {
+        strategy(reply).title = 'Veja https://gov.example';
+      }) satisfies Patch,
+      'no_strategy',
+    ],
+    [
+      'a recommended strategy dropped',
+      ((reply: ReportReply) => {
+        reply.strategies.push({ ...strategy(reply), title: 'Uma rota de 987 dias' });
+        reply.recommended = 1;
+      }) satisfies Patch,
+      'recommended_dropped',
+    ],
+  ])('fails %s', (_label, patchOrReply, failure) => {
+    const reply =
+      typeof patchOrReply === 'function'
+        ? (() => {
+            const value = valid();
+            (patchOrReply as Patch)(value);
+            return value;
+          })()
+        : patchOrReply;
+    expect(checkReply(reply, bounds)).toMatchObject({ ok: false, failure });
+  });
+});
+
+describe('figuresStated', () => {
+  const numbers = new Set(['1500000', '920', '21']);
+  it.each([
+    ['1,5 milhão', true],
+    ['1.500.000', true],
+    ['1,5 million', true],
+    ['R$ 920,00', true],
+    ['21 anos', true],
+    ['sem números', true],
+    ['22 anos', false],
+    ['1,6 milhão', false],
+  ])('%s → %s', (text, stated) => {
+    expect(figuresStated(text, numbers)).toBe(stated);
+  });
+});

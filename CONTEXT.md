@@ -63,6 +63,9 @@ This repo keeps its glossary as a table, not the `**Term**:` list of the `domain
 | Dependent fit | (no label; "A rota leva junto") | Whether a move's route takes a person the move names: covered, possible, not covered, or unknown when no version was evaluated; read from the engine's unit, never decided elsewhere |
 | Plan total | Total em dinheiro do plano | Every move's cost total added per currency, in code; a closed route adds nothing |
 | Unplanned | Ainda sem etapa | A person in the planning who is in no move of the family plan, as principal or taken along |
+| Family report | Relatório da família | A dated document a member asks for: strategies, set-aside routes, leads and next steps, written by a model over the engine's evaluations and the member's own text, then frozen with that day's results and names; never an eligibility decision (spec #560) |
+| Strategy | Estratégia | One alternative in a family report: a set of moves in stages with its pros, cons and points of attention; adopting it writes the family plan |
+| Lead | Pista | A visa or pathway the wishes point at that the knowledge base does not hold; named only, with no requirement, amount or deadline, to be researched |
 | Progress | Progresso | Documents obtained and steps done out of what a person's or the family's chosen routes need, computed in code; unknowns shown apart |
 | Shared analysis | Análise compartilhada | A comparison or recommendation an adult shares, read-only and revocable, with chosen people in the case; not a document share |
 | Destination comparison | Comparar destinos | One adult's ranking of the countries that have a route, by criteria they weigh themselves; computed in code, private to that adult unless shared as a shared analysis ([ADR-0026](docs/adr/0026-destination-comparison-data.md)) |

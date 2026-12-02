@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { parsePartialDate } from '../../src/calendar/partial-date.js';
+import { roleOf } from '../../src/report/input.js';
+import { snapshot } from '../case/builders.js';
+import { entry } from '../rules/fixtures.js';
+import { catalogOf, family, input, sample, statesOf, today } from './fixtures.js';
+
+describe('reportInput (spec #560)', () => {
+  it('sends no name, birth date, document number or amount of the family', () => {
+    const { catalogDigest, familyDigest, brief } = input();
+    const sent = [catalogDigest, familyDigest, brief].join('\n');
+    for (const secret of [
+      'Joana',
+      'Quintela',
+      'Otávio',
+      'Lia',
+      'Dirce',
+      'Mourão',
+      '1987-04-12',
+      '1989-09',
+      '2016-06-30',
+      '2012-05-05',
+      '8765',
+      '123.456.789-09',
+    ]) {
+      expect(sent).not.toContain(secret);
+    }
+    expect(brief).toContain('[P1]');
+    expect(brief).toContain('[P2]');
+    expect(brief).toContain('[número]');
+  });
+
+  it('keeps the catalog digest byte-stable across families, runs and route order', () => {
+    const first = input().catalogDigest;
+    const alone = input({
+      snapshot: snapshot({ members: ['p1'], people: [{ id: 'p1' }] }),
+      writerId: 'p1',
+      routeIds: ['qm-other', 'qm-sample', 'qm-other'],
+      brief: 'Outro texto.',
+    }).catalogDigest;
+    expect(alone).toBe(first);
+    expect(first).not.toContain('https://');
+    expect(first).not.toContain('2026');
+  });
+
+  it('changes the catalog digest when a rule changes', () => {
+    const corrected = entry({ number: 2, title: 'Sample residence route, revised' });
+    const entries = [sample, corrected];
+    const changed = input({
+      catalog: catalogOf(entries),
+      context: { ...today, states: statesOf(entries) },
+    }).catalogDigest;
+    expect(changed).not.toBe(input().catalogDigest);
+    expect(changed).toContain('revised');
+  });
+
+  it('describes people by placeholder, role, age and codes', () => {
+    const digest = JSON.parse(input().familyDigest) as {
+      people: {
+        ref: string;
+        role: string;
+        age: unknown;
+        occupations: unknown;
+        inPlanning: boolean;
+      }[];
+      results: { routeId: string; principal: string; status: string }[];
+    };
+    expect(
+      digest.people.map(({ ref, role, age, inPlanning }) => [ref, role, age, inPlanning]),
+    ).toEqual([
+      ['[P1]', 'self', 39, true],
+      ['[P2]', 'spouse', 37, true],
+      ['[P3]', 'child', 10, true],
+      ['[P4]', 'parent', 68, false],
+    ]);
+    expect(digest.people[0]?.occupations).toEqual([
+      { code: '2211', label: 'Generalist medical practitioners' },
+    ]);
+    expect(digest.results.map(({ routeId, principal }) => `${routeId} ${principal}`)).toEqual([
+      'qm-other [P1]',
+      'qm-other [P2]',
+      'qm-other [P3]',
+      'qm-sample [P1]',
+      'qm-sample [P2]',
+      'qm-sample [P3]',
+    ]);
+  });
+
+  it('gives an age range when only the birth year is known', () => {
+    const base = family();
+    const people = base.people.map((person) =>
+      person.id === 'p2' ? { ...person, birthDate: parsePartialDate('1989') } : person,
+    );
+    const digest = JSON.parse(input({ snapshot: { ...base, people } }).familyDigest) as {
+      people: { age: unknown }[];
+    };
+    expect(digest.people[1]?.age).toEqual({ min: 36, max: 37 });
+  });
+
+  it('collects the numbers the input states, for the reply check', () => {
+    const { numbers } = input().bounds;
+    // "under 21" in the catalog, the age 39, "30 mil" in the brief, a six-month duration.
+    for (const number of ['21', '39', '30', '6']) expect(numbers.has(number)).toBe(true);
+  });
+});
+
+describe('roleOf', () => {
+  it.each([
+    ['p1', 'self'],
+    ['p2', 'spouse'],
+    ['p3', 'child'],
+    ['p4', 'parent'],
+  ])('names %s as %s to the writer', (personId, role) => {
+    expect(roleOf(family(), 'p1', personId)).toBe(role);
+  });
+
+  it.each([
+    ['p4', 'parent_in_law'],
+    ['p3', 'child'],
+    ['p1', 'spouse'],
+  ])('reads two steps from another writer: %s is %s', (personId, role) => {
+    expect(roleOf(family(), 'p2', personId)).toBe(role);
+  });
+
+  it('names a grandparent and a former spouse', () => {
+    expect(roleOf(family(), 'p3', 'p4')).toBe('grandparent');
+    const divorced = family({
+      relationships: [
+        { kind: 'spouse', people: ['p1', 'p2'], start: '2012-05-05', end: '2020-01-01' },
+      ],
+    });
+    expect(roleOf(divorced, 'p1', 'p2')).toBe('former_spouse');
+    expect(roleOf(divorced, 'p1', 'p3')).toBe('other');
+  });
+});

@@ -230,6 +230,45 @@ export {
   sameApplication,
   validPlan,
 } from './plan/family-plan.js';
+export {
+  type DigestItem,
+  type DigestRoute,
+  type ReportBounds,
+  type ReportInput,
+  type ReportInputArguments,
+  type ReportRole,
+  activeEntryAt,
+  catalogRoutes,
+  reportInput,
+  reportRoles,
+  roleOf,
+} from './report/input.js';
+export {
+  type CheckedMove,
+  type CheckedReply,
+  type CheckedStrategy,
+  type ReplyArgument,
+  type ReplyCheck,
+  type ReplyFailure,
+  type ReportReply,
+  aspirationKinds,
+  checkReply,
+  figuresStated,
+  maxStrategies,
+  replyFailures,
+  reportReplySchema,
+} from './report/reply.js';
+export {
+  type MoveFingerprint,
+  type ReportDocument,
+  type ReportDocumentArguments,
+  type TodaysCase,
+  type WrittenReport,
+  moveFingerprintSchema,
+  reportDocument,
+  reportDocumentSchema,
+  reportOutOfDate,
+} from './report/document.js';
 export { type CheckIssue, type PinnedClassifications } from './rules/check.js';
 export {
   type OfficialHosts,
