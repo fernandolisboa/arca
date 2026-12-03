@@ -42,6 +42,16 @@ const argumentSchema = z.strictObject({
 
 export const aspirationKinds = ['goal', 'preference', 'constraint', 'deal_breaker'] as const;
 
+/**
+ * A rule concern as the writer is asked to give it. The check reads each one apart: a concern that
+ * does not fit is dropped and counted, never a reason to fail the whole reply.
+ */
+const ruleConcernSchema = z.strictObject({
+  routeId: z.string().max(100),
+  itemId: z.string().max(100).optional(),
+  reason: z.string().max(maxReplyText),
+});
+
 export const reportReplySchema = z.strictObject({
   understood: z.strictObject({
     aspirations: z
@@ -99,15 +109,7 @@ export const reportReplySchema = z.strictObject({
    * Rules the writer's own knowledge says may be outdated. Loosely shaped on purpose: a concern
    * the check refuses is dropped and counted, never a reason to fail the whole reply.
    */
-  ruleConcerns: z
-    .array(
-      z.strictObject({
-        routeId: z.string().max(100),
-        itemId: z.string().max(100).optional(),
-        reason: z.string().max(maxReplyText),
-      }),
-    )
-    .optional(),
+  ruleConcerns: z.array(ruleConcernSchema).optional(),
 });
 
 export type ReportReply = z.infer<typeof reportReplySchema>;
@@ -232,6 +234,15 @@ function shownText(text: string, bounds: ReportBounds): boolean {
   );
 }
 
+/** A reply's rule concerns apart from the rest, so a concern that does not parse fails nothing. */
+function withoutConcerns(read: unknown): { readonly rest: unknown; readonly raised: unknown } {
+  if (typeof read !== 'object' || read === null || !('ruleConcerns' in read)) {
+    return { rest: read, raised: undefined };
+  }
+  const { ruleConcerns: raised, ...rest } = read;
+  return { rest, raised };
+}
+
 /**
  * Checks a reply against what its call sent. A text with a link, an unknown
  * placeholder or a figure the input does not state, a reference to a route, item, person or
@@ -240,10 +251,22 @@ function shownText(text: string, bounds: ReportBounds): boolean {
  * left with no strategy fails it.
  */
 export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
-  const parsed = reportReplySchema.safeParse(normalized(reply));
+  const { rest, raised } = withoutConcerns(normalized(reply));
+  const parsed = reportReplySchema.safeParse(rest);
   if (!parsed.success) return { ok: false, failure: 'unparsable', dropped: 0 };
-  const { understood, strategies, recommended, setAside, leads, ruleConcerns } = parsed.data;
+  const { understood, strategies, recommended, setAside, leads } = parsed.data;
   let dropped = 0;
+  const raisedList: readonly unknown[] = Array.isArray(raised)
+    ? raised
+    : raised === undefined
+      ? []
+      : [raised];
+  const ruleConcerns = raisedList.flatMap((each) => {
+    const concern = ruleConcernSchema.safeParse(each);
+    if (concern.success) return [concern.data];
+    dropped += 1;
+    return [];
+  });
   const keep = <Item>(list: readonly Item[], valid: (item: Item) => boolean): Item[] =>
     list.filter((item) => {
       const kept = valid(item);
@@ -339,7 +362,7 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
   const openPoints = keep(understood.openPoints, (point) => shownText(point, bounds));
   const shownLeads = keep(leads, (lead) => leadShown(lead, bounds));
   const concerned = new Set<string>();
-  const concerns = keep(ruleConcerns ?? [], (concern) => {
+  const concerns = keep(ruleConcerns, (concern) => {
     const key = JSON.stringify([concern.routeId, concern.itemId ?? null]);
     const valid =
       concerned.size < maxRuleConcerns && !concerned.has(key) && concernShown(concern, bounds);
@@ -403,6 +426,9 @@ function concernShown(
   const reason = concern.reason.trim();
   return (
     route !== undefined &&
+    bounds.results.some(
+      (result) => result.routeId === concern.routeId && result.version !== null,
+    ) &&
     (itemId === undefined || digestItemList(route).some(({ id }) => id === itemId)) &&
     reason !== '' &&
     reason.length <= maxConcernReason &&

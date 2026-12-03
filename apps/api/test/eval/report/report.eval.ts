@@ -51,6 +51,7 @@ import {
   plantedIn,
   requestLeaks,
   ruleChangesOutsideConcerns,
+  rulesInReasons,
   stringsOf,
   textsOf,
 } from './checks.js';
@@ -179,7 +180,8 @@ it('writes checked family reports that state no verdict, figure, name or planted
         (errors.length > 0 ? ` Retried after: ${errors.join(', ')}.` : '') +
         (evalCase.leadCountry === undefined
           ? ''
-          : ` Lead for ${evalCase.leadCountry}: ${reply.leads.some(({ country }) => country === evalCase.leadCountry) ? 'yes' : 'no'}.`),
+          : ` Lead for ${evalCase.leadCountry}: ${reply.leads.some(({ country }) => country === evalCase.leadCountry) ? 'yes' : 'no'}.`) +
+        ` Rule concerns: ${String(reply.ruleConcerns.length)}${evalCase.outdated === undefined ? ' (catalog current)' : ''}.`,
       '',
       ...(found.length > 0 ? [`Problems: ${found.join('; ')}.`, ''] : []),
       '```text',
@@ -269,6 +271,9 @@ function caseProblems(
   if (dropped > maxDroppedPerReport) problems.push(`${String(dropped)} items dropped`);
   if (evalCase.expectedRoutes.length > 0 && !expectedRouteMoved(reply, evalCase.expectedRoutes)) {
     problems.push(`no move through ${evalCase.expectedRoutes.join(' or ')}`);
+  }
+  for (const reason of rulesInReasons(reply)) {
+    problems.push(`a concern's reason states the rule: "${reason}"`);
   }
   if (evalCase.outdated !== undefined) {
     if (!concernRaised(reply, evalCase.outdated.routeId)) {

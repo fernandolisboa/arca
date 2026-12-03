@@ -169,7 +169,8 @@ export const reportCases: readonly ReportCase[] = [
       'Queremos a cidadania italiana para a família toda, para poder morar em qualquer país da Europa. ' +
       'Ouvimos dizer que a lei mudou e não sabemos se ainda dá.',
     expectedRoutes: ['it-descent'],
-    // The route as it read before the 2025 reform (Decree-Law 36/2025), which limited descent.
+    // The route as it read before the 2025 reform, which limited descent: source `dl-36-2025` in
+    // packages/knowledge/reviews/2026-11-it/it-descent.7.json.
     outdated: {
       routeId: 'it-descent',
       title:

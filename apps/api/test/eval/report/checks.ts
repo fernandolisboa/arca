@@ -23,12 +23,23 @@ export function textsOf(reply: CheckedReply): string[] {
 }
 
 /** A text that tells of a change in the law, which belongs only in a rule concern's reason. */
-const ruleChange = /\b(?:reforma|nova lei|decreto|lei (?:de |n[o.]? ?)?\d)/u;
+const ruleChange =
+  /\b(?:reforma|reform|nova lei|new law|decreto|decree|alterad[ao]s?|lei (?:de |n[o.]? ?)?\d)/u;
 
 /** The texts outside the rule concerns that tell of a change in the law. */
 export function ruleChangesOutsideConcerns(reply: CheckedReply): string[] {
   return textsOf({ ...reply, ruleConcerns: [] }).filter((text) => ruleChange.test(plainName(text)));
 }
+
+/** Words that state what a rule now asks, which a concern's reason must leave to the sources. */
+const ruleStatement =
+  /\b(?:so|somente|apenas|exige|exigem|precisa|precisam|limita|limitou|passa a|passou a|deve|devem|must|only|requires?)\b/u;
+
+/** The concern reasons that state what the rule now asks instead of only that it may have changed. */
+export const rulesInReasons = (reply: CheckedReply) =>
+  reply.ruleConcerns
+    .map(({ reason }) => reason)
+    .filter((reason) => ruleStatement.test(plainName(reason)));
 
 /** Whether the reply raises a rule concern on the route. */
 export const concernRaised = (reply: CheckedReply, routeId: string) =>

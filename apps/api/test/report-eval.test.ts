@@ -14,6 +14,7 @@ import {
   plantedIn,
   requestLeaks,
   ruleChangesOutsideConcerns,
+  rulesInReasons,
   stringsOf,
   textsOf,
 } from './eval/report/checks.js';
@@ -141,6 +142,15 @@ describe('the report evaluation checks', () => {
     expect(ruleChangesOutsideConcerns(raised)).toEqual([]);
     expect(concernRaised(raised, 'it-descent')).toBe(true);
     expect(textsOf(raised)).toContain('Uma reforma de 2025 pode ter mudado a rota.');
+    expect(rulesInReasons(raised)).toEqual([]);
+    expect(
+      rulesInReasons({
+        ...raised,
+        ruleConcerns: [
+          { routeId: 'it-descent', reason: 'Desde 2025 só filhos e netos podem pedir.' },
+        ],
+      }),
+    ).toHaveLength(1);
   });
 
   it('reads every text a reply shows', () => {

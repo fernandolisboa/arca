@@ -1,6 +1,6 @@
 # ADR-0043: The family brief is kept, private to its writer
 
-- Status: Accepted; extended 2026-12-03 by [#564](https://github.com/fernandolisboa/arca/issues/564) (the family report, the second call that reads the brief)
+- Status: Accepted; extended 2026-12-03 by [#564](https://github.com/fernandolisboa/arca/issues/564) (the family report, the second call that reads the brief); amended 2026-12-03 by [ADR-0044](0044-report-rule-concerns.md) (rule concerns in the report's reply and document)
 - Date: 2026-12-02
 - Amends: [ADR-0023](0023-free-text-intake-sends-the-writers-own-words.md) ("Arca keeps nothing of the text", for the brief only), [spec 0008](../specs/0008-free-text-intake.md) (the intake screen becomes the brief's editor), [ADR-0021](0021-stay-on-vercel-and-neon.md) (a number a member types into the brief is stored as typed)
 - Spec: [#560](https://github.com/fernandolisboa/arca/issues/560), ticket [#562](https://github.com/fernandolisboa/arca/issues/562)

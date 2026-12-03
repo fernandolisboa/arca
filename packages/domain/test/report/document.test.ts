@@ -4,6 +4,7 @@ import { evaluatePlan } from '../../src/plan/family-plan.js';
 import {
   type ReportDocumentArguments,
   reportDocument,
+  firstDocumentSchema,
   readReportDocument,
   reportDocumentSchema,
   reportOutOfDate,
@@ -275,6 +276,7 @@ describe('reportDocument (spec #560)', () => {
   it('keeps the stored shape until its schema version changes', () => {
     // A stored report must still parse: a change here needs a new schemaVersion and a reader.
     expect(z.toJSONSchema(reportDocumentSchema)).toMatchSnapshot();
+    expect(z.toJSONSchema(firstDocumentSchema)).toMatchSnapshot();
   });
 
   it('carries a translated title beside its English', () => {

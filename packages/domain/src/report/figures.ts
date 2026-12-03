@@ -210,19 +210,34 @@ const unitAfter = new RegExp(`^[\\s\\u00a0]*(?:${units.join('|')})(?![\\p{L}])`,
 const currencyBefore =
   /(?:\p{Sc}|(?<![\p{L}])(?:usd|eur|brl|gbp|aud|jpy|ars|clp|uyu|pyg|dkk|czk|isk|gel|ils))[\s\u00a0]*$/iu;
 
+/**
+ * Words that name a year after them: "em 2025", "desde 2025", "reforma de 2025", "since 2025".
+ * A bare "de" is not one: "renda de 2000" states an amount.
+ */
+const yearCue =
+  /(?<![\p{L}])(?:em|desde|até|ate|(?:ano|reforma|lei|decreto|mudança|mudanca) de|in|since)[\s\u00a0]+$/iu;
+
+/** A sign, a rate or a share right after a figure, which makes it an amount. */
+const signAfter =
+  /^[\s\u00a0]*(?:[\p{Sc}%/]|(?:por|per|ao|a|mensa(?:l|is)|anua(?:l|is))(?![\p{L}]))/iu;
+
 /** A four-digit year standing alone: not part of a longer figure, a decimal or a grouped amount. */
 const yearToken = /(?<![\p{N}.,])(?:18|19|20)\p{N}{2}(?![\p{N}]|[.,]\p{N})/gu;
 
 /**
- * A text with each year it names left out, so its other figures can be read: "a reforma de 2025"
- * names a year, while "2025 euros" or "US$ 2025" states an amount and keeps its figure.
+ * A text with each year it names left out, so its other figures can be read: only a figure after
+ * a year word is a year, as in "a reforma de 2025"; "passou para 2000", "2025 euros", "2025€" or
+ * "US$ 2025" states an amount and keeps its figure.
  */
 export function withoutYears(text: string): string {
   return text.replace(yearToken, (year, offset: number) => {
-    const amount =
-      currencyBefore.test(text.slice(Math.max(0, offset - 6), offset)) ||
-      unitAfter.test(text.slice(offset + year.length, offset + year.length + 24));
-    return amount ? year : ' ';
+    const after = text.slice(offset + year.length, offset + year.length + 24);
+    const isYear =
+      yearCue.test(text.slice(Math.max(0, offset - 12), offset)) &&
+      !currencyBefore.test(text.slice(Math.max(0, offset - 6), offset)) &&
+      !unitAfter.test(after) &&
+      !signAfter.test(after);
+    return isYear ? ' ' : year;
   });
 }
 

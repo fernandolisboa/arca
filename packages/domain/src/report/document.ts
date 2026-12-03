@@ -197,8 +197,11 @@ export const reportDocumentSchema = z.strictObject({
 export type ReportDocument = z.infer<typeof reportDocumentSchema>;
 export type ReportRuleConcern = ReportDocument['ruleConcerns'][number];
 
-/** A document stored before rule concerns (#582): the same shape, with no concerns. */
-const firstDocumentSchema = reportDocumentSchema
+/**
+ * A document stored before rule concerns (#582): the same shape, with no concerns. Its JSON Schema
+ * is pinned by a snapshot, so a later change to the current schema cannot stop it parsing.
+ */
+export const firstDocumentSchema = reportDocumentSchema
   .omit({ ruleConcerns: true })
   .extend({ schemaVersion: z.literal(1) });
 
@@ -295,19 +298,20 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
         ...translatedTitle(args.texts, result.routeId)(title),
         sources: cited,
       }));
+  /** A rule item of today's active version, with its shown title and its sources. */
+  const shownItem = (routeId: string, itemId: string) => {
+    const version = activeEntryAt(catalog, routeId, context)?.version;
+    const item = version && versionItems(version).find(({ id }) => id === itemId);
+    if (version === undefined || item === undefined) return undefined;
+    return {
+      ...translatedTitle(args.texts, routeId)(item.title),
+      sources: citations(version.sources)(item.sources),
+    };
+  };
   const basisOf = ({ basis }: ReplyArgument) =>
     (basis ?? []).flatMap(({ routeId, itemId }) => {
-      const version = activeEntryAt(catalog, routeId, context)?.version;
-      const item = version && versionItems(version).find(({ id }) => id === itemId);
-      if (version === undefined || item === undefined) return [];
-      return [
-        {
-          routeId,
-          itemId,
-          ...translatedTitle(args.texts, routeId)(item.title),
-          sources: citations(version.sources)(item.sources),
-        },
-      ];
+      const item = shownItem(routeId, itemId);
+      return item === undefined ? [] : [{ routeId, itemId, ...item }];
     });
   const shownArgument = (item: ReplyArgument) => ({
     text: named(item.text),
@@ -419,24 +423,22 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
       ),
     },
     ruleConcerns: reply.ruleConcerns.flatMap(({ routeId, itemId, reason }) => {
-      const result = bounds.results.find(
+      // The check keeps only a concern on a route evaluated at a version.
+      const evaluated = bounds.results.find(
         (each) => each.routeId === routeId && each.version !== null,
       );
-      const version = activeEntryAt(catalog, routeId, context)?.version;
-      if (result?.version === undefined || result.version === null || version === undefined) {
-        return [];
-      }
-      const item =
-        itemId === undefined ? undefined : versionItems(version).find(({ id }) => id === itemId);
+      const number = evaluated?.version?.number;
+      if (evaluated === undefined || number === undefined) return [];
+      const item = itemId === undefined ? undefined : shownItem(routeId, itemId);
       return [
         {
           routeId,
-          version: result.version.number,
-          route: shownRoute(settings, result),
+          version: number,
+          route: shownRoute(settings, evaluated),
           item:
-            item === undefined
+            itemId === undefined || item === undefined
               ? null
-              : { itemId: item.id, ...translatedTitle(args.texts, routeId)(item.title) },
+              : { itemId, title: item.title, original: item.original },
           reason,
         },
       ];

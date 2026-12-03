@@ -357,6 +357,12 @@ describe('rule concerns (#582)', () => {
     ['a year used as an amount', concern({ reason: 'Agora pede 2025 euros.' })],
     ['a year after a currency sign', concern({ reason: 'Agora pede € 1999.' })],
     ['a law number', concern({ reason: 'A Lei 74/2025 mudou isso.' })],
+    ['a figure with no year word before it', concern({ reason: 'A renda passou para 2000.' })],
+    ['a year-shaped amount before a sign', concern({ reason: 'Agora pede de 2025€.' })],
+    ['a year-shaped percentage', concern({ reason: 'Subiu em 2000%.' })],
+    ['a year-shaped amount after "de"', concern({ reason: 'A renda mínima agora é de 2000.' })],
+    ['a year-shaped amount per month', concern({ reason: 'Desde 2025 pede 1900 mensais.' })],
+    ['a year-shaped rate', concern({ reason: 'Agora é em 2000 por mês.' })],
     ['a number in words', concern({ reason: 'Agora vale só para duas gerações.' })],
     ['a duration in words', concern({ reason: 'Agora pede três anos de residência.' })],
     ['an empty reason', concern({ reason: '   ' })],
@@ -364,6 +370,15 @@ describe('rule concerns (#582)', () => {
     ['a bidi override', concern({ reason: 'A lei \u202Emudou.' })],
   ])('drops a concern with %s and keeps the reply', (_label, dropped) => {
     expect(withConcerns(concern(), dropped)).toMatchObject({ ok: true, dropped: 1 });
+  });
+
+  it.each<[string, unknown]>([
+    ['a reason longer than any reply text', { ...concern(), reason: 'a'.repeat(900) }],
+    ['a key the schema does not have', { ...concern(), url: 'x' }],
+    ['a concern that is not an object', 'reforma'],
+  ])('drops %s without failing the reply', (_label, odd) => {
+    const reply = { ...valid(), ruleConcerns: [concern(), odd] };
+    expect(checkReply(reply, bounds)).toMatchObject({ ok: true, dropped: 1 });
   });
 
   it('drops a second concern on the same route and item', () => {

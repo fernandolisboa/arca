@@ -99,7 +99,9 @@ export function ConcernNotice({ scope }: { readonly scope: ReportScope }) {
       <p className="font-medium">{words.t('reports.concern.top')}</p>
       <p className="text-small break-words">
         {words.t('reports.concern.topRoutes', {
-          routes: words.list(flagged.map(({ route, routeId }) => route?.title ?? routeId)),
+          routes: words.list(
+            flagged.map(({ route }) => route?.title ?? words.t('reports.noVersion')),
+          ),
         })}
       </p>
     </div>

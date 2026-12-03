@@ -138,7 +138,7 @@ export const reports = {
     route: 'O Arca desconfia que esta regra mudou. Confira na fonte oficial antes de agir.',
     item: 'Ponto que pode ter mudado: {title}',
     reason: 'Leitura do Arca, ainda sem confirmação:',
-    chip: 'Regra sob suspeita',
+    chip: 'Suspeita de regra desatualizada',
   },
   setAsideTitle: 'Deixados de lado',
   setAsideLead: 'Rotas que o Arca olhou e não recomendou, cada uma com o motivo.',
