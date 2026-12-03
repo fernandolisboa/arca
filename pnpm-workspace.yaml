@@ -65,6 +65,19 @@ overrides:
   # `./vite`, `./rollup`, `./webpack` and `./esbuild` entry points do, and source maps are not
   # uploaded (spec 0004 R4). Recheck on every Sentry update.
   '@sentry/node>@sentry/bundler-plugins': '-'
+  # ws 8.22.0 buffers automatic pong replies without limit (GHSA-37g9-w4hg-h9qr, high); 8.23.0 fixes
+  # it in the same major. Pulled in by @vercel/functions and @workflow/world-vercel. Drop once they
+  # resolve 8.23.0 or later on their own (OSV, checked 2026-12-03).
+  'ws@>=8.0.0 <8.23.0': 8.23.0
+  # minimatch 10.x mis-escapes patterns (GHSA-c859-jr93-m5j4) and has no fixed 10.x; the fix is 11.0.8.
+  # eslint takes ^11 since 10.15.0. @typescript-eslint/typescript-estree 8.72.1, @vercel/queue 0.10.0
+  # and @oclif/core 4.11.4 (pinned by @workflow/cli) still ask for ^10 but only call
+  # `minimatch(path, pattern[, options])`, which 11 keeps; 11 drops `makeRe` and `AST`, which none
+  # uses. typescript-eslint 8.73 takes ^11 but adds lint rules that need their own change. Drop each
+  # line once that package asks for ^11 itself (npm registry, checked 2026-12-03).
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.9
+  '@vercel/queue>minimatch': 11.0.9
+  '@oclif/core>minimatch': 11.0.9
 
 catalog:
   '@ai-sdk/anthropic': 4.0.95
@@ -113,7 +126,7 @@ catalog:
   cctv-age: 0.2.0
   drizzle-kit: 1.0.0-rc.5
   drizzle-orm: 1.0.0-rc.5
-  eslint: 10.14.0
+  eslint: 10.15.0
   fast-check: 4.10.2
   hono: 4.13.16
   i18next-icu: 2.6.1
