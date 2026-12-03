@@ -1433,6 +1433,19 @@ describe('family reports (#564)', () => {
       expect(await refused(client, ...insertReportAs(otherCaseId, alice))).toBe(
         insufficientPrivilege,
       );
+      for (const [caseOf, author] of [
+        [caseId, bruno],
+        [otherCaseId, alice],
+      ] as const) {
+        expect(
+          await refused(
+            client,
+            `INSERT INTO cases.report_request (account_id, case_id, style, locale)
+             VALUES ($1, $2, 'dossier', 'pt-BR')`,
+            [author, caseOf],
+          ),
+        ).toBe(insufficientPrivilege);
+      }
       expect(await refused(client, `UPDATE cases.family_report SET style = 'journey'`)).toBe(
         insufficientPrivilege,
       );

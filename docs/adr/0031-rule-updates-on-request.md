@@ -1,6 +1,6 @@
 # ADR-0031: Rule updates on request, in two rounds, with rules in the database
 
-- Status: Accepted
+- Status: Accepted; amended 2026-12-03 by [#564](https://github.com/fernandolisboa/arca/issues/564) (a `report` stage and report costs in Configurações › IA)
 - Amended by: [ADR-0032](0032-session-reviews-activate-through-a-reviewed-pull-request.md) (session reviews store and activate a version through a reviewed pull request, with no passkey, and since 2026-11-25 the first version of a new route on the country's approved, pinned lists)
 - Amended by: [ADR-0037](0037-rule-texts-in-the-screens-language.md) (the API bundle ships Portuguese titles keyed by the SHA-256 of the English, display text only)
 - Date: 2026-11-16
@@ -153,6 +153,10 @@ The owner's amendment to the spec ([#455](https://github.com/fernandolisboa/arca
   - *Files.* Any confirmed account may start an upload; only owner-list admins download a request's file (403 `owner_list_only` for an admin by grant), for ADR-0029's requests too. Accepted residuals: a member's PDF or HTML may carry script, which ADR-0029 accepted when only owner-list sessions uploaded; it is downloaded as an attachment with `nosniff` from the Blob origin, so it reaches only the admin's local viewer. And, as for ADR-0029, the database checks an owner-list basis only as "an account is set" (the owner list lives in code), so owner-list-only reads and release rest on the API's check.
   - *Notice.* Owner-list admins get the `update_requested` email and push, which says a family member asked and the request waits for them. Admins by grant see the list but get no notice, as with ADR-0029's requests.
   - *Screens.* On the results, each route has "Pedir atualização desta regra" (note, links one per line, one file) and the member's newest request's state; on the activation screen, "Pedidos dos participantes" lists the 50 newest with note, links, files for owner-list admins, and Liberar or Recusar.
+
+### Amendment 2026-12-03: the family report's stage (#564)
+
+Configurações › IA gains a fourth stage, `report`, for the family report's strategist ([ADR-0043](0043-family-brief-is-kept.md)): Claude Opus 5.5 at medium effort by default, Claude Fable 5.2 also offered, each with a row in the price table. Production has no strategist until the report evaluation ([#566](https://github.com/fernandolisboa/arca/issues/566)) passes, so these models are offered there but not yet evaluated, and the start route answers 503. The panel also lists the newest 30 report calls from `knowledge.report_usage` (model, whether a report came out, token counts and cost), with no account or case. The report's request caches the public catalog digest for up to an hour ([ADR-0004](0004-ai-providers-behind-ports.md)), a second exception beside the update request's five-minute one.
 
 ## Alternatives
 

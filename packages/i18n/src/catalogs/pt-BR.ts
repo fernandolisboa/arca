@@ -180,7 +180,7 @@ export const ptBR = {
       },
       reportCosts: {
         title: 'Custo dos relatórios',
-        lead: 'As últimas 30 vezes que o Arca escreveu um relatório, de qualquer pessoa, e quanto cada uma gastou.',
+        lead: 'As últimas 30 tentativas do Arca de escrever um relatório, de qualquer pessoa, e quanto cada uma gastou.',
         empty: 'Ninguém pediu um relatório ainda.',
         at: 'Quando',
         model: 'Modelo',
@@ -189,7 +189,7 @@ export const ptBR = {
         tokens: 'Tokens (entrada / saída / cache)',
         cost: 'Custo',
         written: 'Escrito',
-        notWritten: 'Não saiu',
+        notWritten: 'Sem relatório',
         costUnknown: 'Sem preço para este modelo',
         costScripted: 'Teste, sem IA. Não custou nada.',
       },

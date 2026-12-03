@@ -31,6 +31,7 @@ import { loggedModelCall, parsedWithOneRetry } from '../ai/model-call.js';
 import type { AuditLog } from '../audit/log.js';
 import { viewedSnapshot } from '../case/case-snapshot.js';
 import { evaluationContext } from '../case/evaluations.js';
+import { readBrief } from '../case/brief.js';
 import { readPlan, snapshotMoves } from '../case/plan.js';
 import { type CaseRows, lockCase, memberCase, readCase } from '../case/view.js';
 import { type Strategist, StrategistError, type StrategistReply } from './strategist.js';
@@ -129,11 +130,8 @@ const requestColumns = sql`id, requested_at, ended_at, failure, report_id,
   ended_at IS NULL AND requested_at < now() - make_interval(mins => ${reportLiveMinutes}) AS stalled`;
 
 /** The member's brief's last save, which a report is out of date against when it changed. */
-async function briefSavedAt(tx: Transaction, accountId: string): Promise<Date | string | null> {
-  const { rows } = await tx.execute<{ updated_at: Date | string }>(
-    sql`SELECT updated_at FROM cases.family_brief WHERE account_id = ${accountId}`,
-  );
-  return rows[0]?.updated_at ?? null;
+async function briefSavedAt(tx: Transaction, accountId: string): Promise<string | null> {
+  return (await readBrief(tx, accountId)).brief?.updatedAt ?? null;
 }
 
 /** The family reports a member reads, lists, asks for and deletes (#564). */
@@ -178,7 +176,7 @@ export function createFamilyReports({
 
   return {
     async start(accountId, { style, locale }) {
-      const stored = await withIdentity(db(), { accountId }, async (tx) => {
+      const outcome = await withIdentity(db(), { accountId }, async (tx) => {
         const caseId = await memberCase(tx, accountId);
         if (caseId === undefined) return 'not_found' as const;
         // One request at a time per member: the lock orders two starts of the same case.
@@ -201,17 +199,17 @@ export function createFamilyReports({
         if (requestId === undefined) throw new Error('A report request was not stored');
         return { requestId };
       });
-      if (typeof stored === 'string') return stored;
+      if (typeof outcome === 'string') return outcome;
       try {
-        await run(stored.requestId);
+        await run(outcome.requestId);
       } catch {
         logger.error({ route, errorCode: 'report_not_started' });
         await withIdentity(db(), { accountId }, (tx) =>
-          endRequest(tx, stored.requestId, { failure: 'not_started' }),
+          endRequest(tx, outcome.requestId, { failure: 'not_started' }),
         );
         return 'not_started';
       }
-      return stored;
+      return outcome;
     },
 
     request: (accountId, requestId) =>
@@ -370,17 +368,14 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
       if (request === undefined) return 'ended';
       const rows = await readCase(tx, accountId);
       if (rows?.caseId !== request.case_id) return 'not_found';
-      const { rows: briefs } = await tx.execute<{ text: string; updated_at: Date | string }>(
-        sql`SELECT text, updated_at FROM cases.family_brief WHERE account_id = ${accountId}`,
-      );
-      const [brief] = briefs;
+      const { brief } = await readBrief(tx, accountId);
       return {
         caseId: rows.caseId,
         style: reportStyleSchema.parse(request.style),
         locale: request.locale,
         rows,
         plan: await readPlan(tx, rows.caseId),
-        brief: brief === undefined ? null : { text: brief.text, updatedAt: brief.updated_at },
+        brief,
       };
     });
 
@@ -492,10 +487,15 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
         departureCountries: dependencies.departureCountries,
       });
       const document = reportDocumentSchema.parse(written.document);
-      const stored = await withIdentity(db(), { accountId }, async (tx) => {
+      const outcome = await withIdentity(db(), { accountId }, async (tx) => {
         const caseId = await memberCase(tx, accountId);
         if (caseId !== prepared.caseId) return 'not_found' as const;
         await lockCase(tx, caseId);
+        // The request may have ended during the model call, as when its start failed after queuing.
+        const { rows: open } = await tx.execute<{ open: number }>(sql`
+          SELECT 1 AS open FROM cases.report_request
+           WHERE id = ${requestId} AND ended_at IS NULL FOR UPDATE`);
+        if (open.length === 0) return 'not_found' as const;
         const { rows: counted } = await tx.execute<{ reports: number }>(sql`
           SELECT count(*)::int AS reports FROM cases.family_report WHERE account_id = ${accountId}`);
         if ((counted[0]?.reports ?? 0) >= maxReportsPerAuthor) return 'report_cap' as const;
@@ -519,15 +519,15 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
         await recordUsage(tx, calls, true);
         return { caseId, reportId, strategies: document.strategies.length, dropped };
       });
-      if (typeof stored === 'string') {
-        await fail(accountId, requestId, stored, calls);
+      if (typeof outcome === 'string') {
+        await fail(accountId, requestId, outcome, calls);
         return;
       }
       await audit.record({
         code: 'report_written',
         subjectAccountId: accountId,
         actorAccountId: accountId,
-        details: stored,
+        details: outcome,
       });
     } catch (error) {
       if (error instanceof ReportFailed) {

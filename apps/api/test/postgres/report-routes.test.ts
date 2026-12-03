@@ -9,6 +9,7 @@ import { routeCatalog, routeIds } from '@arca/knowledge/bundled';
 import type { Logger } from '@arca/telemetry';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import type { RateLimitOutcome } from '../../src/auth/rate-limit.js';
 import { auditLog } from '../../src/audit/log.js';
 import { type CaseFiles, createCaseFiles } from '../../src/case/case-files.js';
 import { comparisonCatalog } from '@arca/knowledge';
@@ -34,7 +35,10 @@ const activeStates = (): Map<string, DecisionState> =>
     ),
   );
 
-function setup({ strategist = scriptedStrategist }: { readonly strategist?: Strategist } = {}) {
+function setup({
+  strategist = scriptedStrategist,
+  refused,
+}: { readonly strategist?: Strategist; readonly refused?: string } = {}) {
   const logged: unknown[] = [];
   const limited: string[] = [];
   const started: string[] = [];
@@ -95,7 +99,9 @@ function setup({ strategist = scriptedStrategist }: { readonly strategist?: Stra
       limiter: {
         hit: (rule) => {
           limited.push(rule.name);
-          return Promise.resolve({ allowed: true });
+          return Promise.resolve<RateLimitOutcome>(
+            rule.name === refused ? { allowed: false, retryAfterSeconds: 60 } : { allowed: true },
+          );
         },
       },
     },
@@ -263,6 +269,15 @@ describe('the family report (#564)', () => {
     expect(afterRule.outOfDate).toBe(true);
     const listed = await ok<FamilyReports>(await call(alice, 'GET', '/case/reports'));
     expect(listed.reports.map(({ outOfDate }) => outOfDate)).toEqual([true, true]);
+  });
+
+  it('refuses a start over the daily limit before anything is stored or started', async () => {
+    const { cases, start, started } = setup({ refused: 'family_report_day' });
+    const { alice } = await family(cases);
+    const response = await start(alice);
+    expect(response.status).toBe(429);
+    expect(started).toEqual([]);
+    expect(await count('FROM cases.report_request WHERE account_id = $1', [alice])).toBe(0);
   });
 
   it('shows a report and a request to their author alone', async () => {

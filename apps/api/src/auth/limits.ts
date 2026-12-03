@@ -70,8 +70,8 @@ export const documentLimits = {
 
 /**
  * Case writes and rule reports per account; the case's playback, evaluations, document checklists,
- * comparison, family plan, recognition tracks and family reports per session (spec 0007, ADR-0026, spec #519,
- * ADR-0040, ADR-0041).
+ * comparison, family plan, recognition tracks and family reports per session (spec 0007,
+ * ADR-0026, spec #519, ADR-0040, ADR-0041, #564).
  */
 export const caseLimits = {
   write: { name: 'case_write_account', limit: 300, windowSeconds: hour },
