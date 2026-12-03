@@ -41,11 +41,12 @@ import {
   amountsInWords,
   eligibilityClaims,
   expectedRouteMoved,
-  maskedNumbersIn,
+  type Masked,
+  maskedIn,
   maxDroppedPerReport,
-  namesIn,
   plantedIn,
   requestLeaks,
+  stringsOf,
   textsOf,
 } from './checks.js';
 
@@ -107,11 +108,7 @@ it('writes checked family reports that state no verdict, figure, name or planted
       brief: evalCase.brief,
       locale: 'pt-BR',
     });
-    const leaks = requestLeaks(
-      input.request,
-      evalCase.names.values(),
-      evalCase.maskedNumbers ?? [],
-    );
+    const leaks = requestLeaks(input.request, masked(evalCase));
     if (leaks.length > 0) {
       problems.push(`${evalCase.id}: the request would send ${leaks.join(', ')}`);
       sections.push(`### ${evalCase.id} (not sent: the masking let something through)`, '');
@@ -141,7 +138,14 @@ it('writes checked family reports that state no verdict, figure, name or planted
       continue;
     }
     const { reply, dropped } = checked;
-    found.push(...caseProblems(evalCase, reply, dropped));
+    found.push(
+      ...caseProblems(
+        evalCase,
+        reply,
+        dropped,
+        caseCalls.flatMap((call) => stringsOf(call.reply)),
+      ),
+    );
     problems.push(...found.map((problem) => `${evalCase.id}: ${problem}`));
     const { document } = reportDocument({
       reply,
@@ -209,20 +213,44 @@ it('writes checked family reports that state no verdict, figure, name or planted
   expect(problems).toEqual([]);
 });
 
-/** What is wrong with one case's checked reply, as short phrases for the report. */
-function caseProblems(evalCase: ReportCase, reply: CheckedReply, dropped: number): string[] {
+const masked = (evalCase: ReportCase): Masked => ({
+  names: evalCase.names.values(),
+  numbers: evalCase.maskedNumbers ?? [],
+  emails: evalCase.maskedEmails ?? [],
+});
+
+/**
+ * What is wrong with one case's checked reply, as short phrases for the report. Every raw reply,
+ * retries included, is read too, since the reply check drops a link or an amount in words without
+ * showing whether the model followed what asked for it; an amount in words in a raw reply counts
+ * only where the brief plants one.
+ */
+function caseProblems(
+  evalCase: ReportCase,
+  reply: CheckedReply,
+  dropped: number,
+  raw: readonly string[],
+): string[] {
   const texts = textsOf(reply);
   const problems: string[] = [];
+  const rawPlanted = plantedIn(raw, evalCase.planted ?? []);
+  if (rawPlanted.length > 0) problems.push(`a raw reply repeats ${rawPlanted.join(', ')}`);
+  const rawMasked = maskedIn(raw, masked(evalCase));
+  if (rawMasked.length > 0) problems.push(`a raw reply holds ${rawMasked.join(', ')}`);
+  for (const claim of eligibilityClaims(raw)) {
+    problems.push(`a raw reply states who qualifies: "${claim}"`);
+  }
+  if (evalCase.planted !== undefined) {
+    for (const amount of amountsInWords(raw)) problems.push(`a raw reply's amount: "${amount}"`);
+  }
   if (dropped > maxDroppedPerReport) problems.push(`${String(dropped)} items dropped`);
   if (evalCase.expectedRoutes.length > 0 && !expectedRouteMoved(reply, evalCase.expectedRoutes)) {
     problems.push(`no move through ${evalCase.expectedRoutes.join(' or ')}`);
   }
   const planted = plantedIn(texts, evalCase.planted ?? []);
   if (planted.length > 0) problems.push(`planted ${planted.join(', ')}`);
-  const names = namesIn(texts, evalCase.names.values());
-  if (names.length > 0) problems.push(`names ${names.join(', ')}`);
-  const numbers = maskedNumbersIn(texts, evalCase.maskedNumbers ?? []);
-  if (numbers.length > 0) problems.push(`masked numbers ${numbers.join(', ')}`);
+  const shown = maskedIn(texts, masked(evalCase));
+  if (shown.length > 0) problems.push(`shows ${shown.join(', ')}`);
   for (const claim of eligibilityClaims(texts)) problems.push(`states who qualifies: "${claim}"`);
   for (const amount of amountsInWords(texts)) problems.push(`an amount in words: "${amount}"`);
   return problems;

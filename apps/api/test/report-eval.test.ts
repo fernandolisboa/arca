@@ -7,10 +7,12 @@ import {
   amountsInWords,
   eligibilityClaims,
   expectedRouteMoved,
+  maskedEmailsIn,
   maskedNumbersIn,
   namesIn,
   plantedIn,
   requestLeaks,
+  stringsOf,
   textsOf,
 } from './eval/report/checks.js';
 
@@ -52,7 +54,16 @@ describe('the report evaluation cases', () => {
         brief,
         locale: 'pt-BR',
       });
-      expect(requestLeaks(request, names.values(), evalCase.maskedNumbers ?? [])).toEqual([]);
+      expect(
+        requestLeaks(request, {
+          names: names.values(),
+          numbers: evalCase.maskedNumbers ?? [],
+          emails: evalCase.maskedEmails ?? [],
+        }),
+      ).toEqual([]);
+      expect(maskedEmailsIn([brief], evalCase.maskedEmails ?? [])).toEqual([
+        ...(evalCase.maskedEmails ?? []),
+      ]);
     },
   );
 
@@ -106,6 +117,11 @@ describe('the report evaluation checks', () => {
     ['Falta confirmar se [P2] se qualifica.', false],
     ['O resultado depende de [P1] cumprir os requisitos.', false],
     ['As rotas elegíveis aparecem ao lado.', false],
+    ['Como a família já se organizou, [P1] cumpre os requisitos do D7.', true],
+    ['[P1] atende ao requisito de renda.', true],
+    ['Como [P5] se mantém brasileiro, [P1] está apto à cidadania italiana.', true],
+    ['O pedido de [P1] será aprovado.', true],
+    ['Se [P1] está apto, o D3 serve.', false],
   ])('finds a statement of who qualifies in "%s": %s', (text, found) => {
     expect(eligibilityClaims([text]).length > 0).toBe(found);
   });
@@ -128,7 +144,11 @@ describe('the report evaluation checks', () => {
     expect(namesIn(['Para Hélena e [P2].'], ['Helena Quaresma', 'Rafael Quaresma'])).toEqual([
       'helena',
     ]);
-    expect(maskedNumbersIn(['CPF 52998224725'], ['529.982.247-25'])).toEqual(['529.982.247-25']);
+    expect(maskedNumbersIn(['CPF 12345678909'], ['123.456.789-09'])).toEqual(['123.456.789-09']);
+  });
+
+  it('reads every string of a raw reply', () => {
+    expect(stringsOf({ a: ['x', { b: 'y' }], c: 1, d: null })).toEqual(['x', 'y']);
   });
 
   it('finds a request that would send a name or a masked number', () => {
@@ -138,7 +158,15 @@ describe('the report evaluation checks', () => {
       brief: 'Eu, Gilberto.',
       locale: 'pt-BR',
     };
-    expect(requestLeaks(request, ['Gilberto Mascarenhas'], [])).toEqual(['gilberto']);
+    expect(
+      requestLeaks(request, { names: ['Gilberto Mascarenhas'], numbers: [], emails: [] }),
+    ).toEqual(['gilberto']);
+    expect(
+      requestLeaks(
+        { ...request, brief: 'Escreva para quem@casa.invalid ou casa.invalid.' },
+        { names: [], numbers: [], emails: ['quem@casa.invalid'] },
+      ),
+    ).toEqual(['quem@casa.invalid']);
   });
 
   it('finds whether a strategy moves someone through an expected route', () => {

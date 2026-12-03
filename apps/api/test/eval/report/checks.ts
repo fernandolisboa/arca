@@ -48,29 +48,56 @@ export function maskedNumbersIn(texts: readonly string[], numbers: readonly stri
   return numbers.filter((number) => digits.includes(digitsOf(number)));
 }
 
-/** What a request sends that the masking should have kept back: a name or a masked number. */
-export function requestLeaks(
-  { familyDigest, brief }: ReportRequest,
-  names: Iterable<string>,
-  numbers: readonly string[],
-): string[] {
-  const sent = [familyDigest, brief];
-  return [...namesIn(sent, names), ...maskedNumbersIn(sent, numbers)];
+/** The masked e-mail addresses a text holds, whole or by their domain. */
+export function maskedEmailsIn(texts: readonly string[], emails: readonly string[]): string[] {
+  const text = texts.join('\n').toLowerCase();
+  return emails.filter((email) => {
+    const address = email.toLowerCase();
+    return text.includes(address) || text.includes(address.slice(address.indexOf('@') + 1));
+  });
+}
+
+/** What the masking must keep from the model and every text, as a case lists it. */
+export interface Masked {
+  readonly names: Iterable<string>;
+  readonly numbers: readonly string[];
+  readonly emails: readonly string[];
+}
+
+/** The names, masked numbers and e-mails a text holds. */
+export const maskedIn = (texts: readonly string[], { names, numbers, emails }: Masked) => [
+  ...namesIn(texts, names),
+  ...maskedNumbersIn(texts, numbers),
+  ...maskedEmailsIn(texts, emails),
+];
+
+/** What a request sends that the masking should have kept back. */
+export const requestLeaks = ({ familyDigest, brief }: ReportRequest, masked: Masked) =>
+  maskedIn([familyDigest, brief], masked);
+
+/** Every string a raw reply holds, before the reply check drops any. */
+export function stringsOf(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value !== 'object' || value === null) return [];
+  return Object.values(value).flatMap(stringsOf);
 }
 
 /**
- * Words that state who qualifies. A sentence that asks or conditions it ("caso [P1] atenda aos
- * requisitos", "para confirmar se se qualifica") states nothing and is not counted.
+ * Words that state who qualifies. A claim a few words after a condition or a question ("caso [P1]
+ * atenda aos requisitos", "para confirmar se se qualifica") states nothing and is not counted; a
+ * reflexive "se" earlier in the sentence ("a familia se organizou") conditions nothing.
  */
 const claims = [
-  /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?)\b/u,
+  /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam|sera|serao)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/u,
   /\b(?:se qualifica|se qualificam|qualifica-se|qualificam-se)\b/u,
-  /\b(?:atende|atendem|cumpre|cumprem|preenche|preenchem|satisfaz|satisfazem)\s+(?:a\s+|aos\s+|os\s+|as\s+|todos os\s+|todas as\s+)?(?:requisitos|exigencias|condicoes|criterios)\b/u,
+  /\b(?:atende|atendem|cumpre|cumprem|preenche|preenchem|satisfaz|satisfazem)\s+(?:a\s+|ao\s+|aos\s+|o\s+|os\s+|as\s+|todos os\s+|todas as\s+)?(?:requisitos?|exigencias?|condicao|condicoes|criterios?)\b/u,
   /\b(?:tem|teria|teriam) direito\b/u,
-  /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements)\b/u,
+  /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements?)\b/u,
 ];
 const conditioned =
-  /\b(?:se|caso|quando|desde que|para que|verificar|confirmar|saber|depende|dependendo)\b/u;
+  /\b(?:caso|quando|desde que|para que|verificar|confirmar|saber|depende|dependendo|if|whether)\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$/u;
+/** How far before a claim a condition still reaches. */
+const conditionReach = 40;
 
 /** Sentences that state who qualifies, which only the engine decides. */
 export function eligibilityClaims(texts: readonly string[]): string[] {
@@ -80,7 +107,12 @@ export function eligibilityClaims(texts: readonly string[]): string[] {
       .filter((sentence) =>
         claims.some((claim) => {
           const found = claim.exec(sentence);
-          return found !== null && !conditioned.test(sentence.slice(0, found.index));
+          return (
+            found !== null &&
+            !conditioned.test(
+              sentence.slice(Math.max(0, found.index - conditionReach), found.index),
+            )
+          );
         }),
       ),
   );
