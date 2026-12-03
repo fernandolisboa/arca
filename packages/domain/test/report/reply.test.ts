@@ -363,6 +363,9 @@ describe('rule concerns (#582)', () => {
     ['a year-shaped amount after "de"', concern({ reason: 'A renda mínima agora é de 2000.' })],
     ['a year-shaped amount per month', concern({ reason: 'Desde 2025 pede 1900 mensais.' })],
     ['a year-shaped rate', concern({ reason: 'Agora é em 2000 por mês.' })],
+    ['an amount after "até"', concern({ reason: 'A renda pode ter subido até 2000.' })],
+    ['a count after "em"', concern({ reason: 'A cota foi reduzida em 1900 vagas.' })],
+    ['a year-shaped count', concern({ reason: 'A cota pode ter caído para até 1900 vagas.' })],
     ['a number in words', concern({ reason: 'Agora vale só para duas gerações.' })],
     ['a duration in words', concern({ reason: 'Agora pede três anos de residência.' })],
     ['an empty reason', concern({ reason: '   ' })],
@@ -376,9 +379,28 @@ describe('rule concerns (#582)', () => {
     ['a reason longer than any reply text', { ...concern(), reason: 'a'.repeat(900) }],
     ['a key the schema does not have', { ...concern(), url: 'x' }],
     ['a concern that is not an object', 'reforma'],
+    ['a concern that is null', null],
   ])('drops %s without failing the reply', (_label, odd) => {
     const reply = { ...valid(), ruleConcerns: [concern(), odd] };
     expect(checkReply(reply, bounds)).toMatchObject({ ok: true, dropped: 1 });
+  });
+
+  it('drops a concern given alone instead of in a list', () => {
+    const reply = { ...valid(), ruleConcerns: concern() };
+    expect(checkReply(reply, bounds)).toMatchObject({ ok: true, dropped: 1 });
+  });
+
+  it('drops a concern on a route no one was evaluated at a version of', () => {
+    const unversioned = {
+      ...bounds,
+      results: bounds.results.map((result) =>
+        result.routeId === 'qm-other' ? { ...result, version: null } : result,
+      ),
+    };
+    const reply = valid();
+    reply.ruleConcerns = [{ routeId: 'qm-other', reason: 'A rota mudou em 2025.' }];
+    expect(checkReply(reply, unversioned)).toMatchObject({ ok: true, dropped: 1 });
+    expect(checkReply(reply, bounds)).toMatchObject({ ok: true, dropped: 0 });
   });
 
   it('drops a second concern on the same route and item', () => {

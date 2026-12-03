@@ -256,11 +256,12 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
   if (!parsed.success) return { ok: false, failure: 'unparsable', dropped: 0 };
   const { understood, strategies, recommended, setAside, leads } = parsed.data;
   let dropped = 0;
+  // A list is what the schema asks for; anything else is one concern that does not fit.
   const raisedList: readonly unknown[] = Array.isArray(raised)
     ? raised
     : raised === undefined
       ? []
-      : [raised];
+      : [undefined];
   const ruleConcerns = raisedList.flatMap((each) => {
     const concern = ruleConcernSchema.safeParse(each);
     if (concern.success) return [concern.data];

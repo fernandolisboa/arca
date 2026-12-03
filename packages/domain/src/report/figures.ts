@@ -215,7 +215,14 @@ const currencyBefore =
  * A bare "de" is not one: "renda de 2000" states an amount.
  */
 const yearCue =
-  /(?<![\p{L}])(?:em|desde|até|ate|(?:ano|reforma|lei|decreto|mudança|mudanca) de|in|since)[\s\u00a0]+$/iu;
+  /(?<![\p{L}])(?:em|desde|(?:ano|reforma|lei|decreto|mudança|mudanca) de|in|since)[\s\u00a0]+$/iu;
+
+/**
+ * What may follow a year: the end, a punctuation mark or a word that carries on the sentence. Any
+ * other word may count something, as in "em 1900 vagas".
+ */
+const yearEnd =
+  /^(?:[\s\u00a0]*$|[\s\u00a0]*[.,;:!?)\u2013\u2014-]|[\s\u00a0]+(?:e|que|pode|podem|mudou|mudaram|mudar|alterou|foi|foram|já|ja|and|may|might|changed)(?![\p{L}]))/iu;
 
 /** A sign, a rate or a share right after a figure, which makes it an amount. */
 const signAfter =
@@ -236,7 +243,8 @@ export function withoutYears(text: string): string {
       yearCue.test(text.slice(Math.max(0, offset - 12), offset)) &&
       !currencyBefore.test(text.slice(Math.max(0, offset - 6), offset)) &&
       !unitAfter.test(after) &&
-      !signAfter.test(after);
+      !signAfter.test(after) &&
+      yearEnd.test(after);
     return isYear ? ' ' : year;
   });
 }
