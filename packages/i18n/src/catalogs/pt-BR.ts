@@ -1,4 +1,5 @@
 import { departure } from './pt-BR-departure.js';
+import { reports } from './pt-BR-report.js';
 import { recognition } from './pt-BR-recognition.js';
 import { regions } from './pt-BR-regions.js';
 import { documentGuide } from './pt-BR-document-guides.js';
@@ -27,6 +28,7 @@ export const ptBR = {
       home: 'Início',
       family: 'Família',
       vault: 'Cofre',
+      reports: 'Relatórios',
       compare: 'Comparar',
       departure: 'Saída',
       recognition: 'Revalidação',
@@ -358,6 +360,12 @@ export const ptBR = {
         body: 'Cada etapa traz a página oficial de onde saiu. Quem da família tem a profissão anotada aparece no topo.',
       },
     },
+    reports: {
+      screen: {
+        title: 'Os relatórios da família',
+        body: 'Cada relatório fica como foi escrito, com a data. Quando algo muda, ele avisa, e você pede outro.',
+      },
+    },
     departure: {
       screen: {
         title: 'O que resolver antes de ir',
@@ -483,6 +491,11 @@ export const ptBR = {
       title: 'Relato da família',
       updated: 'Atualizado em {when}.',
       edit: 'Editar o relato',
+    },
+    reports: {
+      title: 'Relatório da família',
+      body: 'Do relato e das regras conferidas, o Arca monta um plano com caminhos, prós e contras.',
+      write: 'Pedir um relatório',
     },
     vault: {
       title: 'Cofre',
@@ -1030,6 +1043,7 @@ export const ptBR = {
     briefFailure:
       '{reason, select, not_found {Comece o caso na área da família antes de salvar o relato.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
     facts: 'Pedir ao Arca os fatos do relato',
+    report: 'Pedir o relatório da família',
     factsNeedSave: 'Salve o relato para o Arca ler a versão nova.',
     drafting: 'Lendo o seu relato…',
     failure:
@@ -1456,6 +1470,7 @@ export const ptBR = {
   },
   /** Leaving a country (ADR-0038): what to do, and the documents that trace the money. */
   departure,
+  reports,
   /** Recognising a regulated profession abroad, step by step (ADR-0041). */
   recognition,
   /** Where to get each document kind, per issuing country (ADR-0039). */

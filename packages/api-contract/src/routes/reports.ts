@@ -1,8 +1,10 @@
 import {
   type ReportDocument,
+  type ReportStyle,
   maxReportsPerAuthor,
   reportDocumentSchema,
   reportStyleSchema,
+  reportStyles,
 } from '@arca/domain';
 import { z } from 'zod';
 import type { RouteDefinition } from './index.js';
@@ -80,7 +82,8 @@ export const FamilyReport = FamilyReportListed.omit({ title: true }).extend({
   document: reportDocumentSchema,
 });
 export type FamilyReport = z.infer<typeof FamilyReport>;
-export type { ReportDocument };
+export type { ReportDocument, ReportStyle };
+export { reportStyles };
 
 export const DeleteFamilyReportRequest = z.strictObject({ reportId: z.uuid() });
 

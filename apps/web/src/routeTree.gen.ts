@@ -23,6 +23,8 @@ import { Route as KnowledgeRouteImport } from './routes/knowledge'
 import { Route as RecognitionRouteImport } from './routes/recognition'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as RecoveryKitRouteImport } from './routes/recovery-kit'
+import { Route as ReportRouteImport } from './routes/report'
+import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as FamilyDocumentsRouteImport } from './routes/family_.documents'
@@ -93,6 +95,16 @@ const RecoveryKitRoute = RecoveryKitRouteImport.update({
   path: '/recovery-kit',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportsRoute = ReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -147,6 +159,8 @@ export interface FileRoutesByFullPath {
   '/recognition': typeof RecognitionRoute
   '/recover': typeof RecoverRoute
   '/recovery-kit': typeof RecoveryKitRoute
+  '/report': typeof ReportRoute
+  '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
@@ -169,6 +183,8 @@ export interface FileRoutesByTo {
   '/recognition': typeof RecognitionRoute
   '/recover': typeof RecoverRoute
   '/recovery-kit': typeof RecoveryKitRoute
+  '/report': typeof ReportRoute
+  '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
@@ -192,6 +208,8 @@ export interface FileRoutesById {
   '/recognition': typeof RecognitionRoute
   '/recover': typeof RecoverRoute
   '/recovery-kit': typeof RecoveryKitRoute
+  '/report': typeof ReportRoute
+  '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
@@ -216,6 +234,8 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/recover'
     | '/recovery-kit'
+    | '/report'
+    | '/reports'
     | '/settings'
     | '/sign-in'
     | '/vault'
@@ -238,6 +258,8 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/recover'
     | '/recovery-kit'
+    | '/report'
+    | '/reports'
     | '/settings'
     | '/sign-in'
     | '/vault'
@@ -260,6 +282,8 @@ export interface FileRouteTypes {
     | '/recognition'
     | '/recover'
     | '/recovery-kit'
+    | '/report'
+    | '/reports'
     | '/settings'
     | '/sign-in'
     | '/vault'
@@ -283,6 +307,8 @@ export interface RootRouteChildren {
   RecognitionRoute: typeof RecognitionRoute
   RecoverRoute: typeof RecoverRoute
   RecoveryKitRoute: typeof RecoveryKitRoute
+  ReportRoute: typeof ReportRoute
+  ReportsRoute: typeof ReportsRoute
   SettingsRoute: typeof SettingsRoute
   SignInRoute: typeof SignInRoute
   VaultLazyRoute: typeof VaultLazyRoute
@@ -379,6 +405,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecoveryKitRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reports': {
+      id: '/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -451,6 +491,8 @@ const rootRouteChildren: RootRouteChildren = {
   RecognitionRoute: RecognitionRoute,
   RecoverRoute: RecoverRoute,
   RecoveryKitRoute: RecoveryKitRoute,
+  ReportRoute: ReportRoute,
+  ReportsRoute: ReportsRoute,
   SettingsRoute: SettingsRoute,
   SignInRoute: SignInRoute,
   VaultLazyRoute: VaultLazyRoute,

@@ -39,6 +39,7 @@ export const appTour: Tour = {
  */
 export const screenHints: readonly Tour[] = [
   screenHint('family', '/family'),
+  screenHint('reports', '/reports'),
   screenHint('compare', '/compare'),
   screenHint('departure', '/departure'),
   screenHint('recognition', '/recognition'),

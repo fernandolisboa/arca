@@ -40,7 +40,12 @@ export function amountText(form: AmountForm, words: KnowledgeWords): string {
 
 /** A route's total for one principal, in one short line, for the table's cells. */
 export function totalShort(result: RouteResult, words: KnowledgeWords): string | null {
-  const { certain, extra } = shownTotals(result.totals);
+  return totalsText(result.totals, words);
+}
+
+/** Totals per currency in one short line, certain first, or null when there are none. */
+export function totalsText(totals: RouteResult['totals'], words: KnowledgeWords): string | null {
+  const { certain, extra } = shownTotals(totals);
   if (certain.length === 0 && extra.length === 0) return null;
   const amounts = certain.map((form) => amountText(form, words)).join(' + ');
   return words.t('results.totalShort', {

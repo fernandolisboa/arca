@@ -1,14 +1,17 @@
-import {
-  type FamilyPlan,
-  type WriteFamilyPlanRequest,
-  sameApplication,
-} from '@arca/api-contract/client';
+import { type WriteFamilyPlanRequest, sameApplication } from '@arca/api-contract/client';
 
 export type WrittenMove = WriteFamilyPlanRequest['moves'][number];
 
-/** The plan as the API takes it back: each move's stage, route, principal and who it takes. */
-export function writtenMoves(plan: FamilyPlan): WrittenMove[] {
-  return plan.moves.map(({ stage, result, dependents }) => ({
+/** A move as the plan and a family report both hold it. */
+export interface StagedMove {
+  readonly stage: number;
+  readonly result: { readonly routeId: string; readonly principalId: string };
+  readonly dependents: readonly { readonly personId: string }[];
+}
+
+/** Moves as the plan's write takes them: each move's stage, route, principal and who it takes. */
+export function writtenMoves(moves: readonly StagedMove[]): WrittenMove[] {
+  return moves.map(({ stage, result, dependents }) => ({
     stage,
     routeId: result.routeId,
     principalId: result.principalId,
@@ -29,13 +32,15 @@ export function withoutMove(moves: readonly WrittenMove[], index: number): Writt
   return moves.filter((_, at) => at !== index);
 }
 
-/** The plan's moves grouped by stage, each with its place in the plan. */
-export function stagesOf(plan: FamilyPlan): {
+/** Moves grouped by stage, first stage first, each with its place in the list. */
+export function stagesOf<Move extends { readonly stage: number }>(
+  moves: readonly Move[],
+): {
   readonly stage: number;
-  readonly moves: { readonly index: number; readonly move: FamilyPlan['moves'][number] }[];
+  readonly moves: { readonly index: number; readonly move: Move }[];
 }[] {
   const grouped = Map.groupBy(
-    plan.moves.map((move, index) => ({ index, move })),
+    moves.map((move, index) => ({ index, move })),
     ({ move }) => move.stage,
   );
   return [...grouped]

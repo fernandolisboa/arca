@@ -1866,6 +1866,8 @@ export const webPathSegments = [
   'recognition',
   'recover',
   'recovery-kit',
+  'report',
+  'reports',
   'results',
   'settings',
   'sign-in',

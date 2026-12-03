@@ -1,3 +1,52 @@
 @import 'tailwindcss';
 @import '@arca/ui/styles.css';
 @source './';
+
+/*
+ * A family report prints as a clean A4 document: no navigation, no screen controls, and each link
+ * written out after its text so the sources survive on paper. The light colours come from the
+ * reader's theme, switched for the print (report/print.ts).
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body:has([data-report]) header:not([data-report] header),
+  body:has([data-report]) nav:not([data-report] nav),
+  body:has([data-report]) .fixed:not([data-report] *) {
+    display: none !important;
+  }
+
+  body:has([data-report]) div:has(> main),
+  body:has([data-report]) main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  [data-report] a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+
+  [data-report] * {
+    box-shadow: none !important;
+  }
+
+  /*
+   * A move's rules and sources are folded on screen and always written out on paper. In the base
+   * layer, since an important rule in a layer outranks an unlayered one, as Tailwind's [hidden] is.
+   */
+  @layer base {
+    [data-report] .report-print-open > [hidden] {
+      display: flex !important;
+    }
+  }
+
+  [data-report] .report-print-open button[aria-expanded] > span:last-child {
+    display: none;
+  }
+}

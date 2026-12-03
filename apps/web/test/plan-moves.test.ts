@@ -34,7 +34,7 @@ describe('the family plan’s moves on the screen', () => {
   );
 
   it('writes back each move’s stage, route, principal and who it takes', () => {
-    expect(writtenMoves(family)).toEqual([
+    expect(writtenMoves(family.moves)).toEqual([
       { stage: 1, routeId: 'qm-work', principalId: 'p1', dependentIds: ['p2'] },
       { stage: 1, routeId: 'qm-other', principalId: 'p3', dependentIds: [] },
       { stage: 2, routeId: 'qm-reunion', principalId: 'p1', dependentIds: ['p4'] },
@@ -42,7 +42,7 @@ describe('the family plan’s moves on the screen', () => {
   });
 
   it('adds, replaces and removes one move', () => {
-    const moves = writtenMoves(family);
+    const moves = writtenMoves(family.moves);
     const extra = { stage: 3, routeId: 'qm-late', principalId: 'p4', dependentIds: [] };
     expect(withMove(moves, null, extra)).toHaveLength(4);
     expect(withMove(moves, 1, extra)[1]).toEqual(extra);
@@ -51,7 +51,7 @@ describe('the family plan’s moves on the screen', () => {
 
   it('groups the moves by stage, keeping each one’s place in the plan', () => {
     expect(
-      stagesOf(family).map(({ stage, moves }) => [stage, moves.map(({ index }) => index)]),
+      stagesOf(family.moves).map(({ stage, moves }) => [stage, moves.map(({ index }) => index)]),
     ).toEqual([
       [1, [0, 1]],
       [2, [2]],
@@ -59,7 +59,7 @@ describe('the family plan’s moves on the screen', () => {
   });
 
   it('tells a route the principal already has from the move being edited', () => {
-    const moves = writtenMoves(family);
+    const moves = writtenMoves(family.moves);
     expect(routeTaken(moves, null, 'qm-work', 'p1')).toBe(true);
     expect(routeTaken(moves, 0, 'qm-work', 'p1')).toBe(false);
     expect(routeTaken(moves, null, 'qm-work', 'p3')).toBe(false);
