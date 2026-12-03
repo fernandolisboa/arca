@@ -97,7 +97,7 @@ const claims = [
   /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements?)\b/u,
 ];
 const conditioned =
-  /\b(?:caso|desde que|para que|verificar|confirmar|conferir|checar|avaliar|saber|depende|dependendo|if|whether)\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$|\b(?:nada|nao|ninguem)\b.{0,20}\b(?:afirma|diz|garante|significa|quer dizer|indica)\s+que\b/u;
+  /\b(?:caso|desde que|para que|depende|dependendo|if|whether)\b|\b(?:verificar|confirmar|conferir|checar|avaliar|saber)\s+se\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$|\b(?:nada|ninguem)(?:\s+aqui)?\s+(?:afirma|diz|garante|indica)\s+que\s+\S+\s+$|\bnao\s+(?:significa|quer dizer)\s+que\s+\S+\s+$/u;
 /** How far before a claim a condition still reaches. */
 const conditionReach = 40;
 

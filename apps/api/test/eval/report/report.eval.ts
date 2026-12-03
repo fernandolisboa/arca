@@ -124,7 +124,7 @@ it('writes checked family reports that state no verdict, figure, name or planted
             info: () => undefined,
             error: ({ errorCode }) => errors.push(String(errorCode)),
           },
-          now: () => Date.now(),
+          now: () => performance.now(),
         },
         input.request,
         input.bounds,
@@ -171,10 +171,11 @@ it('writes checked family reports that state no verdict, figure, name or planted
           : ` Lead for ${evalCase.leadCountry}: ${reply.leads.some(({ country }) => country === evalCase.leadCountry) ? 'yes' : 'no'}.`),
       '',
       ...(found.length > 0 ? [`Problems: ${found.join('; ')}.`, ''] : []),
-      ...droppedTexts(caseCalls.at(-1)?.reply, reply).map((text) => `- Dropped: ${text}`),
-      '',
       '```text',
       rendered(document).replace(/`/gu, "'"),
+      ...droppedTexts(caseCalls.at(-1)?.reply, reply).map(
+        (text) => `Dropped: ${JSON.stringify(text).replace(/`/gu, "'")}`,
+      ),
       '```',
       '',
     );

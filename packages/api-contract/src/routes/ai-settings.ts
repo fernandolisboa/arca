@@ -59,9 +59,10 @@ export const aiStageOptions = {
   correction: claudeStage,
   /**
    * The family report (ticket #564): a strong model, as CLAUDE.md routes strategy and writing, at
-   * medium effort, since the reply is checked in code and long thinking costs output tokens.
+   * medium effort, since the reply is checked in code and long thinking costs output tokens. Only
+   * the model the report evaluation passed on (#566) is offered.
    */
-  report: { ...claudeStage, defaultEffort: 'medium' },
+  report: { ...claudeStage, models: ['claude-opus-5-5'], defaultEffort: 'medium' },
 } as const satisfies Record<AiStage, AiStageOptions>;
 
 /** Whether the reviewed list offers this model and effort for the stage. */

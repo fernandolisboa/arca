@@ -153,6 +153,32 @@ describe('the Claude strategist (#564)', () => {
     expect(answer.reply).toEqual({ strategies: [] });
   });
 
+  it('names a stop other than the end of the answer', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(
+        Response.json({
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          content: [{ type: 'text', text: '{"strategies":[]}' }],
+          stop_reason: 'max_tokens',
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+      ),
+    );
+    const error = await failure(
+      claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request, { timeoutMs: 270_000 }),
+    );
+    expect(error.detail).toBe('finish length');
+  });
+
+  it('states the placeholder limit its version was evaluated with', () => {
+    expect(reportPromptVersion).toBe('report-3');
+    expect(reportInstructions).toContain('at most 8 in any one text');
+  });
+
   it('fails as unavailable with no key, calling nothing', async () => {
     const { fetch, bodies } = fakeFetch(() => Promise.resolve(message('{}')));
     const error = await failure(
