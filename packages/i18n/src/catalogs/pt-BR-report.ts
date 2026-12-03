@@ -103,6 +103,7 @@ export const reports = {
   stage: 'Etapa {n}',
   goesAlone: '{name} pede só para si',
   takes: '{name} leva {names}',
+  maybeTaken: '{line}; talvez leve {names}',
   fees: 'Taxas',
   noCosts: 'Sem taxa registrada',
   eligibleMoves: 'Mudanças que atendem',
@@ -169,6 +170,6 @@ export const reports = {
     done: 'Pronto: a estratégia está no plano da família.',
     open: 'Abrir o plano',
     failure:
-      '{reason, select, changed {Alguém mudou o plano enquanto você lia. Toque de novo para ver o plano novo antes de trocar.} invalid {O plano não aceitou esta estratégia: o caso mudou desde o relatório. Peça um relatório novo.} limited {Muitas alterações seguidas. Espere um pouco e tente de novo.} unreachable {Sem conexão com o Arca. Confira a internet e tente de novo.} other {Não deu para colocar no plano agora. Tente de novo.}}',
+      '{reason, select, changed {Alguém alterou o plano enquanto você lia. Toque de novo para ver o plano novo antes de trocar.} invalid {O plano não aceitou esta estratégia: o caso mudou desde o relatório. Peça um relatório novo.} limited {Muitas alterações seguidas. Espere um pouco e tente de novo.} unreachable {Sem conexão com o Arca. Confira a internet e tente de novo.} other {Não deu para colocar no plano agora. Tente de novo.}}',
   },
 } as const;

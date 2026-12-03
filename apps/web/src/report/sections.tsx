@@ -125,10 +125,17 @@ export function RouteName({
 
 export function whoLine(move: ReportMove, name: (id: string) => string, words: KnowledgeWords) {
   const principal = name(move.result.principalId);
-  const taken = move.dependents.map(({ personId }) => name(personId));
-  return taken.length === 0
-    ? words.t('reports.goesAlone', { name: principal })
-    : words.t('reports.takes', { name: principal, names: words.list(taken) });
+  const namesOf = (fits: readonly string[]) =>
+    move.dependents.filter(({ fit }) => fits.includes(fit)).map(({ personId }) => name(personId));
+  const taken = namesOf(['covered']);
+  const maybe = namesOf(['possible', 'unknown']);
+  const line =
+    taken.length === 0
+      ? words.t('reports.goesAlone', { name: principal })
+      : words.t('reports.takes', { name: principal, names: words.list(taken) });
+  return maybe.length === 0
+    ? line
+    : words.t('reports.maybeTaken', { line, names: words.list(maybe) });
 }
 
 export function MoveLine({
@@ -228,9 +235,15 @@ export function MoveCard({
               <li key={requirement.id}>{requirement.title}</li>
             ))}
           </ul>
-          <a href={`#${sectionIds.next}`} className={`${textLinkClass} self-start print:hidden`}>
-            {t('reports.unknownAsk')}
-          </a>
+          {document.nextSteps.questions.length > 0 &&
+            recommendedOf(document)?.moves.includes(move) === true && (
+              <a
+                href={`#${sectionIds.next}`}
+                className={`${textLinkClass} self-start print:hidden`}
+              >
+                {t('reports.unknownAsk')}
+              </a>
+            )}
         </div>
       )}
       {failed.length > 0 && (

@@ -57,5 +57,7 @@ export function failureOf<Reason extends string>(
 ): Reason | 'unreachable' | 'other' {
   if (error instanceof UnreachableError) return 'unreachable';
   if (!(error instanceof ApiError)) return 'other';
-  return reasons.codes?.[error.code] ?? reasons.statuses?.[error.status] ?? 'other';
+  const { codes = {}, statuses = {} } = reasons;
+  if (Object.hasOwn(codes, error.code)) return codes[error.code] ?? 'other';
+  return Object.hasOwn(statuses, error.status) ? (statuses[error.status] ?? 'other') : 'other';
 }

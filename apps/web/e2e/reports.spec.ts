@@ -99,7 +99,16 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   await expect(listed).toBeVisible();
   await expect(page.getByText('Em dia').filter({ visible: true }).first()).toBeVisible();
   await listed.click();
-  await expect(page.getByRole('article', { name: 'Relatório da família' })).toBeVisible();
+  const reopened = page.getByRole('article', { name: 'Relatório da família' });
+  await expect(reopened).toBeVisible();
+
+  // The plan has moves now, so adopting again asks before replacing it.
+  await reopened.getByRole('button', { name: 'Colocar no plano' }).first().click();
+  await expect(reopened.getByText('O plano da família já tem', { exact: false })).toBeVisible();
+  await reopened.getByRole('button', { name: 'Trocar o plano' }).click();
+  await expect(
+    reopened.getByText('Pronto: a estratégia está no plano da família.').first(),
+  ).toBeVisible();
 
   await page.goto(`${databaseServer.origin}/reports`);
   await page.getByRole('button', { name: 'Excluir o relatório Ana vai primeiro' }).first().click();

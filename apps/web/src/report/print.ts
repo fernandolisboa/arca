@@ -8,11 +8,16 @@ export function usePrintInLight() {
   useEffect(() => {
     const root = document.documentElement;
     let mode: string | undefined;
+    let printing = false;
     const before = () => {
+      if (printing) return;
+      printing = true;
       mode = root.dataset['mode'];
       root.dataset['mode'] = 'light';
     };
     const after = () => {
+      if (!printing) return;
+      printing = false;
       if (mode === undefined) delete root.dataset['mode'];
       else root.dataset['mode'] = mode;
     };

@@ -51,10 +51,12 @@ function StoredReport({
   if (report.isError || reportId === '') {
     const status =
       reportId === '' ? 404 : report.error instanceof ApiError ? report.error.status : undefined;
+    // An id the API refuses as malformed names no report, so it reads as one that does not exist.
+    const missing = status === 404 || status === 400;
     return (
       <Page narrow title={title}>
-        <p role="alert">{t(status === 404 ? 'reports.notFound' : 'reports.loadFailure')}</p>
-        {status !== 404 && (
+        <p role="alert">{t(missing ? 'reports.notFound' : 'reports.loadFailure')}</p>
+        {!missing && (
           <Button
             onClick={() => {
               void report.refetch();
