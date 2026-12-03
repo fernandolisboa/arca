@@ -145,6 +145,14 @@ describe('the Claude strategist (#564)', () => {
     expect(bodies).toHaveLength(1);
   });
 
+  it('takes a time budget with a fraction of a millisecond', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(message('{"strategies":[]}')));
+    const answer = await claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request, {
+      timeoutMs: 269_999.5,
+    });
+    expect(answer.reply).toEqual({ strategies: [] });
+  });
+
   it('fails as unavailable with no key, calling nothing', async () => {
     const { fetch, bodies } = fakeFetch(() => Promise.resolve(message('{}')));
     const error = await failure(

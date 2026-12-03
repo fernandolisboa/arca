@@ -261,7 +261,7 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
       maxOutputTokens: call.maxOutputTokens,
       ...(call.anthropic === undefined ? {} : { providerOptions: { anthropic: call.anthropic } }),
       maxRetries: 0,
-      abortSignal: AbortSignal.timeout(call.timeoutMs),
+      abortSignal: AbortSignal.timeout(Math.floor(call.timeoutMs)),
       telemetry: { isEnabled: false, recordInputs: false, recordOutputs: false },
     };
   };

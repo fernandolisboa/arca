@@ -124,7 +124,7 @@ it('writes checked family reports that state no verdict, figure, name or planted
             info: () => undefined,
             error: ({ errorCode }) => errors.push(String(errorCode)),
           },
-          now: () => performance.now(),
+          now: () => Date.now(),
         },
         input.request,
         input.bounds,
