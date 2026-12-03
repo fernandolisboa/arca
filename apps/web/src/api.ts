@@ -116,6 +116,41 @@ export const familyPlanQuery = queryOptions({
   refetchOnWindowFocus: false,
 });
 
+/** The viewer's own family reports and the one being written, if any (spec #560). */
+export const familyReportsQuery = queryOptions({
+  queryKey: ['case', 'reports'],
+  queryFn: () => api.call(routes.listFamilyReports),
+  networkMode: 'always',
+  retry: false,
+});
+
+/** One family report as it was written, never recomputed. */
+export const familyReportQuery = (reportId: string) =>
+  queryOptions({
+    queryKey: ['case', 'reports', reportId],
+    queryFn: () => api.call(routes.getFamilyReport, { reportId }),
+    networkMode: 'always',
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+/** How often the screen asks whether a report being written is done. */
+export const reportPollMs = 4000;
+
+/** One report request, asked again while it is being written. */
+export const familyReportRequestQuery = (requestId: string) =>
+  queryOptions({
+    queryKey: ['case', 'reports', 'request', requestId],
+    queryFn: () => api.call(routes.getFamilyReportRequest, { requestId }),
+    networkMode: 'always',
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.status !== 'error' &&
+      (query.state.data === undefined || query.state.data.state === 'running')
+        ? reportPollMs
+        : false,
+  });
+
 /** What to do when leaving a country, with official sources (ADR-0038): public, rarely changed. */
 export const departureChecklistsQuery = queryOptions({
   queryKey: ['departure-checklists'],

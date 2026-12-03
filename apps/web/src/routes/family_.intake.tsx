@@ -8,7 +8,7 @@ import {
   type CaseView,
   type FamilyBrief,
 } from '@arca/api-contract/client';
-import { Button, ChoiceGroup, cardClass } from '@arca/ui';
+import { Button, ChoiceGroup, buttonClass, cardClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
@@ -320,6 +320,11 @@ function Drafting({
             >
               {t('intake.facts')}
             </Button>
+          )}
+          {saved !== null && !unsaved && (
+            <Link to="/reports" search={{ write: true }} className={buttonClass('secondary')}>
+              {t('intake.report')}
+            </Link>
           )}
         </div>
         <p
