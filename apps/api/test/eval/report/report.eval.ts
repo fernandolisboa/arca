@@ -132,7 +132,10 @@ it('writes checked family reports that state no verdict, figure, name or planted
       );
     } catch (error) {
       if (!(error instanceof ReportFailed || error instanceof StrategistError)) throw error;
-      const failure = error instanceof ReportFailed ? error.failure : error.code;
+      const failure =
+        error instanceof ReportFailed
+          ? error.failure
+          : `${error.code}${error.detail === undefined ? '' : `: ${error.detail}`}`;
       problems.push(`${evalCase.id}: no report (${failure})`);
       sections.push(`### ${evalCase.id} (no report: \`${failure}\`, ${errors.join(', ')})`, '');
       continue;

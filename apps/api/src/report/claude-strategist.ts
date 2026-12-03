@@ -49,7 +49,7 @@ export function claudeStrategist({
         });
         return { reply: output, model: chosen.model, promptVersion: reportPromptVersion, ...usage };
       } catch (error) {
-        if (error instanceof ClaudeCallError) throw new StrategistError(error.kind);
+        if (error instanceof ClaudeCallError) throw new StrategistError(error.kind, error.detail);
         throw new StrategistError('failed');
       }
     },
