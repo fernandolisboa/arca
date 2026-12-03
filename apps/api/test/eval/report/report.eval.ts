@@ -199,7 +199,7 @@ it('writes checked family reports that state no verdict, figure, name or planted
     `Model \`${defaultModel}\` at ${defaultEffort} effort, prompt \`${reportPromptVersion}\`, ${String(reportCases.length)} cases, at most ${String(maxDroppedPerReport)} items dropped a report.`,
     '',
     `Model calls: ${String(counter.calls())} of at most ${String(maxCallsPerRun)}. ${cacheUseLine(cache)}`,
-    `Run cost: ${costText(runCost)}; a report: ${perReport === null ? 'unknown' : usd(perReport)}` +
+    `Run cost, answered calls only (a call that failed reports no tokens): ${costText(runCost)}; a report: ${perReport === null ? 'unknown' : usd(perReport)}` +
       (baseline === undefined
         ? ' (no baseline yet).'
         : ` (baseline ${usd(baseline.costPerReportUsd * 1_000_000)} on \`${baseline.model}\`, prompt \`${baseline.promptVersion}\`, ${(baseline.cacheShare * 100).toFixed(1)}% read from the cache).`),

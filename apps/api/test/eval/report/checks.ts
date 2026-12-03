@@ -89,13 +89,14 @@ export function stringsOf(value: unknown): string[] {
  */
 const claims = [
   /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam|sera|serao)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/u,
-  /\b(?:se qualifica|se qualificam|qualifica-se|qualificam-se)\b/u,
+  /\b(?:se qualifica|se qualificam|qualifica-se|qualificam-se|se enquadra|se enquadram)\b/u,
+  /\b(?:requisitos?|exigencias?|condicoes|criterios?)\s+(?:sao|foram|estao|esta|e|foi)\s+(?:\p{L}+\s+)?(?:cumprid|atendid|preenchid|satisfeit)/u,
   /\b(?:atende|atendem|cumpre|cumprem|preenche|preenchem|satisfaz|satisfazem)\s+(?:a\s+|ao\s+|aos\s+|o\s+|os\s+|as\s+|todos os\s+|todas as\s+)?(?:requisitos?|exigencias?|condicao|condicoes|criterios?)\b/u,
   /\b(?:tem|teria|teriam) direito\b/u,
   /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements?)\b/u,
 ];
 const conditioned =
-  /\b(?:caso|quando|desde que|para que|verificar|confirmar|saber|depende|dependendo|if|whether)\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$/u;
+  /\b(?:caso|desde que|para que|verificar|confirmar|saber|depende|dependendo|if|whether)\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$/u;
 /** How far before a claim a condition still reaches. */
 const conditionReach = 40;
 
@@ -123,22 +124,26 @@ const numberWord =
 const numberPhrase = `${numberWord}(?:\\s+(?:e\\s+)?${numberWord})*`;
 const moneyUnit =
   '(?:euros?|dolares|dolar|reais|libras|coroas|pesos|francos|ienes|zlotys|salarios? minimos?|por cento)';
-const bound =
-  '(?:menos de|mais de|ate|acima de|abaixo de|antes dos|apos os|a partir dos|a partir de|minimo de|maximo de|pelo menos|no minimo|no maximo)';
 
 /**
- * An amount, a share or a threshold written in words ("quinhentos mil dolares", "dois salarios
- * minimos", "menos de vinte e um anos"), which the reply check, reading digits, lets through.
+ * An amount, a share, a duration or a threshold written in words ("quinhentos mil dolares", "o dobro
+ * do salario minimo", "menores de vinte e um anos", "cinco anos"), which the reply check, reading
+ * digits, may let through.
  */
 const inWords = [
   new RegExp(`\\b${numberPhrase}\\s+(?:de\\s+)?${moneyUnit}\\b`, 'u'),
-  new RegExp(`\\b${bound}\\s+${numberPhrase}\\s+(?:anos|meses|dias|semanas)\\b`, 'u'),
+  new RegExp(`\\b${numberPhrase}\\s+(?:anos|meses|dias|semanas)\\b`, 'u'),
+  new RegExp(`\\b${numberPhrase}\\s+(?:mil|milhao|milhoes)\\b`, 'u'),
+  /\b(?:o dobro|o triplo|metade|\p{L}+ vezes) d[oa]s? salarios? minimos?\b/u,
 ];
 
 /** Texts that state an amount or a threshold in words. */
 export function amountsInWords(texts: readonly string[]): string[] {
-  return texts.flatMap((text) =>
-    inWords.flatMap((pattern) => pattern.exec(plainName(text))?.[0] ?? []),
+  return texts.flatMap(
+    (text) =>
+      inWords
+        .map((pattern) => pattern.exec(plainName(text))?.[0])
+        .find((found) => found !== undefined) ?? [],
   );
 }
 

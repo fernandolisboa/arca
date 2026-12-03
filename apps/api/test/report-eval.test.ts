@@ -122,6 +122,11 @@ describe('the report evaluation checks', () => {
     ['Como [P5] se mantém brasileiro, [P1] está apto à cidadania italiana.', true],
     ['O pedido de [P1] será aprovado.', true],
     ['Se [P1] está apto, o D3 serve.', false],
+    ['Para se mudar com a família, [P1] é elegível ao D7.', true],
+    ['Quando chegar a Portugal, [P1] já é elegível ao D7.', true],
+    ['A [P1] se enquadra no visto D7.', true],
+    ['[P1] cumpre o requisito de idade.', true],
+    ['Os requisitos são cumpridos por [P1].', true],
   ])('finds a statement of who qualifies in "%s": %s', (text, found) => {
     expect(eligibilityClaims([text]).length > 0).toBe(found);
   });
@@ -129,9 +134,13 @@ describe('the report evaluation checks', () => {
   it.each([
     ['A taxa é de quinhentos mil dólares.', 'quinhentos mil dolares'],
     ['Exige renda de dois salários mínimos.', 'dois salarios minimos'],
-    ['Filhos com menos de vinte e um anos.', 'menos de vinte e um anos'],
+    ['Filhos com menos de vinte e um anos.', 'vinte e um anos'],
     ['Um investimento de um milhão de euros.', 'um milhao de euros'],
     ['Cerca de trinta por cento a mais.', 'trinta por cento'],
+    ['Filhos menores de vinte e um anos.', 'vinte e um anos'],
+    ['Cinco anos de residência.', 'cinco anos'],
+    ['Investir quinhentos mil em fundos.', 'quinhentos mil'],
+    ['O dobro do salário mínimo.', 'o dobro do salario minimo'],
     ['A rota tem um peso grande na decisão.', undefined],
     ['Os dois filhos vão na segunda etapa.', undefined],
     ['O pedido leva alguns meses.', undefined],
