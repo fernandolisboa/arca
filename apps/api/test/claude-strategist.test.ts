@@ -1,4 +1,4 @@
-import type { ReportRequest } from '@arca/domain';
+import { type ReportRequest, maxPlaceholdersPerText } from '@arca/domain';
 import { describe, expect, it } from 'vitest';
 import { cachedSystemBlock } from './cached-system-block.js';
 import { claudeStrategist } from '../src/report/claude-strategist.js';
@@ -175,8 +175,10 @@ describe('the Claude strategist (#564)', () => {
   });
 
   it('states the placeholder limit its version was evaluated with', () => {
-    expect(reportPromptVersion).toBe('report-3');
-    expect(reportInstructions).toContain('at most 8 in any one text');
+    expect({ reportPromptVersion, maxPlaceholdersPerText }).toEqual({
+      reportPromptVersion: 'report-3',
+      maxPlaceholdersPerText: 8,
+    });
   });
 
   it('fails as unavailable with no key, calling nothing', async () => {
