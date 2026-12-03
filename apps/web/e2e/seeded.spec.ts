@@ -18,6 +18,9 @@ import { databaseServer } from './servers.js';
 
 test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see README)');
 
+/** The route these specs review; every other route keeps its stored activations. */
+const eb5 = 'us-eb5';
+
 test.beforeEach(async ({ page }) => {
   await reportViolations(page);
 });
@@ -52,7 +55,7 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   if (account === undefined) throw new Error('the seed lists no account');
   await Promise.all([
     restartSeededCounter(account.id),
-    clearKnowledgeDecisions(),
+    clearKnowledgeDecisions(eb5),
     resetRateLimits(),
   ]);
   const problems = watchProblems(page);
@@ -172,7 +175,7 @@ test('the seed admin activates a version, reads and closes its reports, then rej
     target: { action: 'activateVersion' },
   });
   expect(Object.keys(asked.target.fields).sort()).toEqual(['casesHash', 'contentHash']);
-  expect((await activation).postDataJSON()).toEqual({ routeId: 'us-eb5', number: Number(version) });
+  expect((await activation).postDataJSON()).toEqual({ routeId: eb5, number: Number(version) });
   // The version's own state, then the same state in the route's history below it.
   await expect(page.getByText('Versão ativa', { exact: true })).toHaveCount(2);
 
@@ -225,7 +228,7 @@ test('the seed admin reviews, activates and rejects a comparison version (ADR-00
   if (account === undefined) throw new Error('the seed lists no account');
   await Promise.all([
     restartSeededCounter(account.id),
-    clearKnowledgeDecisions(),
+    clearKnowledgeDecisions(eb5),
     resetRateLimits(),
   ]);
   const problems = watchProblems(page);
@@ -363,7 +366,7 @@ test('the seed admin points out an error on a version and closes the request (AD
   if (account === undefined) throw new Error('the seed lists no account');
   await Promise.all([
     restartSeededCounter(account.id),
-    clearKnowledgeDecisions(),
+    clearKnowledgeDecisions(eb5),
     clearCorrectionRequests(),
     resetRateLimits(),
   ]);
@@ -411,7 +414,7 @@ test('the seed admin points out an error on a version and closes the request (AD
   );
   await form.getByRole('button', { name: 'Enviar pedido' }).click();
   expect((await filed).postDataJSON()).toEqual({
-    routeId: 'us-eb5',
+    routeId: eb5,
     versionNumber: Number(version),
     item: { kind: 'version', key: null },
     note: 'O valor mínimo mudou.',
@@ -663,7 +666,7 @@ async function eb5InEffect(page: Page): Promise<{ version: string; fallback: str
   expect(list.status()).toBe(200);
   const { versions } = (await list.json()) as KnowledgeVersions;
   for (const { routeId, number } of versions) {
-    if (routeId !== 'us-eb5') continue;
+    if (routeId !== eb5) continue;
     const view = await page.request.get(`${api}/view`, {
       params: { routeId, number: String(number) },
     });
