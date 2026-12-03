@@ -17,6 +17,7 @@ import {
   checkReply,
   maxReportsPerAuthor,
   moveFingerprintSchema,
+  readReportDocument,
   reportDocument,
   reportDocumentSchema,
   reportInput,
@@ -169,7 +170,7 @@ export function createFamilyReports({
   };
 
   const listed = (report: StoredReport, outOfDate: boolean) => {
-    const document = reportDocumentSchema.parse(report.document);
+    const document = readReportDocument(report.document);
     return {
       reportId: report.id,
       writtenAt: iso(report.written_at),

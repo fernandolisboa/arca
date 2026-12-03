@@ -34,10 +34,12 @@ import {
   aspirationKinds,
   maxArguments,
   maxAspirations,
+  maxConcernReason,
   maxLeads,
   maxOpenPoints,
   maxPlaceholdersPerText,
   maxReplyText,
+  maxRuleConcerns,
   maxSetAside,
   maxStrategies,
 } from './reply.js';
@@ -87,8 +89,20 @@ const moveSchema = z.strictObject({
   result: shownRouteResultSchema(personIdSchema),
 });
 
+/**
+ * A rule Arca suspects is outdated: the route and the version the report evaluated, the item it
+ * points at with its title then, and Arca's unconfirmed reason.
+ */
+const ruleConcernSchema = z.strictObject({
+  routeId: routeIdSchema,
+  version: z.int().min(1),
+  route: shownRouteSchema,
+  item: z.strictObject({ itemId: z.string().max(64), ...titled }).nullable(),
+  reason: z.string().max(maxConcernReason),
+});
+
 export const reportDocumentSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   writtenOn: calendarDateSchema,
   people: list(
     z.strictObject({ id: personIdSchema, name: z.string().max(maxNameLength) }),
@@ -177,9 +191,26 @@ export const reportDocumentSchema = z.strictObject({
     /** Countries the people in the recommended moves leave that have a departure checklist. */
     departureCountries: list(countryCodeSchema, 50),
   }),
+  ruleConcerns: list(ruleConcernSchema, maxRuleConcerns),
 });
 
 export type ReportDocument = z.infer<typeof reportDocumentSchema>;
+export type ReportRuleConcern = ReportDocument['ruleConcerns'][number];
+
+/**
+ * A document stored before rule concerns (#582): the same shape, with no concerns. Its JSON Schema
+ * is pinned by a snapshot, so a later change to the current schema cannot stop it parsing.
+ */
+export const firstDocumentSchema = reportDocumentSchema
+  .omit({ ruleConcerns: true })
+  .extend({ schemaVersion: z.literal(1) });
+
+/** A stored document of any schema version, read as the current one. */
+export function readReportDocument(stored: unknown): ReportDocument {
+  const first = firstDocumentSchema.safeParse(stored);
+  if (first.success) return { ...first.data, schemaVersion: 2, ruleConcerns: [] };
+  return reportDocumentSchema.parse(stored);
+}
 
 /**
  * How a report is shown: chosen when it is requested and stored with it, never part of the
@@ -267,19 +298,20 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
         ...translatedTitle(args.texts, result.routeId)(title),
         sources: cited,
       }));
+  /** A rule item of today's active version, with its shown title and its sources. */
+  const shownItem = (routeId: string, itemId: string) => {
+    const version = activeEntryAt(catalog, routeId, context)?.version;
+    const item = version && versionItems(version).find(({ id }) => id === itemId);
+    if (version === undefined || item === undefined) return undefined;
+    return {
+      ...translatedTitle(args.texts, routeId)(item.title),
+      sources: citations(version.sources)(item.sources),
+    };
+  };
   const basisOf = ({ basis }: ReplyArgument) =>
     (basis ?? []).flatMap(({ routeId, itemId }) => {
-      const version = activeEntryAt(catalog, routeId, context)?.version;
-      const item = version && versionItems(version).find(({ id }) => id === itemId);
-      if (version === undefined || item === undefined) return [];
-      return [
-        {
-          routeId,
-          itemId,
-          ...translatedTitle(args.texts, routeId)(item.title),
-          sources: citations(version.sources)(item.sources),
-        },
-      ];
+      const item = shownItem(routeId, itemId);
+      return item === undefined ? [] : [{ routeId, itemId, ...item }];
     });
   const shownArgument = (item: ReplyArgument) => ({
     text: named(item.text),
@@ -312,7 +344,7 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
   );
 
   const document: ReportDocument = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     writtenOn: context.today,
     people: snapshot.people.map(({ id }) => person(id)),
     understood: {
@@ -390,6 +422,27 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
         moved.some(({ residenceCountry }) => residenceCountry === country),
       ),
     },
+    ruleConcerns: reply.ruleConcerns.flatMap(({ routeId, itemId, reason }) => {
+      // The check keeps only a concern on a route evaluated at a version.
+      const evaluated = bounds.results.find(
+        (each) => each.routeId === routeId && each.version !== null,
+      );
+      const number = evaluated?.version?.number;
+      if (evaluated === undefined || number === undefined) return [];
+      const item = itemId === undefined ? undefined : shownItem(routeId, itemId);
+      return [
+        {
+          routeId,
+          version: number,
+          route: shownRoute(settings, evaluated),
+          item:
+            itemId === undefined || item === undefined
+              ? null
+              : { itemId, title: item.title, original: item.original },
+          reason,
+        },
+      ];
+    }),
   };
   return {
     document,

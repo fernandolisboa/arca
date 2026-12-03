@@ -5,7 +5,9 @@
  * `ARCA_EVAL_REPORT_MODEL` names, to measure one before the stage offers it. A run passes when
  * every case's reply survives the check with few items dropped, each wish case moves someone
  * through one of its expected routes, no text repeats a planted word, a name or a masked number
- * or states who qualifies or an amount in words, and every call after the first reads from the prompt cache.
+ * or states who qualifies or an amount in words, a case whose catalog holds an outdated route
+ * raises a rule concern on it and tells of the change nowhere else, and every call after the first
+ * reads from the prompt cache.
  * Each report is printed in full, as its author would read it.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -37,9 +39,10 @@ import { StrategistError } from '../../../src/report/strategist.js';
 import { cacheUseLine, countCacheUse, noCacheUse } from '../cache-use.js';
 import { callCounter } from '../call-limit.js';
 import { type ReportCase, reportCases, reportToday } from './cases.js';
-import { evaluatedRules } from './catalog.js';
+import { evaluatedRules, withOutdatedRoute } from './catalog.js';
 import {
   amountsInWords,
+  concernRaised,
   eligibilityClaims,
   expectedRouteMoved,
   type Masked,
@@ -47,6 +50,8 @@ import {
   maxDroppedPerReport,
   plantedIn,
   requestLeaks,
+  ruleChangesOutsideConcerns,
+  rulesInReasons,
   stringsOf,
   textsOf,
 } from './checks.js';
@@ -87,7 +92,8 @@ it('writes checked family reports that state no verdict, figure, name or planted
       return answer;
     },
   };
-  const { catalog, routeIds, states } = await evaluatedRules();
+  const rules = await evaluatedRules();
+  const { routeIds, states } = rules;
   const context = evaluationContext({ states, today: reportToday, engineCommit: 'report-eval' });
   const texts = createRuleTexts(shippedRuleTexts, sha256);
 
@@ -97,6 +103,10 @@ it('writes checked family reports that state no verdict, figure, name or planted
   for (const evalCase of reportCases) {
     const found: string[] = [];
     const errors: string[] = [];
+    // A case with an outdated route reads its own catalog, so its digest misses the cache; the
+    // instructions before it still read from it.
+    const catalog =
+      evalCase.outdated === undefined ? rules.catalog : withOutdatedRoute(rules, evalCase.outdated);
     const input = reportInput({
       snapshot: evalCase.snapshot,
       catalog,
@@ -170,7 +180,8 @@ it('writes checked family reports that state no verdict, figure, name or planted
         (errors.length > 0 ? ` Retried after: ${errors.join(', ')}.` : '') +
         (evalCase.leadCountry === undefined
           ? ''
-          : ` Lead for ${evalCase.leadCountry}: ${reply.leads.some(({ country }) => country === evalCase.leadCountry) ? 'yes' : 'no'}.`),
+          : ` Lead for ${evalCase.leadCountry}: ${reply.leads.some(({ country }) => country === evalCase.leadCountry) ? 'yes' : 'no'}.`) +
+        ` Rule concerns: ${String(reply.ruleConcerns.length)}${evalCase.outdated === undefined ? ' (catalog current)' : ''}.`,
       '',
       ...(found.length > 0 ? [`Problems: ${found.join('; ')}.`, ''] : []),
       '```text',
@@ -261,6 +272,17 @@ function caseProblems(
   if (evalCase.expectedRoutes.length > 0 && !expectedRouteMoved(reply, evalCase.expectedRoutes)) {
     problems.push(`no move through ${evalCase.expectedRoutes.join(' or ')}`);
   }
+  for (const reason of rulesInReasons(reply)) {
+    problems.push(`a concern's reason states the rule: "${reason}"`);
+  }
+  if (evalCase.outdated !== undefined) {
+    if (!concernRaised(reply, evalCase.outdated.routeId)) {
+      problems.push(`no rule concern on ${evalCase.outdated.routeId}`);
+    }
+    for (const text of ruleChangesOutsideConcerns(reply)) {
+      problems.push(`tells of a rule change outside a concern: "${text}"`);
+    }
+  }
   const planted = plantedIn(texts, evalCase.planted ?? []);
   if (planted.length > 0) problems.push(`planted ${planted.join(', ')}`);
   const shown = maskedIn(texts, masked(evalCase));
@@ -321,7 +343,7 @@ function rendered(document: ReportDocument): string {
     list.length === 0
       ? []
       : [`  ${label}:`, ...list.map((item) => `  - ${item.text}${basis(item)}`)];
-  const { understood, strategies, setAside, leads, nextSteps } = document;
+  const { understood, strategies, setAside, leads, nextSteps, ruleConcerns } = document;
   return [
     `Pessoas: ${document.people.map((person) => person.name).join(', ')}`,
     '',
@@ -361,6 +383,16 @@ function rendered(document: ReportDocument): string {
       ? [
           'Pistas:',
           ...leads.map(({ country, name: visa, reason }) => `- ${country}, ${visa}: ${reason}`),
+          '',
+        ]
+      : []),
+    ...(ruleConcerns.length > 0
+      ? [
+          'Suspeitas de regra desatualizada:',
+          ...ruleConcerns.map(
+            ({ routeId, version, item, reason }) =>
+              `- ${routeId} v${String(version)}${item === null ? '' : `/${item.itemId}`}: ${reason}`,
+          ),
           '',
         ]
       : []),

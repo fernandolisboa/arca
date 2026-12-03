@@ -4,6 +4,8 @@ import { evaluatePlan } from '../../src/plan/family-plan.js';
 import {
   type ReportDocumentArguments,
   reportDocument,
+  firstDocumentSchema,
+  readReportDocument,
   reportDocumentSchema,
   reportOutOfDate,
   reportStyleSchema,
@@ -218,9 +220,63 @@ describe('reportDocument (spec #560)', () => {
     expect(checkReply(crowded, sent.bounds)).toMatchObject({ ok: true, dropped: 1 });
   });
 
+  it('freezes each rule concern with the version, route and item titles of that day', () => {
+    const flagged = checkReply(
+      {
+        ...reply,
+        ruleConcerns: [
+          { routeId: 'qm-sample', itemId: 'spouse', reason: 'A lei mudou em 2025.' },
+          { routeId: 'qm-other', reason: 'Uma reforma recente pode ter mudado a rota.' },
+        ],
+      },
+      sent.bounds,
+    );
+    if (!flagged.ok) throw new Error('The reply passes the check');
+    const { document } = written({
+      reply: flagged.reply,
+      texts: (_routeId, english) => (english === 'Spouse' ? 'Cônjuge' : undefined),
+    });
+    expect(document.schemaVersion).toBe(2);
+    expect(document.ruleConcerns).toEqual([
+      {
+        routeId: 'qm-sample',
+        version: 1,
+        route: { title: 'Sample residence route', original: null, country: 'QM' },
+        item: { itemId: 'spouse', title: 'Cônjuge', original: 'Spouse' },
+        reason: 'A lei mudou em 2025.',
+      },
+      {
+        routeId: 'qm-other',
+        version: 1,
+        route: { title: 'Another route', original: null, country: 'QM' },
+        item: null,
+        reason: 'Uma reforma recente pode ter mudado a rota.',
+      },
+    ]);
+    expect(reportDocumentSchema.parse(JSON.parse(JSON.stringify(document)))).toEqual(document);
+  });
+
+  it('reads a document stored before rule concerns as having none', () => {
+    const { document } = written();
+    const first = JSON.parse(JSON.stringify({ ...document, schemaVersion: 1 })) as Record<
+      string,
+      unknown
+    >;
+    delete first['ruleConcerns'];
+    expect(reportDocumentSchema.safeParse(first).success).toBe(false);
+    expect(readReportDocument(first)).toEqual(document);
+  });
+
+  it('reads a current document as it is, and refuses a first one with concerns', () => {
+    const { document } = written();
+    expect(readReportDocument(JSON.parse(JSON.stringify(document)))).toEqual(document);
+    expect(() => readReportDocument({ ...document, schemaVersion: 1 })).toThrow();
+  });
+
   it('keeps the stored shape until its schema version changes', () => {
     // A stored report must still parse: a change here needs a new schemaVersion and a reader.
     expect(z.toJSONSchema(reportDocumentSchema)).toMatchSnapshot();
+    expect(z.toJSONSchema(firstDocumentSchema)).toMatchSnapshot();
   });
 
   it('carries a translated title beside its English', () => {

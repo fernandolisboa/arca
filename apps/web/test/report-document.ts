@@ -97,7 +97,7 @@ const argument = (text: string, basis = false) => ({
 });
 
 export const reportDocument = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   writtenOn: '2026-12-03',
   people: [
     { id: people.ana, name: 'Ana' },
@@ -173,4 +173,20 @@ export const reportDocument = {
     recognitionTracks: [],
     departureCountries: ['BR'],
   },
+  ruleConcerns: [
+    {
+      routeId: 'pt-a',
+      version: 1,
+      route: { title: 'Rota A', original: null, country: 'PT' },
+      item: { itemId: 'income', title: 'Renda mínima', original: null },
+      reason: 'Uma reforma de 2025 pode ter mudado esta regra.',
+    },
+    {
+      routeId: 'pt-a',
+      version: 1,
+      route: { title: 'Rota A', original: null, country: 'PT' },
+      item: null,
+      reason: 'A rota pode ter mudado.',
+    },
+  ],
 };

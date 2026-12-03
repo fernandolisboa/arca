@@ -45463,7 +45463,7 @@
                         "schemaVersion": {
                           "type": "number",
                           "enum": [
-                            1
+                            2
                           ]
                         },
                         "writtenOn": {
@@ -47329,6 +47329,92 @@
                             "departureCountries"
                           ],
                           "additionalProperties": false
+                        },
+                        "ruleConcerns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "routeId": {
+                                "type": "string",
+                                "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "route": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "title": {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  "original": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  },
+                                  "country": {
+                                    "type": "string",
+                                    "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "original",
+                                  "country"
+                                ]
+                              },
+                              "item": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "itemId": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  "original": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "itemId",
+                                  "title",
+                                  "original"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "reason": {
+                                "type": "string",
+                                "maxLength": 160
+                              }
+                            },
+                            "required": [
+                              "routeId",
+                              "version",
+                              "route",
+                              "item",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 5
                         }
                       },
                       "required": [
@@ -47340,7 +47426,8 @@
                         "setAside",
                         "otherRoutes",
                         "leads",
-                        "nextSteps"
+                        "nextSteps",
+                        "ruleConcerns"
                       ],
                       "additionalProperties": false
                     }

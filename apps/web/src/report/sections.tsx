@@ -14,7 +14,9 @@ import {
   type ReportMove,
   type Strategy,
   checklistLinks,
+  concernsOn,
   eligibleMoves,
+  flaggedRoutes,
   peopleMoved,
   recommendedOf,
   strategiesInOrder,
@@ -84,6 +86,69 @@ export function ModelNotice({ words }: { readonly words: KnowledgeWords }) {
     <p role="note" className="rounded-card bg-soft p-3 text-small text-muted">
       {words.t('reports.notice')}
     </p>
+  );
+}
+
+/** The notice at the top of a report that holds a rule concern, naming each flagged route. */
+export function ConcernNotice({ scope }: { readonly scope: ReportScope }) {
+  const { document, words } = scope;
+  const flagged = flaggedRoutes(document);
+  if (flagged.length === 0) return null;
+  return (
+    <div role="note" className="flex flex-col gap-1 rounded-card bg-warn-bg p-3 text-warn-ink">
+      <p className="font-medium">{words.t('reports.concern.top')}</p>
+      <p className="text-small break-words">
+        {words.t('reports.concern.topRoutes', {
+          routes: words.list(
+            flagged.map(({ route }) => route?.title ?? words.t('reports.noVersion')),
+          ),
+        })}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Beside a flagged route: the notice, the item Arca pointed at and its reason, labelled as Arca's
+ * unconfirmed reading. `compact` shows only a chip, for dense lists and tables.
+ */
+export function RouteConcerns({
+  routeId,
+  scope,
+  compact = false,
+}: {
+  readonly routeId: string;
+  readonly scope: ReportScope;
+  readonly compact?: boolean;
+}) {
+  const { document, words } = scope;
+  const { t } = words;
+  const concerns = concernsOn(document, routeId);
+  if (concerns.length === 0) return null;
+  if (compact) {
+    return (
+      <span className="self-start">
+        <StatusChip tone="warn" label={t('reports.concern.chip')} />
+      </span>
+    );
+  }
+  return (
+    <div
+      role="note"
+      className="flex flex-col gap-1 rounded-card bg-warn-bg p-3 text-small text-warn-ink break-inside-avoid"
+    >
+      <p className="font-medium">{t('reports.concern.route')}</p>
+      {concerns.map(({ item, reason }, index) => (
+        <div key={index} className="flex flex-col gap-0.5">
+          {item !== null && (
+            <p className="break-words">{t('reports.concern.item', { title: item.title })}</p>
+          )}
+          <p className="break-words">
+            <span className="italic">{t('reports.concern.reason')}</span> {reason}
+          </p>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -158,6 +223,7 @@ export function MoveLine({
       <span className="self-start">
         <StatusOf status={move.result.status} words={words} />
       </span>
+      <RouteConcerns routeId={move.result.routeId} scope={scope} compact />
     </li>
   );
 }
@@ -186,6 +252,7 @@ export function MoveCard({
         </h4>
         <StatusOf status={result.status} words={words} />
       </div>
+      <RouteConcerns routeId={result.routeId} scope={scope} />
       <p className="text-small">{whoLine(move, name, words)}</p>
       {move.principalGoesFrom !== null && (
         <p className="text-small text-muted">
@@ -694,6 +761,7 @@ export function SetAside({ scope }: { readonly scope: ReportScope }) {
           <p className="font-medium break-words">
             <RouteName route={entry.route} words={words} />
           </p>
+          <RouteConcerns routeId={entry.routeId} scope={scope} />
           <ArgumentBody item={entry.reason} words={words} />
           {entry.results.map((result) =>
             result.failed.length === 0 ? null : (
@@ -790,6 +858,7 @@ export function OtherRoutes({ scope }: { readonly scope: ReportScope }) {
                   <span className="text-muted">
                     {t('results.principal', { name: name(route.principalId) })}
                   </span>
+                  <RouteConcerns routeId={route.routeId} scope={scope} />
                   {route.failed.length > 0 && (
                     <span className="text-danger-ink">
                       {t('reports.failedItems', {
@@ -1033,6 +1102,7 @@ export function PersonLanes({
                             {t('reports.laneMaybe')}
                           </span>
                         )}
+                        <RouteConcerns routeId={move.result.routeId} scope={scope} compact />
                       </li>
                     ))}
                   </ul>
@@ -1087,6 +1157,7 @@ export function JourneyPath({
                 <RouteName route={move.result.route} words={words} />
               </span>
               <span className="text-small text-muted">{whoLine(move, name, words)}</span>
+              <RouteConcerns routeId={move.result.routeId} scope={scope} compact />
             </span>
           ))}
         </li>

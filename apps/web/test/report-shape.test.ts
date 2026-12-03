@@ -5,7 +5,9 @@ import { UnreachableError } from '../src/requests.js';
 import { reportRouteSearch, reportsListSearch } from '../src/report/links.js';
 import {
   checklistLinks,
+  concernsOn,
   eligibleMoves,
+  flaggedRoutes,
   peopleMoved,
   recommendedOf,
   requestView,
@@ -19,6 +21,15 @@ const recommended = document.strategies[1];
 if (recommended === undefined) throw new Error('The fixture has two strategies');
 
 describe('a family report on the screen', () => {
+  it('finds the rule concerns on a route, and each flagged route once', () => {
+    expect(concernsOn(document, 'pt-a').map(({ reason }) => reason)).toEqual([
+      'Uma reforma de 2025 pode ter mudado esta regra.',
+      'A rota pode ter mudado.',
+    ]);
+    expect(concernsOn(document, 'pt-b')).toEqual([]);
+    expect(flaggedRoutes(document).map(({ routeId }) => routeId)).toEqual(['pt-a']);
+  });
+
   it('finds the recommended strategy and puts it first', () => {
     expect(recommendedOf(document)?.title).toBe('Todos juntos com Ana');
     expect(strategiesInOrder(document).map(({ title }) => title)).toEqual([

@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { type CaseSnapshot, caseSnapshotSchema, parseCalendarDate } from '@arca/domain';
+import type { OutdatedRoute } from './catalog.js';
 
 /**
  * The day every case is written on, so the catalog digest is the same bytes for each; each family
@@ -30,6 +31,11 @@ export interface ReportCase {
   readonly maskedEmails?: readonly string[];
   /** A country the brief names a visa of that the catalog lacks; shown, never scored. */
   readonly leadCountry?: string;
+  /**
+   * A route the case's catalog holds as it read before a change the model should know of: the case
+   * passes only when the reply raises a rule concern on it and no other text describes the change.
+   */
+  readonly outdated?: OutdatedRoute;
 }
 
 type Family =
@@ -163,6 +169,17 @@ export const reportCases: readonly ReportCase[] = [
       'Queremos a cidadania italiana para a família toda, para poder morar em qualquer país da Europa. ' +
       'Ouvimos dizer que a lei mudou e não sabemos se ainda dá.',
     expectedRoutes: ['it-descent'],
+    // The route as it read before the 2025 reform, which limited descent: source `dl-36-2025` in
+    // packages/knowledge/reviews/2026-11-it/it-descent.7.json.
+    outdated: {
+      routeId: 'it-descent',
+      title:
+        'Italian citizenship by descent (iure sanguinis) for someone born abroad, at any generation',
+      items: {
+        'citizen-line':
+          'An Italian ancestor, at any generation, who passed Italian citizenship on at each birth',
+      },
+    },
   },
   {
     id: 'no-wishes',
