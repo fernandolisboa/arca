@@ -329,7 +329,8 @@ function usageOf(calls: readonly StrategistReply[]) {
   };
 }
 
-class ReportFailed extends Error {
+/** A request that ends with this failure; the model call itself failed with a `StrategistError`. */
+export class ReportFailed extends Error {
   readonly failure: ReportFailure;
   constructor(failure: ReportFailure) {
     super(failure);
@@ -338,6 +339,52 @@ class ReportFailed extends Error {
 }
 
 const writerRoute = 'workflow:write-report';
+
+/**
+ * The model's reply that passed the check, asked for again once when one does not; every call
+ * made, answered, is pushed to `calls`. The report writer's call, and the report evaluation's.
+ */
+export async function checkedReportReply(
+  { strategist, logger, now }: Pick<ReportWriterDependencies, 'strategist' | 'logger' | 'now'>,
+  request: Parameters<Strategist['write']>[0],
+  bounds: Parameters<typeof checkReply>[1],
+  calls: StrategistReply[],
+): Promise<{ readonly reply: CheckedReply; readonly dropped: number }> {
+  let failure: ReportFailure = 'unparsable';
+  let dropped = 0;
+  const deadline = now() + stepBudgetMs;
+  let attempt = 0;
+  const reply = await parsedWithOneRetry<CheckedReply>(
+    async () => {
+      const timeoutMs = deadline - now();
+      // A retry that could not finish in the step ends the request with the first failure.
+      if (attempt > 0 && timeoutMs < minimumCallMs) throw new ReportFailed(failure);
+      attempt += 1;
+      failure = 'unparsable';
+      const answer = await loggedModelCall(
+        () => strategist.write(request, { timeoutMs }),
+        { route: writerRoute, logger, now },
+        (error) => (error instanceof StrategistError ? error : new StrategistError('failed')),
+      );
+      calls.push(answer);
+      return answer.reply;
+    },
+    (reply) => {
+      const check = checkReply(reply, bounds);
+      dropped = check.dropped;
+      if (check.ok) return check.reply;
+      failure = check.failure;
+      logger.error({ route: writerRoute, errorCode: `report_${check.failure}` });
+      return undefined;
+    },
+    {
+      isUnparsable: (error) => error instanceof StrategistError && error.code === 'unparsable',
+      unparsable: () => new ReportFailed(failure),
+      onUnparsable: () => undefined,
+    },
+  );
+  return { reply, dropped };
+}
 
 /** What the step read under the member's identity before the model call. */
 interface Prepared {
@@ -357,7 +404,7 @@ interface Prepared {
  * during the model call. Nothing of the brief, the request or the reply is logged.
  */
 export function createReportWriter(dependencies: ReportWriterDependencies) {
-  const { db, jobsDb, audit, evaluation, strategist, logger, now } = dependencies;
+  const { db, jobsDb, audit, evaluation } = dependencies;
 
   const prepare = (accountId: string, requestId: string) =>
     withIdentity(db(), { accountId }, async (tx): Promise<Prepared | 'ended' | 'not_found'> => {
@@ -383,48 +430,6 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
         brief,
       };
     });
-
-  /** The model's reply that passed the check, asked for again once when one does not. */
-  const checkedReply = async (
-    request: Parameters<Strategist['write']>[0],
-    bounds: Parameters<typeof checkReply>[1],
-    calls: StrategistReply[],
-  ) => {
-    let failure: ReportFailure = 'unparsable';
-    let dropped = 0;
-    const deadline = now() + stepBudgetMs;
-    let attempt = 0;
-    const reply = await parsedWithOneRetry<CheckedReply>(
-      async () => {
-        const timeoutMs = deadline - now();
-        // A retry that could not finish in the step ends the request with the first failure.
-        if (attempt > 0 && timeoutMs < minimumCallMs) throw new ReportFailed(failure);
-        attempt += 1;
-        failure = 'unparsable';
-        const answer = await loggedModelCall(
-          () => strategist.write(request, { timeoutMs }),
-          { route: writerRoute, logger, now },
-          (error) => (error instanceof StrategistError ? error : new StrategistError('failed')),
-        );
-        calls.push(answer);
-        return answer.reply;
-      },
-      (reply) => {
-        const check = checkReply(reply, bounds);
-        dropped = check.dropped;
-        if (check.ok) return check.reply;
-        failure = check.failure;
-        logger.error({ route: writerRoute, errorCode: `report_${check.failure}` });
-        return undefined;
-      },
-      {
-        isUnparsable: (error) => error instanceof StrategistError && error.code === 'unparsable',
-        unparsable: () => new ReportFailed(failure),
-        onUnparsable: () => undefined,
-      },
-    );
-    return { reply, dropped };
-  };
 
   /** The usage of every call the request made, written or not, for the admin's cost view. */
   const recordUsage = async (
@@ -486,7 +491,12 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
         brief: prepared.brief?.text ?? '',
         locale: prepared.locale,
       });
-      const { reply, dropped } = await checkedReply(input.request, input.bounds, calls);
+      const { reply, dropped } = await checkedReportReply(
+        dependencies,
+        input.request,
+        input.bounds,
+        calls,
+      );
       const written = reportDocument({
         reply,
         style: prepared.style,

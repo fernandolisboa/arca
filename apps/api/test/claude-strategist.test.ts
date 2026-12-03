@@ -1,4 +1,4 @@
-import type { ReportRequest } from '@arca/domain';
+import { type ReportRequest, maxPlaceholdersPerText } from '@arca/domain';
 import { describe, expect, it } from 'vitest';
 import { cachedSystemBlock } from './cached-system-block.js';
 import { claudeStrategist } from '../src/report/claude-strategist.js';
@@ -143,6 +143,42 @@ describe('the Claude strategist (#564)', () => {
     expect(error.cause).toBeUndefined();
     expect(String(error.stack)).not.toContain(secret);
     expect(bodies).toHaveLength(1);
+  });
+
+  it('takes a time budget with a fraction of a millisecond', async () => {
+    const { fetch } = fakeFetch(() => Promise.resolve(message('{"strategies":[]}')));
+    const answer = await claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request, {
+      timeoutMs: 269_999.5,
+    });
+    expect(answer.reply).toEqual({ strategies: [] });
+  });
+
+  it('names a stop other than the end of the answer', async () => {
+    const { fetch } = fakeFetch(() =>
+      Promise.resolve(
+        Response.json({
+          id: 'msg_1',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          content: [{ type: 'text', text: '{"strategies":[]}' }],
+          stop_reason: 'max_tokens',
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        }),
+      ),
+    );
+    const error = await failure(
+      claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request, { timeoutMs: 270_000 }),
+    );
+    expect(error.detail).toBe('finish length');
+  });
+
+  it('states the placeholder limit its version was evaluated with', () => {
+    expect({ reportPromptVersion, maxPlaceholdersPerText }).toEqual({
+      reportPromptVersion: 'report-3',
+      maxPlaceholdersPerText: 8,
+    });
   });
 
   it('fails as unavailable with no key, calling nothing', async () => {

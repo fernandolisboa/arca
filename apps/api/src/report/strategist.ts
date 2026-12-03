@@ -21,8 +21,11 @@ export type StrategistFailure = (typeof strategistFailures)[number];
 export class StrategistError extends Error {
   override name = 'StrategistError';
   readonly code: StrategistFailure;
-  constructor(code: StrategistFailure) {
+  /** What failed, by class or stop reason only, for the report evaluation (#566). */
+  readonly detail: string | undefined;
+  constructor(code: StrategistFailure, detail?: string) {
     super(code);
     this.code = code;
+    this.detail = detail;
   }
 }

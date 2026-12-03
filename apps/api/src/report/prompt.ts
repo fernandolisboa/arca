@@ -1,10 +1,10 @@
-import type { ReportRequest } from '@arca/domain';
+import { type ReportRequest, maxPlaceholdersPerText } from '@arca/domain';
 
 /**
  * The family report prompt (ticket #564). Versioned: a change bumps the version, runs the report
  * evaluation and lands only if it passes. The version is stored with every report.
  */
-export const reportPromptVersion = 'report-1';
+export const reportPromptVersion = 'report-3';
 
 /** The same for every report, so it is the first cached prefix; nothing per family is put in it. */
 export const reportInstructions = `You write the arguments of a family relocation report for an immigration planning app. The app's rules engine has already decided, for each route and each member of the family, whether the rules are met; you never decide that. You read what the family wants and propose how the family could move, and why.
@@ -22,7 +22,7 @@ Answer only with the JSON object the schema describes, every text in the languag
 - leads: up to five visas the wishes point at that the catalog does not have, each with its country code, the visa's common name and why. Never give a requirement, amount or deadline for a lead.
 - An argument rests on rule items when it can: name them in basis by route ID and item ID from the catalog. An argument with no basis is your reading and is shown as such.
 
-Never state whether anyone qualifies, a status, an amount, a fee, a threshold, a date, a duration or any other figure: the app shows the engine's own beside your text, with its sources. Use only numbers that appear in the data, and only when the text needs them. Refer to people only by placeholder. Prefer routes whose engine status is eligible or needs information over not eligible ones, and say what is unknown rather than guess.`;
+Never state whether anyone qualifies or whether anything meets, fulfils or falls within a requirement (nationality, income, an activity or anything else): say what a route asks and leave whether it is met to the engine's status. Never state a status, an amount, a fee, a threshold, a date, a duration or any other figure: the app shows the engine's own beside your text, with its sources. Use only numbers that appear in the data, and only when the text needs them. Refer to people only by placeholder, at most ${String(maxPlaceholdersPerText)} in any one text: in a large family, say "the parents" or "the children" or split the point. Prefer routes whose engine status is eligible or needs information over not eligible ones, and say what is unknown rather than guess.`;
 
 /**
  * JSON with every angle bracket as a JSON escape, so nothing inside can close a tag, while the

@@ -41,7 +41,7 @@ Domain-only Phase 1 code (consultancy core, slice 1) runs in parallel with Phase
 - Notification service with per-device channels (web push first).
 - Vault encryption format documented and platform-neutral; key recovery designed and tested.
 - Responsive, touch-first layouts from phone to tablet to desktop, safe-area aware, with the themes and navigation layouts of [spec 0006](specs/0006-design-system-and-theming.md).
-- CI running unit tests, and the synthetic AI evaluation run by hand from a manual workflow (the `intake-eval` workflow for free-text intake and the rule summary), never as a required check; the multi-reviewer pass runs in the authoring session ([ADR-0019](adr/0019-reviewers-in-the-authoring-session.md)).
+- CI running unit tests, and the synthetic AI evaluation run by hand from a manual workflow (the `intake-eval` workflow for the AI evaluations), never as a required check; the multi-reviewer pass runs in the authoring session ([ADR-0019](adr/0019-reviewers-in-the-authoring-session.md)).
 
 **Epic: consultancy core** (slices and dependencies in [specs/0002-rules-engine-and-knowledge-base.md](specs/0002-rules-engine-and-knowledge-base.md#the-epic-consultancy-core); the case model and intake wait for the foundations' identity and data-protection work above)
 
@@ -54,7 +54,7 @@ Domain-only Phase 1 code (consultancy core, slice 1) runs in parallel with Phase
 - Destination comparison weighted by each person ([#310](https://github.com/fernandolisboa/arca/issues/310), [ADR-0026](adr/0026-destination-comparison-data.md)); regions inside the United States, Portugal and Spain ([ADR-0042](adr/0042-regions-in-the-comparison.md)).
 - Work, studies, registrations and residence in the case ([#507](https://github.com/fernandolisboa/arca/issues/507), [ADR-0036](adr/0036-case-records-and-classifications.md)): occupation and field-of-study classifications, then the records the work, business and talent routes read.
 - From the owner's family-fit priorities (2026-11-25): the Brazil departure checklist and source-of-funds trail ([ADR-0038](adr/0038-departure-checklists.md)), document guides ([ADR-0039](adr/0039-document-guides.md)) and professional recognition tracks ([ADR-0041](adr/0041-professional-recognition-tracks.md)), each reviewed data with official sources.
-- Strategy recommendation with alternatives, pros, cons, risks, cost and time (the family report, spec [#560](https://github.com/fernandolisboa/arca/issues/560); write path [#564](https://github.com/fernandolisboa/arca/issues/564); report screen, "Relatórios" list and print layout [#565](https://github.com/fernandolisboa/arca/issues/565)).
+- Strategy recommendation with alternatives, pros, cons, risks, cost and time (the family report, spec [#560](https://github.com/fernandolisboa/arca/issues/560); write path [#564](https://github.com/fernandolisboa/arca/issues/564); report screen, "Relatórios" list and print layout [#565](https://github.com/fernandolisboa/arca/issues/565); evaluation and production switch [#566](https://github.com/fernandolisboa/arca/issues/566)).
 - Personalized document checklist ([#519](https://github.com/fernandolisboa/arca/issues/519)).
 - Family plan: a route per person, who goes along, who goes first and reunification later ([ADR-0040](adr/0040-family-plan.md)).
 - Step-by-step plan with execution modes and action points.

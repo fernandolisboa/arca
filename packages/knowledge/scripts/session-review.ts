@@ -420,6 +420,21 @@ export async function reviewedVersions(
   dirs: ReviewDirs,
   review: SessionReview,
 ): Promise<ReviewedVersion[]> {
+  const position = sessionReviews.indexOf(review);
+  if (position === -1) throw new Error(`Review ${review.id} is not listed`);
+  return (await checkedReviews(dirs, position + 1)).at(-1) ?? [];
+}
+
+/**
+ * Every review's versions, oldest first, each checked as `reviewedVersions` checks it: what the
+ * reviews' migrations stored on top of the import, already active.
+ */
+export async function everyReviewedVersion(dirs: ReviewDirs): Promise<ReviewedVersion[]> {
+  return (await checkedReviews(dirs, sessionReviews.length)).flat();
+}
+
+/** The first `count` reviews' versions, one list a review, each checked against the rows before it. */
+async function checkedReviews(dirs: ReviewDirs, count: number): Promise<ReviewedVersion[][]> {
   const { rows: imported, reading } = await importedRows(dirs.dataDir);
   const inlined = new Map(
     (await inlinedRows(imported, dirs.familiesDir)).map((row) => [
@@ -434,11 +449,10 @@ export async function reviewedVersions(
       cases: inlined.get(`${row.routeId}/${String(row.number)}`) ?? row.cases,
     })),
   };
-  let reviewed: ReviewedVersion[] = [];
-  const position = sessionReviews.indexOf(review);
-  if (position === -1) throw new Error(`Review ${review.id} is not listed`);
-  for (const each of sessionReviews.slice(0, position + 1)) {
-    reviewed = [];
+  const byReview: ReviewedVersion[][] = [];
+  for (const each of sessionReviews.slice(0, count)) {
+    const reviewed: ReviewedVersion[] = [];
+    byReview.push(reviewed);
     for (const listed of each.versions) {
       const { routeId, number } = listed;
       const path = fileOf(dirs.reviewsDir, each, routeId, number);
@@ -476,7 +490,7 @@ export async function reviewedVersions(
       rows = { ...rows, routeVersions: [...rows.routeVersions, row] };
     }
   }
-  return reviewed;
+  return byReview;
 }
 
 /**

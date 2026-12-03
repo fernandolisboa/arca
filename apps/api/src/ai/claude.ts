@@ -83,14 +83,27 @@ export interface StructuredReply {
 
 export type ClaudeFailure = 'timeout' | 'unavailable' | 'unparsable' | 'failed';
 
-/** Carries a fixed kind and nothing of the request or the reply. */
+/**
+ * Carries a fixed kind and nothing of the request or the reply. `detail` names what failed, for
+ * an evaluation's report: the SDK error's class name or the reason the model stopped, never a
+ * message.
+ */
 export class ClaudeCallError extends Error {
   override name = 'ClaudeCallError';
   readonly kind: ClaudeFailure;
-  constructor(kind: ClaudeFailure) {
+  readonly detail: string | undefined;
+  constructor(kind: ClaudeFailure, detail?: string) {
     super(kind);
     this.kind = kind;
+    this.detail = detail;
   }
+}
+
+/** An error's class name when it is a plain identifier, so no message can ride along. */
+function detailOf(error: unknown): string | undefined {
+  if (error instanceof ClaudeCallError) return error.detail;
+  const name = error instanceof Error ? error.name : undefined;
+  return name !== undefined && /^[A-Za-z_]{1,64}$/u.test(name) ? name : undefined;
 }
 
 const parsedByTheApi = new Set(['AI_JSONParseError', 'AI_TypeValidationError']);
@@ -119,7 +132,12 @@ function failureOf(error: unknown): ClaudeFailure {
  * reply may still hold text that parses.
  */
 function refuseUnfinished(finishReason: string): void {
-  if (finishReason !== 'stop') throw new ClaudeCallError('failed');
+  if (finishReason !== 'stop') {
+    throw new ClaudeCallError(
+      'failed',
+      /^[a-z-]{1,32}$/u.test(finishReason) ? `finish ${finishReason}` : undefined,
+    );
+  }
 }
 
 /**
@@ -243,7 +261,7 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
       maxOutputTokens: call.maxOutputTokens,
       ...(call.anthropic === undefined ? {} : { providerOptions: { anthropic: call.anthropic } }),
       maxRetries: 0,
-      abortSignal: AbortSignal.timeout(call.timeoutMs),
+      abortSignal: AbortSignal.timeout(Math.floor(call.timeoutMs)),
       telemetry: { isEnabled: false, recordInputs: false, recordOutputs: false },
     };
   };
@@ -254,7 +272,7 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
         refuseUnfinished(result.finishReason);
         return replyOf(result.output, result.usage, result.finalStep.providerMetadata);
       } catch (error) {
-        throw new ClaudeCallError(failureOf(error));
+        throw new ClaudeCallError(failureOf(error), detailOf(error));
       }
     },
 
@@ -281,7 +299,10 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
         const [output, usage] = await Promise.all([result.output, result.usage]);
         return replyOf(output, usage);
       } catch (error) {
-        throw new ClaudeCallError(failureOf(streamFailure ?? error));
+        throw new ClaudeCallError(
+          failureOf(streamFailure ?? error),
+          detailOf(streamFailure ?? error),
+        );
       }
     },
   };
