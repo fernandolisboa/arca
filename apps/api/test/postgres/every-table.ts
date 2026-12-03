@@ -278,6 +278,10 @@ export async function seeded(testDatabase: AuthTestDatabase): Promise<Seeded> {
       [accountId, caseId],
     );
     await insert(
+      `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, 'Queremos abrir um negócio.')`,
+      [accountId, caseId],
+    );
+    await insert(
       `INSERT INTO audit.event (subject_account_id, actor_account_id, code) VALUES ($1, $2, 'sign_in')`,
       [accountId, accountId],
     );

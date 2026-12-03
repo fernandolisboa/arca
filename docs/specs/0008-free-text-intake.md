@@ -3,6 +3,7 @@
 - Status: Ready for tickets
 - Date: 2026-11-06
 - Epic: consultancy core, slice 3 follow-up ([spec 0007](0007-case-model-and-guided-intake.md), "Out": free-text intake)
+- Amended by: [ADR-0043](../adr/0043-family-brief-is-kept.md) (the text is kept as the member's family brief, and this screen edits it; the draft route and its review are unchanged; the threats of the stored brief and their controls are in that ADR)
 - Decisions: [ADR-0023](../adr/0023-free-text-intake-sends-the-writers-own-words.md) (what the text may carry, Langfuse waits), [ADR-0004](../adr/0004-ai-providers-behind-ports.md), [ADR-0010](../adr/0010-stack-revised.md) (Vercel AI SDK, Claude by default), [ADR-0016](../adr/0016-observability-and-scrubbing.md)
 
 ## Goal

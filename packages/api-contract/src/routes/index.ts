@@ -5,6 +5,7 @@ import { comparisonRoutes } from './comparison.js';
 import { departureRoutes } from './departure.js';
 import { recognitionRoutes } from './recognition.js';
 import { planRoutes } from './plan.js';
+import { briefRoutes } from './brief.js';
 import { adminRoutes } from './admins.js';
 import { AiProvider, AiStage, aiSettingsRoutes } from './ai-settings.js';
 import { knowledgeRoutes } from './knowledge.js';
@@ -1743,6 +1744,7 @@ export * from './comparison.js';
 export * from './departure.js';
 export * from './recognition.js';
 export * from './plan.js';
+export * from './brief.js';
 export * from './knowledge.js';
 export * from './admins.js';
 export * from './uploads.js';
@@ -1810,6 +1812,7 @@ export const routes = {
   ...departureRoutes,
   ...recognitionRoutes,
   ...planRoutes,
+  ...briefRoutes,
   ...knowledgeRoutes,
   ...adminRoutes,
   ...aiSettingsRoutes,

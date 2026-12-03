@@ -98,6 +98,14 @@ export const comparisonQuery = queryOptions({
   refetchOnWindowFocus: false,
 });
 
+/** The viewer's own family brief (ADR-0043), or null before they write one. */
+export const familyBriefQuery = queryOptions({
+  queryKey: ['case', 'brief'],
+  queryFn: () => api.call(routes.getFamilyBrief),
+  networkMode: 'always',
+  retry: false,
+});
+
 /** The case's family plan, each move evaluated with only the people it takes (ADR-0040). */
 export const familyPlanQuery = queryOptions({
   queryKey: ['case', 'plan'],

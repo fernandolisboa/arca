@@ -48,8 +48,9 @@ This repo keeps its glossary as a table, not the `**Term**:` list of the `domain
 | Action point | Ponto de ação | Where a step actually happens: link, phone, office, partner; says whether the step can be done online |
 | Family area | Área da família | The screen with the people in a case, who has an account, invites and who may upload documents for whom; grants no access by itself |
 | Guided questions | Questionário | The step-by-step questions per person that fill the case, each setting one part of it (a fact, a completeness marker, dependence, an asset or a relationship's details); "Não sei" leaves it unknown |
-| Free-text intake | Contar com suas palavras | Filling the case from the member's own description of the family, through an intake draft the member reviews (spec 0008) |
-| Intake draft | Rascunho | The answers proposed from a member's own description of the family, which the member reviews person by person and fact by fact before anything is saved (spec 0008); the text itself is never stored |
+| Family brief | Relato da família | A member's own text about the family, wishes included; kept, private to its writer, read by the intake draft and the family report ([ADR-0043](docs/adr/0043-family-brief-is-kept.md)) |
+| Free-text intake | Fatos do relato | Filling the case from the member's family brief, through an intake draft the member reviews (spec 0008, [ADR-0043](docs/adr/0043-family-brief-is-kept.md)) |
+| Intake draft | Rascunho | The answers proposed from a member's own description of the family, which the member reviews person by person and fact by fact before anything is saved (spec 0008); the draft route stores nothing of its request or reply, and the text it reads is the family brief |
 | Playback | Resumo do caso | The case read back in plain sentences, each linked to the question that sets it, so the person can correct it |
 | Keeper | Quem cuida dos dados | The one account that writes a person's facts and decides who sees them: the person, or whoever added someone without an account; not the data-protection controller |
 | Case member | Participante do caso | An account in a case; it sees the case's people and relationships, and keeps the people it added |

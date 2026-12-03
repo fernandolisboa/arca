@@ -28,6 +28,7 @@ const tables = [
   'checklist_mark',
   'comparison_preferences',
   'dependence',
+  'family_brief',
   'member',
   'person',
   'person_finances',
@@ -302,6 +303,8 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'comparison_preferences INSERT': ['account_id', 'case_id', 'preferences'],
       'comparison_preferences UPDATE': ['preferences', 'updated_at'],
       'dependence INSERT': ['case_id', 'person_id', 'depends_on_id'],
+      'family_brief INSERT': ['account_id', 'case_id', 'text'],
+      'family_brief UPDATE': ['text', 'updated_at'],
       'person INSERT': ['id', 'case_id', 'keeper_account_id', 'display_name', 'case_member'],
       'person UPDATE': ['display_name', 'case_member'],
       'person_finances INSERT': ['person_id', 'incomes', 'assets_recorded_in_full'],
@@ -325,7 +328,7 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
     });
   });
 
-  it('lets app_jobs read and delete only members, people, rule reports and comparison preferences, and the other roles nothing', async () => {
+  it('lets app_jobs read and delete only members, people, rule reports, comparison preferences and family briefs, and the other roles nothing', async () => {
     const access = await withClient(adminTarget(database), async (client) => {
       const result = await client.query<{ role: string; table: string; privilege: string }>(
         `SELECT r.role, c.relname AS table, p.privilege
@@ -347,6 +350,8 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
     expect(access).toEqual([
       'app_jobs comparison_preferences DELETE',
       'app_jobs comparison_preferences SELECT',
+      'app_jobs family_brief DELETE',
+      'app_jobs family_brief SELECT',
       'app_jobs member DELETE',
       'app_jobs member SELECT',
       'app_jobs person DELETE',
@@ -1250,6 +1255,110 @@ describe('comparison preferences (ADR-0026)', () => {
   });
 });
 
+describe('family briefs (ADR-0043)', () => {
+  const save = (client: pg.Client, caseId: string, account: string, text: string) =>
+    client.query(
+      `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, $3)
+       ON CONFLICT (account_id) DO UPDATE SET text = excluded.text, updated_at = now()`,
+      [account, caseId, text],
+    );
+  const texts = (client: pg.Client) =>
+    ids(client, `SELECT account_id || ':' || text AS id FROM cases.family_brief`);
+
+  // Policies key on the identity alone, so no role in the app, admin included, widens them.
+  it('lets a member write and delete only their own brief, and shows it to them alone', async () => {
+    const { caseId, otherCaseId, alice, bruno, diana } = await seedFamily();
+    await as('app_api', alice, (client) => save(client, caseId, alice, 'a'), { commit: true });
+    await as('app_api', bruno, (client) => save(client, caseId, bruno, 'b'), { commit: true });
+    await as('app_api', diana, (client) => save(client, otherCaseId, diana, 'd'), { commit: true });
+    await as('app_api', alice, async (client) => {
+      expect(await texts(client)).toEqual([`${alice}:a`]);
+      expect(await refused(client, ...insertBriefAs(caseId, bruno))).toBe(insufficientPrivilege);
+      expect(await refused(client, ...insertBriefAs(otherCaseId, alice))).toBe(
+        insufficientPrivilege,
+      );
+      const updated = await client.query(
+        `UPDATE cases.family_brief SET text = 'x' WHERE account_id <> $1`,
+        [alice],
+      );
+      expect(updated.rowCount).toBe(0);
+      const deleted = await client.query(`DELETE FROM cases.family_brief WHERE account_id <> $1`, [
+        alice,
+      ]);
+      expect(deleted.rowCount).toBe(0);
+      expect(await refused(client, `UPDATE cases.family_brief SET account_id = $1`, [bruno])).toBe(
+        insufficientPrivilege,
+      );
+      expect(
+        await refused(client, `UPDATE cases.family_brief SET text = '' WHERE account_id = $1`, [
+          alice,
+        ]),
+      ).toBe(checkViolation);
+      expect(await refused(client, `UPDATE cases.family_brief SET text = repeat('a', 4001)`)).toBe(
+        checkViolation,
+      );
+    });
+    // An admin of the app, Diana here, still reads only her own.
+    await withClient(adminTarget(database), (client) =>
+      client.query(
+        `INSERT INTO knowledge.admin_grant (kind, grantee_account_id, actor_account_id, actor_basis, step_up_id)
+         VALUES ('grant', $1, $2, 'owner_list', $3)`,
+        [diana, alice, randomUUID()],
+      ),
+    );
+    for (const [account, expected] of [
+      [bruno, `${bruno}:b`],
+      [diana, `${diana}:d`],
+    ] as const) {
+      expect(await as('app_api', account, texts)).toEqual([expected]);
+    }
+    expect(await as('app_api', undefined, texts)).toEqual([]);
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await client.query('DELETE FROM cases.family_brief');
+      },
+      { commit: true },
+    );
+    const rowsOf = (account: string) =>
+      countAsAdmin('FROM cases.family_brief WHERE account_id = $1', [account]);
+    expect(await rowsOf(alice)).toBe(0);
+    expect(await rowsOf(bruno)).toBe(1);
+  });
+
+  it('lets app_jobs erase only the identity’s brief, and takes it when its member leaves', async () => {
+    const { caseId, alice, bruno } = await seedFamily();
+    for (const account of [alice, bruno]) {
+      await as('app_api', account, (client) => save(client, caseId, account, 'x'), {
+        commit: true,
+      });
+    }
+    await as(
+      'app_jobs',
+      alice,
+      async (client) => {
+        expect(await texts(client)).toEqual([`${alice}:x`]);
+        await client.query('DELETE FROM cases.family_brief');
+      },
+      { commit: true },
+    );
+    const rowsOf = (account: string) =>
+      countAsAdmin('FROM cases.family_brief WHERE account_id = $1', [account]);
+    expect(await rowsOf(alice)).toBe(0);
+    expect(await rowsOf(bruno)).toBe(1);
+    await as(
+      'app_api',
+      bruno,
+      async (client) => {
+        await client.query('DELETE FROM cases.member WHERE account_id = $1', [bruno]);
+      },
+      { commit: true },
+    );
+    expect(await rowsOf(bruno)).toBe(0);
+  });
+});
+
 describe('checklist marks (spec #519)', () => {
   const markChild = (
     client: pg.Client,
@@ -1419,6 +1528,13 @@ function insertPreferencesAs(caseId: string, account: string): [string, unknown[
   return [
     `INSERT INTO cases.comparison_preferences (account_id, case_id, preferences)
      VALUES ($1, $2, '{}')`,
+    [account, caseId],
+  ];
+}
+
+function insertBriefAs(caseId: string, account: string): [string, unknown[]] {
+  return [
+    `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, 'x')`,
     [account, caseId],
   ];
 }

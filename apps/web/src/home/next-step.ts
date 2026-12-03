@@ -13,16 +13,25 @@ export interface NextStep {
 }
 
 /**
- * Where the family stands, from the case and its guided questions: no case yet, questions still
- * open, or every question answered so the routes can be read. Questions not loaded yet, or none
- * shown at all, count as open, so the home never sends someone to the results too early.
+ * Where the family stands, from the case, its guided questions and whether the viewer saved a
+ * family brief (ADR-0043): the family is still to tell until the case exists and either the brief
+ * is saved or the case has someone besides the viewer (starting the case already answers some questions, so answers do not count); then questions are open until every one is
+ * answered, so the routes can be read. Questions not loaded yet, or none shown at all, count as
+ * open, so the home never sends someone to the results too early.
  */
-export function nextStep(view: CaseView | null, questions: CaseQuestions | undefined): NextStep {
+export function nextStep(
+  view: CaseView | null,
+  questions: CaseQuestions | undefined,
+  briefSaved: boolean,
+): NextStep {
   if (view === null) return { stage: 'family', answered: 0, total: 0 };
   const all = (questions?.people ?? []).flatMap((person) =>
     person.steps.flatMap((step) => step.questions),
   );
   const answered = all.filter((question) => question.answer !== undefined).length;
+  if (!briefSaved && view.people.length <= 1) {
+    return { stage: 'family', answered, total: all.length };
+  }
   const done = all.length > 0 && answered === all.length;
   return { stage: done ? 'routes' : 'questions', answered, total: all.length };
 }

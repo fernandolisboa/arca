@@ -6,13 +6,21 @@ import {
   type CaseIntakeDraftResponse,
   type CaseQuestions,
   type CaseView,
+  type FamilyBrief,
 } from '@arca/api-contract/client';
-import { Button, ChoiceGroup } from '@arca/ui';
+import { Button, ChoiceGroup, cardClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, casePlaybackQuery, caseQuery, caseQuestionsQuery, sessionQuery } from '../api.js';
+import {
+  api,
+  casePlaybackQuery,
+  caseQuery,
+  caseQuestionsQuery,
+  familyBriefQuery,
+  sessionQuery,
+} from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { CheckRow } from '../forms/check-row.js';
 import { nameInput } from '../forms/inputs.js';
@@ -40,16 +48,22 @@ import { useNames } from '../questions/editors.js';
 import { useSentenceText } from '../questions/playback.js';
 import { commonFailure, reach, type CommonFailure } from '../requests.js';
 import { toggled } from '../sets.js';
+import { useDateFormat } from '../use-date-format.js';
 
 export const Route = createFileRoute('/family_/intake')({ component: Intake });
 
-/** The intake screen (spec 0008, R4): the family in the member's own words, then a draft to review. */
+/**
+ * The family brief's editor (ADR-0043): the member's own text about the family, kept for them
+ * alone, and from the saved text the draft of facts to review (spec 0008, R4).
+ */
 function Intake() {
   const { t } = useTranslation();
   const session = useQuery(sessionQuery);
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
-  const questions = useQuery({ ...caseQuestionsQuery, enabled: confirmed });
+  const inCase = familyCase.data?.case !== undefined && familyCase.data.case !== null;
+  const questions = useQuery({ ...caseQuestionsQuery, enabled: confirmed && inCase });
+  const brief = useQuery({ ...familyBriefQuery, enabled: confirmed && inCase });
   const title = t('intake.title');
   if (session.isError) {
     return (
@@ -72,17 +86,18 @@ function Intake() {
   if (familyCase.data?.case === null) {
     return (
       <Page narrow title={title}>
-        <p>{t('questions.noCase')}</p>
+        <p>{t('intake.noCase')}</p>
         <Link to="/family" className={textLinkClass}>
           {t('family.title')}
         </Link>
       </Page>
     );
   }
-  // A failed refetch keeps the cached case, so a review in progress stays on screen.
+  // A failed refetch keeps the cached data, so a review in progress stays on screen.
   if (
     (familyCase.data === undefined && familyCase.isError) ||
-    (questions.data === undefined && questions.isError)
+    (questions.data === undefined && questions.isError) ||
+    (brief.data === undefined && brief.isError)
   ) {
     return (
       <Page narrow title={title}>
@@ -91,6 +106,7 @@ function Intake() {
           onClick={() => {
             void familyCase.refetch();
             void questions.refetch();
+            void brief.refetch();
           }}
         >
           {t('questions.retry')}
@@ -99,13 +115,12 @@ function Intake() {
     );
   }
   const view = familyCase.data?.case;
-  if (view === undefined || questions.data === undefined) return <Page title={title} />;
+  if (view === undefined || questions.data === undefined || brief.data === undefined) {
+    return <Page title={title} />;
+  }
   return (
     <Page title={title} lead={t('intake.lead')}>
-      <Drafting view={view} questions={questions.data} />
-      <Link to="/family/questions" className={textLinkClass}>
-        {t('intake.toQuestions')}
-      </Link>
+      <Drafting view={view} questions={questions.data} saved={brief.data.brief} />
     </Page>
   );
 }
@@ -126,18 +141,43 @@ const isDraftCode = (code: string): code is DraftCode =>
 const draftFailure = (error: unknown): DraftFailure =>
   commonFailure(error, ({ code }: ApiError) => (isDraftCode(code) ? code : undefined));
 
+type BriefFailure = CommonFailure | 'not_found';
+const briefFailure = (error: unknown): BriefFailure =>
+  commonFailure(error, ({ code }: ApiError) => (code === 'not_found' ? code : undefined));
+
+type StoredBrief = FamilyBrief['brief'];
+
+/** What the editor is doing: nothing, saving, deleting, or asking for the facts. */
+type Busy = 'save' | 'delete' | 'draft' | undefined;
+type Outcome =
+  | { readonly kind: 'saved' }
+  | { readonly kind: 'deleted' }
+  | { readonly kind: 'briefFailure'; readonly reason: BriefFailure }
+  | { readonly kind: 'draftFailure'; readonly reason: DraftFailure };
+
+/** What a brief may cover, in the order the screen lists it. */
+const briefTopics = ['who', 'work', 'wishes', 'limits', 'money', 'timing'] as const;
+
+const panel = `${cardClass} flex flex-col gap-3 p-5`;
+
 function Drafting({
   view,
   questions,
+  saved: initial,
 }: {
   readonly view: CaseView;
   readonly questions: CaseQuestions;
+  readonly saved: StoredBrief;
 }) {
   const { t } = useTranslation();
-  const [text, setText] = useState('');
+  const queryClient = useQueryClient();
+  const when = useDateFormat();
+  const [saved, setSaved] = useState<StoredBrief>(initial);
+  const [text, setText] = useState(initial?.text ?? '');
   const [draft, setDraft] = useState<CaseIntakeDraftResponse>();
-  const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState<DraftFailure>();
+  const [busy, setBusy] = useState<Busy>();
+  const [outcome, setOutcome] = useState<Outcome>();
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const textId = useId();
   const hintId = useId();
   if (draft !== undefined) {
@@ -154,62 +194,206 @@ function Drafting({
       />
     );
   }
+  const keepBrief = (next: FamilyBrief) => {
+    queryClient.setQueryData(familyBriefQuery.queryKey, next);
+    setSaved(next.brief);
+  };
+  const run = (kind: Exclude<Busy, undefined>, work: () => Promise<void>) => {
+    setOutcome(undefined);
+    setBusy(kind);
+    void work().finally(() => {
+      setBusy(undefined);
+    });
+  };
+  const save = () => {
+    run('save', () =>
+      reach(api.call(routes.writeFamilyBrief, { text }))
+        .then((next) => {
+          keepBrief(next);
+          setText(next.brief?.text ?? '');
+          setOutcome({ kind: 'saved' });
+        })
+        .catch((error: unknown) => {
+          setOutcome({ kind: 'briefFailure', reason: briefFailure(error) });
+        }),
+    );
+  };
+  const remove = () => {
+    run('delete', () =>
+      reach(api.call(routes.deleteFamilyBrief, {}))
+        .then((next) => {
+          keepBrief(next);
+          setText('');
+          setConfirmingDelete(false);
+          setOutcome({ kind: 'deleted' });
+        })
+        .catch((error: unknown) => {
+          setOutcome({ kind: 'briefFailure', reason: briefFailure(error) });
+        }),
+    );
+  };
+  const askForFacts = (from: string) => {
+    run('draft', () =>
+      reach(api.call(routes.draftCaseIntake, { text: from }))
+        .then(setDraft)
+        .catch((error: unknown) => {
+          setOutcome({ kind: 'draftFailure', reason: draftFailure(error) });
+        }),
+    );
+  };
   const length = text.trim().length;
+  const unsaved = text.trim() !== (saved?.text ?? '');
+  // The work running, else how the last one ended.
+  const status = (() => {
+    if (busy === 'save') return t('intake.saving');
+    if (busy === 'delete') return t('intake.deleting');
+    if (busy === 'draft') return t('intake.drafting');
+    switch (outcome?.kind) {
+      case undefined:
+        return '';
+      case 'saved':
+        return t('intake.saved');
+      case 'deleted':
+        return t('intake.deleted');
+      case 'briefFailure':
+        return t('intake.briefFailure', { reason: outcome.reason });
+      case 'draftFailure':
+        return t('intake.failure', { reason: outcome.reason });
+    }
+  })();
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setFailure(undefined);
-        setPending(true);
-        reach(api.call(routes.draftCaseIntake, { text }))
-          .then(setDraft)
-          .catch((error: unknown) => {
-            setFailure(draftFailure(error));
-          })
-          .finally(() => {
-            setPending(false);
-          });
-      }}
-    >
-      <div className="flex flex-col gap-2 rounded-control border border-line bg-soft p-3">
-        <p>{t('intake.privacy')}</p>
-        <p className="text-small text-muted">{t('intake.tip')}</p>
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={textId} className="font-medium">
-          {t('intake.label')}
-        </label>
-        <textarea
-          id={textId}
-          aria-describedby={hintId}
-          rows={14}
-          maxLength={maxIntakeTextLength}
-          required
-          value={text}
-          placeholder={t('intake.placeholder')}
-          className="rounded-control border border-line bg-surface p-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          onChange={(event) => {
-            setText(event.currentTarget.value);
-          }}
-        />
-        <p id={hintId} className="text-small text-muted">
-          {t('intake.count', { count: text.length, max: maxIntakeTextLength })}
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+      <form
+        className="flex min-w-0 flex-col gap-4"
+        onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <div className="flex flex-col gap-2 rounded-control border border-line bg-soft p-3">
+          <p>{t('intake.vendorShort')}</p>
+          <p className="text-small text-muted">{t('intake.tip')}</p>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={textId} className="font-medium">
+            {t('intake.label')}
+          </label>
+          <textarea
+            id={textId}
+            aria-describedby={hintId}
+            rows={18}
+            maxLength={maxIntakeTextLength}
+            required
+            value={text}
+            placeholder={t('intake.placeholder')}
+            className="min-h-[18rem] rounded-control border border-line bg-surface p-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            onChange={(event) => {
+              setText(event.currentTarget.value);
+            }}
+          />
+          <p id={hintId} className="text-small text-muted">
+            {t('intake.count', { count: text.length, max: maxIntakeTextLength })}
+            {saved !== null &&
+              ` · ${
+                unsaved
+                  ? t('intake.unsaved')
+                  : t('intake.savedAt', { when: when.format(new Date(saved.updatedAt)) })
+              }`}
+          </p>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button
+            type="submit"
+            disabled={busy !== undefined || length === 0 || !unsaved}
+            aria-busy={busy === 'save'}
+          >
+            {t('intake.submit')}
+          </Button>
+          {saved !== null && (
+            <Button
+              variant="secondary"
+              disabled={busy !== undefined || unsaved}
+              aria-busy={busy === 'draft'}
+              onClick={() => {
+                askForFacts(saved.text);
+              }}
+            >
+              {t('intake.facts')}
+            </Button>
+          )}
+        </div>
+        <p
+          role="status"
+          className={
+            outcome?.kind === 'briefFailure' || outcome?.kind === 'draftFailure'
+              ? 'text-ink'
+              : 'text-muted'
+          }
+        >
+          {status}
         </p>
-      </div>
-      <div className="flex flex-col sm:flex-row">
-        <Button type="submit" disabled={pending || length === 0} aria-busy={pending}>
-          {t('intake.submit')}
-        </Button>
-      </div>
-      <p role="status" className={failure === undefined ? 'text-muted' : 'text-ink'}>
-        {pending
-          ? t('intake.drafting')
-          : failure === undefined
-            ? ''
-            : t('intake.failure', { reason: failure })}
-      </p>
-    </form>
+        {saved !== null && unsaved && (
+          <p className="text-small text-muted">{t('intake.factsNeedSave')}</p>
+        )}
+      </form>
+      <aside className="flex min-w-0 flex-col gap-4" aria-label={t('intake.asideLabel')}>
+        <section className={panel}>
+          <h2 className="text-lead font-semibold tracking-tight">{t('intake.what.title')}</h2>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-muted">
+            {briefTopics.map((item) => (
+              <li key={item}>{t(`intake.what.${item}`)}</li>
+            ))}
+          </ul>
+        </section>
+        <section className={panel}>
+          <h2 className="text-lead font-semibold tracking-tight">{t('intake.privacyTitle')}</h2>
+          <p className="text-muted">{t('intake.privacy')}</p>
+          <p className="text-small text-muted">{t('intake.vendor')}</p>
+          {saved !== null &&
+            (confirmingDelete ? (
+              <div className="flex flex-col gap-2">
+                <p className="font-medium">{t('intake.deleteConfirm')}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    disabled={busy !== undefined}
+                    aria-busy={busy === 'delete'}
+                    onClick={remove}
+                  >
+                    {t('intake.deleteYes')}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    disabled={busy !== undefined}
+                    onClick={() => {
+                      setConfirmingDelete(false);
+                    }}
+                  >
+                    {t('intake.deleteNo')}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className={`${textLinkClass} self-start`}
+                disabled={busy !== undefined}
+                onClick={() => {
+                  setConfirmingDelete(true);
+                }}
+              >
+                {t('intake.delete')}
+              </button>
+            ))}
+        </section>
+        <section className={panel}>
+          <h2 className="text-lead font-semibold tracking-tight">{t('intake.confirm.title')}</h2>
+          <p className="text-muted">{t('intake.confirm.body')}</p>
+          <Link to="/family/questions" className={`${textLinkClass} self-start`}>
+            {t('intake.toQuestions')}
+          </Link>
+        </section>
+      </aside>
+    </div>
   );
 }
 

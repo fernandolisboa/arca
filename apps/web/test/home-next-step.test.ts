@@ -6,13 +6,16 @@ import { dayPart, nextStep } from '../src/home/next-step.js';
 const me = '00000000-0000-4000-8000-000000000001';
 const child = '00000000-0000-4000-8000-000000000002';
 
-const view: CaseView = {
+/** Only the ID matters to the stage. */
+const person = (id: string) => ({ id }) as unknown as CaseView['people'][number];
+const alone: CaseView = {
   caseId: '00000000-0000-4000-8000-0000000000c1',
   me,
-  people: [],
+  people: [person(me)],
   relationships: [],
   assets: [],
 };
+const view: CaseView = { ...alone, people: [person(me), person(child)] };
 
 type Question = CaseQuestions['people'][number]['steps'][number]['questions'][number];
 
@@ -35,28 +38,51 @@ const unknown: Question = { id: 'residenceCountry', answer: null };
 
 describe('nextStep', () => {
   it.each([
-    ['no case yet', null, undefined, { stage: 'family', answered: 0, total: 0 }],
-    ['questions still loading', view, undefined, { stage: 'questions', answered: 0, total: 0 }],
+    ['no case yet', null, undefined, false, { stage: 'family', answered: 0, total: 0 }],
+    [
+      'a case with only the viewer and no brief, even with answers',
+      alone,
+      questionsWith([answered, open]),
+      false,
+      { stage: 'family', answered: 1, total: 2 },
+    ],
+    [
+      'a saved brief, even with only the viewer',
+      alone,
+      questionsWith([answered, open]),
+      true,
+      { stage: 'questions', answered: 1, total: 2 },
+    ],
+    [
+      'questions still loading',
+      view,
+      undefined,
+      false,
+      { stage: 'questions', answered: 0, total: 0 },
+    ],
     [
       'no questions shown yet',
       view,
       questionsWith(),
+      false,
       { stage: 'questions', answered: 0, total: 0 },
     ],
     [
       'some questions open across people',
       view,
       questionsWith([answered, open], [unknown, open]),
+      false,
       { stage: 'questions', answered: 2, total: 4 },
     ],
     [
       'every question answered, "Não sei" included',
       view,
       questionsWith([answered], [unknown]),
+      true,
       { stage: 'routes', answered: 2, total: 2 },
     ],
-  ] as const)('%s', (_name, caseView, questions, expected) => {
-    expect(nextStep(caseView, questions)).toEqual(expected);
+  ] as const)('%s', (_name, caseView, questions, briefSaved, expected) => {
+    expect(nextStep(caseView, questions, briefSaved)).toEqual(expected);
   });
 });
 

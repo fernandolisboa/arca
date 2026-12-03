@@ -418,13 +418,19 @@ export const ptBR = {
     greetingNamed:
       '{part, select, morning {Bom dia, {name}.} afternoon {Boa tarde, {name}.} other {Boa noite, {name}.}}',
     lead: {
-      family: 'Comece contando quem vai com você.',
+      family: 'Comece contando a história da sua família.',
       questions: 'Responda às perguntas para ver as rotas que servem para a sua família.',
       routes: 'As rotas da sua família estão prontas.',
     },
     nextStep: 'Próximo passo',
     next: {
       family: {
+        title: 'Conte a história da sua família',
+        body: 'Quem vocês são, o que fazem e o que querem do novo país, do seu jeito. O Arca guarda o relato, e só você lê.',
+        action: 'Escrever o relato',
+        secondary: 'Prefere ir direto ao questionário?',
+      },
+      start: {
         title: 'Começar o caso',
         body: 'Coloque as pessoas da família. Cada uma decide depois quem vê os dados dela.',
         action: 'Começar',
@@ -442,13 +448,23 @@ export const ptBR = {
     },
     stages: {
       label: 'Etapas do caso',
-      family: 'Contar sobre a família',
-      questions: 'Questionário',
+      family: 'Contar a história da família',
+      questions: 'Completar e confirmar os dados',
       routes: 'Ver as rotas que servem',
       progress: '{answered} de {total}',
       done: '(feita)',
     },
     shortcuts: 'Atalhos',
+    brief: {
+      kicker: 'Comece por aqui',
+      callTitle: 'Conte o que a família quer',
+      callBody:
+        'O questionário guarda os fatos. No relato cabem os planos: abrir um negócio, a cidade dos sonhos, o que vocês não aceitam. Só você lê.',
+      write: 'Escrever o relato',
+      title: 'Relato da família',
+      updated: 'Atualizado em {when}.',
+      edit: 'Editar o relato',
+    },
     vault: {
       title: 'Cofre',
       body: 'Os documentos da família, protegidos no seu dispositivo antes do envio.',
@@ -973,27 +989,62 @@ export const ptBR = {
       '{reason, select, case_invalid {Alguma resposta não ficou certa. Confira e tente de novo.} not_found {Isso não está mais disponível. Atualize a página.} case_limit {O caso chegou a um limite. Tire algo antes de incluir mais.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
   },
   /** The family told in the member's own words, as a draft to review (spec 0008, R4). */
+  /** The family brief's screen (ADR-0043), and the draft of facts read from it (spec 0008). */
   intake: {
-    title: 'Contar com suas palavras',
-    open: 'Contar com minhas palavras',
-    signIn: 'Entre para contar sobre a sua família.',
-    loadFailure: 'Não conseguimos carregar o caso agora.',
-    lead: 'Escreva sobre a sua família do seu jeito. O Arca monta um rascunho das respostas, e você confere tudo antes de salvar.',
-    privacy:
-      'Para montar o rascunho, o texto vai para o Claude, a IA da Anthropic. O Arca não guarda o que você escreve. Antes do envio, os nomes de quem já está no caso, emails e números como CPF e telefone viram marcadores. A Anthropic apaga o texto em até 30 dias, salvo as exceções dos termos dela, e não usa o que você escreve para treinar a IA.',
-    tip: 'Para quem ainda não está no caso, escreva “minha esposa” ou “meu filho mais velho” em vez do nome. Assim o nome não sai do Arca.',
-    label: 'Sua família, nas suas palavras',
+    title: 'Relato da família',
+    open: 'Abrir o relato da família',
+    signIn: 'Entre para escrever o relato da sua família.',
+    loadFailure: 'Não conseguimos carregar o relato agora.',
+    noCase: 'Comece o caso na área da família. Depois volte para escrever o relato.',
+    lead: 'Conte quem vocês são, o que fazem e o que querem do novo país. O Arca guarda o relato, e só você lê.',
+    label: 'O relato da sua família',
     placeholder:
-      'Por exemplo: nasci em 1985 e casei em 2010. Minha filha nasceu em março de 2015. Meu marido tem cidadania italiana.',
+      'Por exemplo: somos quatro. Sou médico, nasci em 1985, e minha esposa é engenheira. Temos dois filhos, de 8 e 11 anos. Pensamos em abrir um negócio da família em Portugal ou na Espanha. Queremos morar perto do mar. Dá para vender o apartamento e mudar em até dois anos.',
     count: '{count, number} de {max, number} caracteres',
-    submit: 'Montar rascunho',
-    drafting: 'Lendo o seu texto…',
+    submit: 'Salvar o relato',
+    saving: 'Salvando o relato…',
+    saved: 'Relato salvo.',
+    savedAt: 'salvo em {when}',
+    unsaved: 'alterações ainda não salvas',
+    deleting: 'Apagando o relato…',
+    deleted: 'Relato apagado.',
+    briefFailure:
+      '{reason, select, not_found {Comece o caso na área da família antes de salvar o relato.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
+    facts: 'Pedir ao Arca os fatos do relato',
+    factsNeedSave: 'Salve o relato para o Arca ler a versão nova.',
+    drafting: 'Lendo o seu relato…',
     failure:
-      '{reason, select, not_found {Comece o caso na área da família antes de contar com suas palavras.} intake_unavailable {O rascunho por texto não está disponível agora. Você pode seguir pelo questionário.} intake_timeout {O rascunho demorou demais. Tente de novo, talvez com um texto mais curto.} intake_unparsable {Não deu para montar um rascunho com esse texto. Tente escrever de outro jeito.} limited {Você já montou muitos rascunhos. Espere um pouco ou tente de novo amanhã.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
+      '{reason, select, not_found {Comece o caso na área da família antes de pedir os fatos.} intake_unavailable {A leitura do relato não está disponível agora. Você pode seguir pelo questionário.} intake_timeout {A leitura demorou demais. Tente de novo, talvez com um relato mais curto.} intake_unparsable {Não deu para tirar fatos desse relato. Tente escrever de outro jeito.} limited {Você já pediu os fatos muitas vezes. Espere um pouco ou tente de novo amanhã.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
+    asideLabel: 'Como escrever e quem lê',
+    what: {
+      title: 'O que vale contar',
+      who: 'Quem vai: idades, casamentos, filhos, pais que dependem de vocês.',
+      work: 'O que cada um faz: profissão, estudos, empresa própria.',
+      wishes: 'O que vocês querem: país, cidade, abrir um negócio, estudar.',
+      limits: 'O que vocês não aceitam de jeito nenhum.',
+      money: 'Com quanto dinheiro contam e de onde ele vem.',
+      timing: 'Quando querem ir e quem vai primeiro.',
+    },
+    tip: 'Para quem ainda não está no caso, escreva “minha esposa” ou “meu filho mais velho” em vez do nome. Assim o nome não sai do Arca. Não escreva números de documentos nem de contas: o relato fica guardado como você escreveu.',
+    vendorShort:
+      'Ao pedir os fatos, uma cópia do relato vai para o Claude, a IA da Anthropic, com os nomes de quem está no caso e números como CPF trocados por marcadores.',
+    privacyTitle: 'Quem lê o relato',
+    privacy:
+      'O relato fica guardado no Arca e, no app, só você lê: nem as outras pessoas do caso nem os administradores têm acesso. Você apaga quando quiser.',
+    vendor:
+      'Quando você pede ao Arca para ler o relato, uma cópia vai para o Claude, a IA da Anthropic. Antes do envio, os nomes de quem está no caso, emails e números como CPF e telefone viram marcadores. A Anthropic apaga a cópia em até 30 dias, salvo as exceções dos termos dela, e não usa o texto para treinar a IA.',
+    delete: 'Apagar o relato',
+    deleteConfirm: 'Apagar o relato? Não dá para desfazer.',
+    deleteYes: 'Apagar',
+    deleteNo: 'Manter',
+    confirm: {
+      title: 'Confirmar os dados',
+      body: 'O questionário confirma e completa o que o relato deixa em aberto, como datas e cidadanias.',
+    },
     reviewLead:
       'Confira o que o Arca entendeu e desmarque o que estiver errado. Nada vai para o caso antes de você salvar.',
     empty:
-      'O texto não trouxe nada novo para o caso. Conte com mais detalhes ou siga pelo questionário.',
+      'O relato não trouxe nada novo para o caso. Conte com mais detalhes ou siga pelo questionário.',
     unnamed:
       '{role, select, self {Pessoa nova (você)} spouse {Pessoa nova (cônjuge)} partner {Pessoa nova (companheiro ou companheira)} child {Pessoa nova (filho ou filha)} parent {Pessoa nova (pai ou mãe)} grandparent {Pessoa nova (avô ou avó)} sibling {Pessoa nova (irmão ou irmã)} other {Pessoa nova}}',
     choice: {
@@ -1011,7 +1062,7 @@ export const ptBR = {
     needNames: 'Dê um nome a cada pessoa nova para salvar.',
     saveFailure:
       '{reason, select, case_invalid {Alguma coisa não combina com o que o caso já tem. O que já foi salvo continua no caso. Termine pelo questionário.} case_limit {O caso chegou a um limite. Tire alguém na área da família e tente de novo.} not_found {Isso não está mais disponível. Atualize a página.} cancelled {Não deu para confirmar com a chave de acesso. Tente de novo quando quiser.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
-    restart: 'Escrever outro texto',
+    restart: 'Voltar ao relato',
     toQuestions: 'Ir para o questionário',
   },
   /** The case read back in plain sentences, each opening its question (spec 0007, R5). */
@@ -2698,6 +2749,7 @@ export const ptBR = {
         'Suas escolhas em Comparar destinos: pesos, suas notas, critérios próprios e países ocultos',
       planMoves: 'As mudanças do plano da família em que a pessoa vai como requerente principal',
       planMoveDependents: 'As mudanças do plano da família em que a pessoa vai junto',
+      familyBrief: 'O relato da família que você escreveu',
     },
   },
   /** The country picker: a search over the countries, each with its flag. */

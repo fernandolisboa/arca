@@ -1,0 +1,385 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "05a679b3-f4d4-4615-a582-b074e57c6bde",
+  "prevIds": [
+    "e91d7add-bc6e-4b5c-b4ce-e7403590e350"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|tbl|cases.family_brief",
+        "n|tbl|cases.family_brief",
+        "e|tbl|cases.family_brief",
+        "n|rel|cases.family_brief",
+        "n|type|cases.family_brief",
+        "n|rel|cases.family_brief_pkey"
+      ],
+      "reads": [
+        "n|sch|cases"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|fk|cases.family_brief.family_brief_member_fkey",
+        "n|fk|cases.family_brief.family_brief_member_fkey",
+        "e|fk|cases.family_brief.family_brief_member_fkey",
+        "n|con|cases.family_brief.family_brief_member_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.family_brief",
+        "n|sch|cases",
+        "n|tbl|cases.member",
+        "n|sch|cases",
+        "n|col|cases.family_brief.case_id",
+        "n|col|cases.family_brief.account_id",
+        "n|col|cases.member.case_id",
+        "n|col|cases.member.account_id",
+        "e|uniqueness|cases.member.account_id.case_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|pol|cases.family_brief.family_brief_select_own",
+        "n|pol|cases.family_brief.family_brief_select_own",
+        "e|pol|cases.family_brief.family_brief_select_own"
+      ],
+      "reads": [
+        "n|tbl|cases.family_brief",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_brief"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|pol|cases.family_brief.family_brief_insert_own",
+        "n|pol|cases.family_brief.family_brief_insert_own",
+        "e|pol|cases.family_brief.family_brief_insert_own"
+      ],
+      "reads": [
+        "n|tbl|cases.family_brief",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_brief"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|pol|cases.family_brief.family_brief_update_own",
+        "n|pol|cases.family_brief.family_brief_update_own",
+        "e|pol|cases.family_brief.family_brief_update_own"
+      ],
+      "reads": [
+        "n|tbl|cases.family_brief",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_brief"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|pol|cases.family_brief.family_brief_delete_own",
+        "n|pol|cases.family_brief.family_brief_delete_own",
+        "e|pol|cases.family_brief.family_brief_delete_own"
+      ],
+      "reads": [
+        "n|tbl|cases.family_brief",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_brief"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|pol|cases.family_brief.family_brief_select_own_by_jobs",
+        "n|pol|cases.family_brief.family_brief_select_own_by_jobs",
+        "e|pol|cases.family_brief.family_brief_select_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.family_brief",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.family_brief"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_brief"
+      ],
+      "writes": [
+        "s|pol|cases.family_brief.family_brief_delete_own_by_jobs",
+        "n|pol|cases.family_brief.family_brief_delete_own_by_jobs",
+        "e|pol|cases.family_brief.family_brief_delete_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.family_brief",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.family_brief"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "name": "family_brief",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "case_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "text",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_member_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "case_id",
+          "account_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "member",
+        "columnsTo": [
+          "case_id",
+          "account_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_pkey",
+        "columns": [
+          "account_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_text_length",
+        "value": "char_length(\"text\") BETWEEN 1 AND 4000",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_select_own",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"family_brief\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_insert_own",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "app_api"
+        ],
+        "using": null,
+        "withCheck": "\"cases\".\"family_brief\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid AND cases.is_member(\"cases\".\"family_brief\".\"case_id\")",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_update_own",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"family_brief\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": "\"cases\".\"family_brief\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_delete_own",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"family_brief\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_select_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"family_brief\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_brief",
+        "name": "family_brief_delete_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"family_brief\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

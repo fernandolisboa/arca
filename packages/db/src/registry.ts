@@ -488,6 +488,14 @@ export const registry: Registry = {
       label: 'dataExport.tables.comparisonPreferences',
     },
     {
+      table: 'cases.family_brief',
+      strategy: 'delete',
+      owner: ownedByAccount('account_id'),
+      pool: 'app_jobs',
+      export: ['text', 'updated_at'],
+      label: 'dataExport.tables.familyBrief',
+    },
+    {
       table: 'knowledge.correction_request',
       strategy: 'delete',
       owner: ownedByAccount('author_account_id'),
