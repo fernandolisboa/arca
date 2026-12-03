@@ -38,7 +38,12 @@ const activeStates = (): Map<string, DecisionState> =>
 function setup({
   strategist = scriptedStrategist,
   refused,
-}: { readonly strategist?: Strategist; readonly refused?: string } = {}) {
+  now = () => 0,
+}: {
+  readonly strategist?: Strategist;
+  readonly refused?: string;
+  readonly now?: () => number;
+} = {}) {
   const logged: unknown[] = [];
   const limited: string[] = [];
   const started: string[] = [];
@@ -73,7 +78,7 @@ function setup({
     recognitionTracks: [],
     departureCountries: ['BR'],
     logger,
-    now: () => 0,
+    now,
   });
   const app = createApp({
     checkDatabase: () => Promise.resolve('ok'),
@@ -386,6 +391,26 @@ describe('the family report (#564)', () => {
     expect(await count(`FROM knowledge.report_usage WHERE NOT written AND calls = 2`)).toBe(
       before + 1,
     );
+  });
+
+  it('starts no second call that the step could not finish, and gives each call the time left', async () => {
+    let clock = 0;
+    const limits: number[] = [];
+    const slowGarbled: Strategist = {
+      write: (_request, { timeoutMs }) => {
+        limits.push(timeoutMs);
+        clock += 230_000;
+        return Promise.resolve({
+          reply: { strategies: 'none' },
+          model: 'claude-opus-5-5',
+          promptVersion: 'report-1',
+        });
+      },
+    };
+    const { cases, written } = setup({ strategist: slowGarbled, now: () => clock });
+    const { alice } = await family(cases);
+    expect(await written(alice)).toMatchObject({ state: 'failed', failure: 'unparsable' });
+    expect(limits).toEqual([270_000]);
   });
 
   it('ends the request with a timeout code, asking nothing again', async () => {

@@ -33,7 +33,7 @@ export function claudeStrategist({
 }: ClaudeStrategistSettings): Strategist {
   const claude = claudeClient(settings);
   return {
-    async write(request) {
+    async write(request, limits) {
       try {
         const chosen = await model();
         const { output, ...usage } = await claude.object({
@@ -44,7 +44,7 @@ export function claudeStrategist({
           schema: replyJsonSchema,
           schemaName: 'family_report',
           maxOutputTokens: 32_000,
-          timeoutMs,
+          timeoutMs: Math.min(timeoutMs, limits.timeoutMs),
           ...(chosen.effort === null ? {} : { anthropic: { effort: chosen.effort } }),
         });
         return { reply: output, model: chosen.model, promptVersion: reportPromptVersion, ...usage };

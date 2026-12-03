@@ -129,6 +129,11 @@ function requestState(row: StoredRequest): FamilyReportRequestState {
 const requestColumns = sql`id, requested_at, ended_at, failure, report_id,
   ended_at IS NULL AND requested_at < now() - make_interval(mins => ${reportLiveMinutes}) AS stalled`;
 
+/** Under the function duration limit (300 s), so a slow pair of calls ends as a failure, never a stall. */
+const stepBudgetMs = 270_000;
+/** Less than this left in the step, a retry is not started. */
+const minimumCallMs = 60_000;
+
 /** The member's brief's last save, which a report is out of date against when it changed. */
 async function briefSavedAt(tx: Transaction, accountId: string): Promise<string | null> {
   return (await readBrief(tx, accountId)).brief?.updatedAt ?? null;
@@ -387,10 +392,17 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
   ) => {
     let failure: ReportFailure = 'unparsable';
     let dropped = 0;
+    const deadline = now() + stepBudgetMs;
+    let attempt = 0;
     const reply = await parsedWithOneRetry<CheckedReply>(
       async () => {
+        const timeoutMs = deadline - now();
+        // A retry that could not finish in the step ends the request with the first failure.
+        if (attempt > 0 && timeoutMs < minimumCallMs) throw new ReportFailed(failure);
+        attempt += 1;
+        failure = 'unparsable';
         const answer = await loggedModelCall(
-          () => strategist.write(request),
+          () => strategist.write(request, { timeoutMs }),
           { route: writerRoute, logger, now },
           (error) => (error instanceof StrategistError ? error : new StrategistError('failed')),
         );

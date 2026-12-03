@@ -71,7 +71,9 @@ describe('the Claude strategist (#564)', () => {
   it('lays the request out stable-first with two one-hour breakpoints and nothing after', async () => {
     const reply = { strategies: [] };
     const { fetch, bodies } = fakeFetch(() => Promise.resolve(message(JSON.stringify(reply))));
-    const answer = await claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request);
+    const answer = await claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request, {
+      timeoutMs: 270_000,
+    });
     expect(answer).toEqual({
       reply,
       model: 'claude-opus-5-5',
@@ -135,7 +137,7 @@ describe('the Claude strategist (#564)', () => {
   ] as const)('turns %s into a fixed code with nothing of the call', async (_, answer, code) => {
     const { fetch, bodies } = fakeFetch(answer);
     const error = await failure(
-      claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request),
+      claudeStrategist({ apiKey: 'test-key', fetch, model }).write(request, { timeoutMs: 270_000 }),
     );
     expect(error.code).toBe(code);
     expect(error.cause).toBeUndefined();
@@ -146,7 +148,9 @@ describe('the Claude strategist (#564)', () => {
   it('fails as unavailable with no key, calling nothing', async () => {
     const { fetch, bodies } = fakeFetch(() => Promise.resolve(message('{}')));
     const error = await failure(
-      claudeStrategist({ apiKey: () => Promise.resolve(undefined), fetch, model }).write(request),
+      claudeStrategist({ apiKey: () => Promise.resolve(undefined), fetch, model }).write(request, {
+        timeoutMs: 270_000,
+      }),
     );
     expect(error.code).toBe('unavailable');
     expect(bodies).toEqual([]);
@@ -155,7 +159,7 @@ describe('the Claude strategist (#564)', () => {
 
 describe('the scripted strategist (#564)', () => {
   it('moves the best route found for someone in the planning, calling nothing', async () => {
-    const answer = await scriptedStrategist.write(request);
+    const answer = await scriptedStrategist.write(request, { timeoutMs: 270_000 });
     expect(answer.model).toBe('fake');
     expect(answer.reply).toMatchObject({
       strategies: [

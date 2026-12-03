@@ -8,7 +8,8 @@ import type { ModelReply } from '../ai/model-call.js';
  * request or the reply.
  */
 export interface Strategist {
-  write(request: ReportRequest): Promise<StrategistReply>;
+  /** `timeoutMs` is the time left in the step, which an adapter's call never outlasts. */
+  write(request: ReportRequest, limits: { readonly timeoutMs: number }): Promise<StrategistReply>;
 }
 
 /** Its `reply` is untrusted: the API checks it against what the call sent. */
