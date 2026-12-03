@@ -65,6 +65,13 @@ overrides:
   # `./vite`, `./rollup`, `./webpack` and `./esbuild` entry points do, and source maps are not
   # uploaded (spec 0004 R4). Recheck on every Sentry update.
   '@sentry/node>@sentry/bundler-plugins': '-'
+  # Advisories published 2026-12-01 (OSV, checked 2026-12-03): ws GHSA-37g9-w4hg-h9qr (fixed in
+  # 8.23.0) and minimatch GHSA-c859-jr93-m5j4 (fixed in 11.0.8, with no fixed 10.x). eslint,
+  # @eslint/config-array, @typescript-eslint/typescript-estree, @oclif/core and @vercel/queue still
+  # ask for minimatch ^10; 11 keeps the API they call. Drop each line once every dependent asks for
+  # a fixed version.
+  'ws@<8.23.0': 8.23.0
+  'minimatch@<11.0.8': 11.0.9
 
 catalog:
   '@ai-sdk/anthropic': 4.0.95
