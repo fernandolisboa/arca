@@ -100,7 +100,13 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   await page.goto(`${databaseServer.origin}/reports`);
   const listed = page.getByRole('link', { name: 'Ana vai primeiro' }).first();
   await expect(listed).toBeVisible();
-  await expect(page.getByText('Em dia').filter({ visible: true }).first()).toBeVisible();
+  // Other specs change shared rules while this one runs, so the report may already be out of date.
+  await expect(
+    page
+      .getByText(/^(Em dia|Desatualizado)$/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
   await listed.click();
   const reopened = page.getByRole('article', { name: 'Relatório da família' });
   await expect(reopened).toBeVisible();
