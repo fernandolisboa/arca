@@ -4,9 +4,10 @@ name: intake-eval
 # route's newest version (ADR-0025), the comparison's criterion suggestions (ADR-0034) and the family
 # report (#566), on the real model, each writing its report to the job summary.
 # Started by hand only (`gh workflow run intake-eval --ref <branch>`, `-f only=<evaluation>` to
-# spend on one), never a required check (ADR-0019). It evaluates the commit it was dispatched on, a
-# branch or tag of this repository, with that commit's own copy of this file; there is no ref
-# input, so no fork's code can run here with the key.
+# spend on one, `-f report_model=<model>` to measure the report on another Claude model), never a
+# required check (ADR-0019). It evaluates the commit it was dispatched on, a branch or tag of this
+# repository, with that commit's own copy of this file; there is no ref input, so no fork's code
+# can run here with the key.
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +16,12 @@ on:
         type: choice
         options: [all, intake, rule-summary, criterion-suggestions, report]
         default: all
+      report_model:
+        description: The family report's model (default is the report stage's)
+        type: choice
+        # Mirrors `claudeModels` in packages/api-contract; the evaluation refuses any other value.
+        options: [default, claude-opus-5-5, claude-fable-5-2]
+        default: default
 
 permissions: {}
 
@@ -96,6 +103,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ARCA_EVAL_REPORT: ${{ runner.temp }}/report-eval.md
+          ARCA_EVAL_REPORT_MODEL: ${{ inputs.report_model }}
         run: |
           status=0
           pnpm --fail-if-no-match --filter @arca/api eval:report || status=$?

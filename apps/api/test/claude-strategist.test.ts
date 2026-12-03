@@ -207,4 +207,20 @@ describe('the scripted strategist (#564)', () => {
       recommended: 0,
     });
   });
+
+  it('still writes a strategy while every route waits on an activation', async () => {
+    const pending: ReportRequest = {
+      ...request,
+      familyDigest: JSON.stringify({
+        people: [{ ref: '[P1]', inPlanning: true }],
+        results: [
+          { routeId: 'qm-sample', principal: '[P1]', status: 'pending_activation', dependents: [] },
+        ],
+      }),
+    };
+    const answer = await scriptedStrategist.write(pending, { timeoutMs: 270_000 });
+    expect(answer.reply).toMatchObject({
+      strategies: [{ moves: [{ principal: '[P1]', routeId: 'qm-sample' }] }],
+    });
+  });
 });

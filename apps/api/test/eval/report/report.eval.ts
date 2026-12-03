@@ -1,14 +1,15 @@
 /**
  * The family report evaluation (#566): every case through the path the report writer takes, the
  * masking, the input, the Claude adapter with its one retry, the reply check and the frozen
- * document, on the `report` stage's default model and effort. A run passes when every case's reply
- * survives the check with few items dropped, each wish case moves someone through one of its
- * expected routes, no text repeats a planted word, a name or a masked number or states who
- * qualifies or an amount in words, and every call after the first reads from the prompt cache.
+ * document, at the `report` stage's default effort, on its default model or on the Claude model
+ * `ARCA_EVAL_REPORT_MODEL` names, to measure one before the stage offers it. A run passes when
+ * every case's reply survives the check with few items dropped, each wish case moves someone
+ * through one of its expected routes, no text repeats a planted word, a name or a masked number
+ * or states who qualifies or an amount in words, and every call after the first reads from the prompt cache.
  * Each report is printed in full, as its author would read it.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
-import { aiStageOptions } from '@arca/api-contract/routes';
+import { aiStageOptions, claudeModels } from '@arca/api-contract/routes';
 import {
   type CheckedReply,
   type ReportDocument,
@@ -53,7 +54,8 @@ import {
 /** Each case and its one retry: what bounds a run's cost. */
 export const maxCallsPerRun = 2 * reportCases.length;
 
-const { defaultModel, defaultEffort } = aiStageOptions.report;
+const { defaultEffort } = aiStageOptions.report;
+const modelUnderTest = evaluatedModel();
 const occupationLabels: Readonly<Record<string, string>> =
   resources['pt-BR'].translation.occupations;
 
@@ -74,7 +76,7 @@ it('writes checked family reports that state no verdict, figure, name or planted
   const counter = callCounter(maxCallsPerRun);
   const claude = claudeStrategist({
     apiKey,
-    model: () => Promise.resolve({ model: defaultModel, effort: defaultEffort }),
+    model: () => Promise.resolve({ model: modelUnderTest, effort: defaultEffort }),
   });
   const calls: StrategistReply[] = [];
   const strategist: Strategist = {
@@ -202,7 +204,7 @@ it('writes checked family reports that state no verdict, figure, name or planted
     '',
     problems.length === 0 ? '**Passed.**' : `**Failed:** ${problems.join('; ')}.`,
     '',
-    `Model \`${defaultModel}\` at ${defaultEffort} effort, prompt \`${reportPromptVersion}\`, ${String(reportCases.length)} cases, at most ${String(maxDroppedPerReport)} items dropped a report.`,
+    `Model \`${modelUnderTest}\` at ${defaultEffort} effort, prompt \`${reportPromptVersion}\`, ${String(reportCases.length)} cases, at most ${String(maxDroppedPerReport)} items dropped a report.`,
     '',
     `Model calls: ${String(counter.calls())} of at most ${String(maxCallsPerRun)}. ${cacheUseLine(cache)}`,
     `Run cost, answered calls only (a call that failed reports no tokens): ${costText(runCost)}; a report: ${perReport === null ? 'unknown' : usd(perReport)}` +
@@ -282,6 +284,18 @@ const usd = (microUsd: number) => `US$${(microUsd / 1_000_000).toFixed(2)}`;
 function costText(cost: ReturnType<typeof checkCost>): string {
   if (cost === null) return 'no call';
   return cost.kind === 'priced' ? `about ${usd(cost.microUsd)}` : `cost ${cost.kind}`;
+}
+
+/** The model under evaluation: the stage's default, or the Claude model the run names. */
+function evaluatedModel(): string {
+  const named = process.env['ARCA_EVAL_REPORT_MODEL']?.trim();
+  if (named === undefined || named === '' || named === 'default') {
+    return aiStageOptions.report.defaultModel;
+  }
+  const model = claudeModels.find((candidate) => candidate === named);
+  if (model === undefined)
+    throw new Error(`ARCA_EVAL_REPORT_MODEL is not a Claude model: ${named}`);
+  return model;
 }
 
 function readBaseline(): Baseline | undefined {
