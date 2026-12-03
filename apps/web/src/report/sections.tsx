@@ -5,8 +5,9 @@ import { Fragment, type ReactNode } from 'react';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { rangeForm, shownTotals } from '../results/amount.js';
-import { Sources, amountText } from '../results/route-detail.js';
+import { stagesOf } from '../plan/moves.js';
+import { rangeForm } from '../results/amount.js';
+import { Sources, amountText, totalsText } from '../results/route-detail.js';
 import { statusTones } from '../results/status-tone.js';
 import {
   type ReportArgument,
@@ -16,18 +17,13 @@ import {
   eligibleMoves,
   peopleMoved,
   recommendedOf,
-  stagesOfStrategy,
   strategiesInOrder,
 } from './shape.js';
 
 /**
- * The sections every report style is built from (spec #560, #565). Each renders only from the
- * stored report document: statuses, amounts, durations and sources are the engine's of the day the
- * report was written; the model's texts are plain text, never markup, and an argument with no
- * basis is labelled as Arca's own reading.
+ * Every section renders only from the stored document. The model's texts stay plain text, never
+ * markup, and an argument with no basis is labelled as Arca's own reading.
  */
-
-/** What a section needs: the document, the words, and what the viewer may do. */
 export interface ReportScope {
   readonly document: ReportDocument;
   readonly words: KnowledgeWords;
@@ -49,7 +45,15 @@ export const sectionIds = {
   setAside: 'report-set-aside',
   leads: 'report-leads',
   next: 'report-next',
+  compare: 'report-compare',
+  people: 'report-people',
 } as const;
+
+const newRoutesSection = 'new-routes';
+
+function moveKey(move: ReportMove): string {
+  return `${move.result.routeId}:${move.result.principalId}`;
+}
 
 export function nameOf(document: ReportDocument, words: KnowledgeWords) {
   const names = new Map(document.people.map(({ id, name }) => [id, name]));
@@ -75,7 +79,6 @@ export function SectionTitle({
   );
 }
 
-/** That a model wrote the arguments and the engine the statuses and numbers. */
 export function ModelNotice({ words }: { readonly words: KnowledgeWords }) {
   return (
     <p role="note" className="rounded-card bg-soft p-3 text-small text-muted">
@@ -94,7 +97,6 @@ export function StatusOf({
   return <StatusChip tone={statusTones[status]} label={words.t('results.status', { status })} />;
 }
 
-/** A total per currency, certain first, then what may come on top. */
 export function TotalText({
   totals,
   words,
@@ -102,20 +104,9 @@ export function TotalText({
   readonly totals: Strategy['totals'];
   readonly words: KnowledgeWords;
 }) {
-  const { certain, extra } = shownTotals(totals);
-  if (certain.length === 0 && extra.length === 0) return <>{words.t('reports.noCosts')}</>;
-  const amounts = certain.map((form) => amountText(form, words)).join(' + ');
-  return (
-    <>
-      {words.t('results.totalShort', {
-        amount: amounts === '' ? words.t('results.totalMaybeOnly') : amounts,
-        more: certain.length > 0 && extra.length > 0 ? 'yes' : 'no',
-      })}
-    </>
-  );
+  return <>{totalsText(totals, words) ?? words.t('reports.noCosts')}</>;
 }
 
-/** The route's title with its country's flag, or that no version is active. */
 export function RouteName({
   route,
   words,
@@ -132,7 +123,6 @@ export function RouteName({
   );
 }
 
-/** Who applies and who goes along, in one line. */
 export function whoLine(move: ReportMove, name: (id: string) => string, words: KnowledgeWords) {
   const principal = name(move.result.principalId);
   const taken = move.dependents.map(({ personId }) => name(personId));
@@ -141,7 +131,6 @@ export function whoLine(move: ReportMove, name: (id: string) => string, words: K
     : words.t('reports.takes', { name: principal, names: words.list(taken) });
 }
 
-/** A move in a line or two, for the strategies side by side and the comparison. */
 export function MoveLine({
   move,
   scope,
@@ -166,7 +155,6 @@ export function MoveLine({
   );
 }
 
-/** One move in full: status, people, totals, timings, open questions and every source. */
 export function MoveCard({
   move,
   scope,
@@ -240,6 +228,9 @@ export function MoveCard({
               <li key={requirement.id}>{requirement.title}</li>
             ))}
           </ul>
+          <a href={`#${sectionIds.next}`} className={`${textLinkClass} self-start print:hidden`}>
+            {t('reports.unknownAsk')}
+          </a>
         </div>
       )}
       {failed.length > 0 && (
@@ -290,7 +281,6 @@ export function MoveCard({
   );
 }
 
-/** The pros, the cons or the points of attention, each beside the rule it rests on, if any. */
 export function Arguments({
   title,
   items,
@@ -333,7 +323,6 @@ export function Arguments({
   );
 }
 
-/** An argument's text, then its basis with sources, or the label that it is Arca's reading. */
 export function ArgumentBody({
   item,
   words,
@@ -360,7 +349,6 @@ export function ArgumentBody({
   );
 }
 
-/** The pros, cons and points of attention side by side on a wide screen. */
 export function ArgumentColumns({
   strategy,
   scope,
@@ -383,7 +371,6 @@ export function ArgumentColumns({
   );
 }
 
-/** What Arca read of the family's wishes, and what the brief leaves open. */
 export function Understood({
   scope,
   columns = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3',
@@ -428,20 +415,21 @@ export function Understood({
   );
 }
 
-/** A strategy as a card: what it is, its moves, totals, who goes and how well it fits. */
 export function StrategyCard({
   strategy,
   scope,
+  className = '',
 }: {
   readonly strategy: Strategy;
   readonly scope: ReportScope;
+  readonly className?: string;
 }) {
   const { document, words } = scope;
   const { t } = words;
-  const moved = peopleMoved(strategy, document);
+  const { going } = peopleMoved(strategy, document);
   return (
     <article
-      className={`${cardClass} flex min-w-0 flex-col gap-3 p-4 break-inside-avoid ${strategy.recommended ? 'border-2 border-ink' : ''}`}
+      className={`${cardClass} flex min-w-0 flex-col gap-3 p-4 ${strategy.recommended ? 'border-2 border-ink' : ''} ${className}`}
     >
       <p className="text-caption font-semibold tracking-wide text-accent uppercase">
         {t(strategy.recommended ? 'reports.recommended' : 'reports.alternative')}
@@ -449,28 +437,70 @@ export function StrategyCard({
       <h4 className="font-display text-lead break-words">{strategy.title}</h4>
       <p className="text-small text-muted break-words">{strategy.summary}</p>
       <StrategyFigures strategy={strategy} scope={scope} />
+      <ServesReading strategy={strategy} document={document} words={words} />
       <ul className="flex flex-col gap-3">
         {strategy.moves.map((move) => (
-          <MoveLine
-            key={`${move.result.routeId}:${move.result.principalId}`}
-            move={move}
-            scope={scope}
-          />
+          <MoveLine key={moveKey(move)} move={move} scope={scope} />
         ))}
       </ul>
       <p className="mt-auto text-small text-muted">
-        {t('reports.serves', {
-          n: strategy.serves.length,
-          of: document.understood.aspirations.length,
-        })}
-        {' · '}
-        {t('reports.whoGoes', { n: moved.length, of: document.people.length })}
+        {t('reports.whoGoes', { n: going.length, of: document.people.length })}
       </p>
+      {!strategy.recommended && <StrategyDetails strategy={strategy} scope={scope} />}
     </article>
   );
 }
 
-/** A strategy's figures, all from the engine: fees, eligible moves and who goes. */
+/** An alternative in full, folded on screen and written out on paper, with its own adopt. */
+export function StrategyDetails({
+  strategy,
+  scope,
+}: {
+  readonly strategy: Strategy;
+  readonly scope: ReportScope;
+}) {
+  const { t } = scope.words;
+  return (
+    <Disclosure
+      title={t('reports.alternativeDetails')}
+      level={5}
+      defaultOpen={false}
+      className="report-print-open rounded-card border border-line px-3 print:border-0 print:px-0"
+    >
+      <div className="flex flex-col gap-4 pb-3">
+        <StageTimeline strategy={strategy} scope={scope} />
+        <ArgumentColumns strategy={strategy} scope={scope} />
+        {scope.actions !== null && (
+          <div className="print:hidden">{scope.actions.adopt(strategy)}</div>
+        )}
+      </div>
+    </Disclosure>
+  );
+}
+
+/** Which wishes a strategy serves is the model's judgement, so it reads as Arca's reading. */
+function ServesReading({
+  strategy,
+  document,
+  words,
+}: {
+  readonly strategy: Strategy;
+  readonly document: ReportDocument;
+  readonly words: KnowledgeWords;
+}) {
+  const { aspirations } = document.understood;
+  if (aspirations.length === 0) return null;
+  return (
+    <ArgumentBody
+      item={{
+        text: words.t('reports.serves', { n: strategy.serves.length, of: aspirations.length }),
+        basis: [],
+      }}
+      words={words}
+    />
+  );
+}
+
 export function StrategyFigures({
   strategy,
   scope,
@@ -481,6 +511,7 @@ export function StrategyFigures({
   const { document, words } = scope;
   const { t } = words;
   const { eligible, of } = eligibleMoves(strategy);
+  const { going, maybe } = peopleMoved(strategy, document);
   return (
     <dl className="grid grid-cols-3 gap-2 border-y border-line py-2 text-caption text-muted">
       <div className="flex min-w-0 flex-col">
@@ -498,17 +529,18 @@ export function StrategyFigures({
       <div className="flex flex-col">
         <dt>{t('reports.peopleMoved')}</dt>
         <dd className="text-small font-medium text-ink tabular-nums">
-          {t('reports.nOf', {
-            n: peopleMoved(strategy, document).length,
-            of: document.people.length,
-          })}
+          {t('reports.nOf', { n: going.length, of: document.people.length })}
+          {maybe.length > 0 && (
+            <span className="block text-caption text-warn-ink">
+              {t('reports.maybeGo', { n: maybe.length })}
+            </span>
+          )}
         </dd>
       </div>
     </dl>
   );
 }
 
-/** A strategy stage by stage, each stage's moves in full. */
 export function StageTimeline({
   strategy,
   scope,
@@ -517,7 +549,7 @@ export function StageTimeline({
   readonly scope: ReportScope;
 }) {
   const { t } = scope.words;
-  const stages = stagesOfStrategy(strategy);
+  const stages = stagesOf(strategy.moves);
   return (
     <ol className="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
       {stages.map(({ stage, moves }) => (
@@ -531,12 +563,8 @@ export function StageTimeline({
             </span>
             <span className="font-medium">{t('reports.stage', { n: stage })}</span>
           </p>
-          {moves.map((move) => (
-            <MoveCard
-              key={`${move.result.routeId}:${move.result.principalId}`}
-              move={move}
-              scope={scope}
-            />
+          {moves.map(({ move }) => (
+            <MoveCard key={moveKey(move)} move={move} scope={scope} />
           ))}
         </li>
       ))}
@@ -544,7 +572,6 @@ export function StageTimeline({
   );
 }
 
-/** The strategies against each other, one column each, the recommended first. */
 export function ComparisonTable({ scope }: { readonly scope: ReportScope }) {
   const { document, words } = scope;
   const { t } = words;
@@ -556,11 +583,7 @@ export function ComparisonTable({ scope }: { readonly scope: ReportScope }) {
       cell: (s) => (
         <ul className="flex flex-col gap-2">
           {s.moves.map((move) => (
-            <MoveLine
-              key={`${move.result.routeId}:${move.result.principalId}`}
-              move={move}
-              scope={scope}
-            />
+            <MoveLine key={moveKey(move)} move={move} scope={scope} />
           ))}
         </ul>
       ),
@@ -569,12 +592,11 @@ export function ComparisonTable({ scope }: { readonly scope: ReportScope }) {
     {
       label: t('reports.peopleMoved'),
       cell: (s) =>
-        t('reports.nOf', { n: peopleMoved(s, document).length, of: document.people.length }),
+        t('reports.nOf', { n: peopleMoved(s, document).going.length, of: document.people.length }),
     },
     {
       label: t('reports.compare.serves'),
-      cell: (s) =>
-        t('reports.nOf', { n: s.serves.length, of: document.understood.aspirations.length }),
+      cell: (s) => <ServesReading strategy={s} document={document} words={words} />,
     },
     {
       label: t('reports.cons'),
@@ -584,7 +606,9 @@ export function ComparisonTable({ scope }: { readonly scope: ReportScope }) {
         ) : (
           <ul className="flex flex-col gap-1">
             {s.cons.map((con, index) => (
-              <li key={index}>{con.text}</li>
+              <li key={index}>
+                <ArgumentBody item={con} words={words} />
+              </li>
             ))}
           </ul>
         ),
@@ -594,7 +618,6 @@ export function ComparisonTable({ scope }: { readonly scope: ReportScope }) {
     <div
       role="region"
       aria-label={t('reports.compareTable')}
-      // A phone scrolls the table sideways, so the keyboard must reach it too.
       tabIndex={0}
       className="overflow-x-auto rounded-control focus-visible:outline-2 focus-visible:outline-primary"
     >
@@ -641,7 +664,6 @@ export function ComparisonTable({ scope }: { readonly scope: ReportScope }) {
   );
 }
 
-/** Routes the report set aside, each with its reason and any requirement the engine found unmet. */
 export function SetAside({ scope }: { readonly scope: ReportScope }) {
   const { document, words } = scope;
   const { t } = words;
@@ -709,7 +731,11 @@ export function Leads({ scope }: { readonly scope: ReportScope }) {
           <p className="text-small break-words">{lead.reason}</p>
           {actions !== null &&
             (actions.admin ? (
-              <Link to="/knowledge" className={`${textLinkClass} self-start print:hidden`}>
+              <Link
+                to="/knowledge"
+                hash={newRoutesSection}
+                className={`${textLinkClass} self-start print:hidden`}
+              >
                 {t('reports.research')}
               </Link>
             ) : (
@@ -721,7 +747,6 @@ export function Leads({ scope }: { readonly scope: ReportScope }) {
   );
 }
 
-/** Routes in no strategy and not set aside, by the engine's status, folded away. */
 export function OtherRoutes({ scope }: { readonly scope: ReportScope }) {
   const { document, words } = scope;
   const { t } = words;
@@ -769,8 +794,7 @@ export function OtherRoutes({ scope }: { readonly scope: ReportScope }) {
   );
 }
 
-/** One next step: a title, a line, and its action for the author, or text for any other reader. */
-function Step({
+function NextStep({
   index,
   title,
   body,
@@ -791,7 +815,6 @@ function Step({
   );
 }
 
-/** What to do next, computed in code: questions, the plan, checklists, tracks and departure. */
 export function NextSteps({
   scope,
   columns = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4',
@@ -906,7 +929,7 @@ export function NextSteps({
   return (
     <ol className={columns}>
       {steps.map((step, index) => (
-        <Step
+        <NextStep
           key={step.key}
           index={index + 1}
           title={step.title}
@@ -918,7 +941,6 @@ export function NextSteps({
   );
 }
 
-/** The people of the report, with whether the recommended strategy moves them. */
 export function People({ scope }: { readonly scope: ReportScope }) {
   const { document } = scope;
   return (
@@ -938,5 +960,124 @@ export function People({ scope }: { readonly scope: ReportScope }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** One row per person across the stages: where each one goes, and with which route. */
+export function PersonLanes({
+  strategy,
+  scope,
+}: {
+  readonly strategy: Strategy;
+  readonly scope: ReportScope;
+}) {
+  const { document, words } = scope;
+  const { t } = words;
+  const stages = stagesOf(strategy.moves);
+  const laneOf = (personId: string, moves: readonly { readonly move: ReportMove }[]) =>
+    moves.flatMap(({ move }) => {
+      if (move.result.principalId === personId) return [{ move, maybe: false }];
+      const taken = move.dependents.find((dependent) => dependent.personId === personId);
+      if (taken === undefined || taken.fit === 'not_covered') return [];
+      return [{ move, maybe: taken.fit !== 'covered' }];
+    });
+  return (
+    <div
+      role="region"
+      aria-label={t('reports.lanes')}
+      tabIndex={0}
+      className="overflow-x-auto rounded-control focus-visible:outline-2 focus-visible:outline-primary"
+    >
+      <table className="w-full min-w-[32rem] border-collapse text-small">
+        <caption className="sr-only">{t('reports.lanes')}</caption>
+        <thead>
+          <tr>
+            <td />
+            {stages.map(({ stage }) => (
+              <th key={stage} scope="col" className="p-2 text-left font-medium text-muted">
+                {t('reports.stage', { n: stage })}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {document.people.map((person) => (
+            <tr key={person.id} className="border-t border-line">
+              <th scope="row" className="p-2 text-left align-top font-medium">
+                {person.name}
+              </th>
+              {stages.map(({ stage, moves }) => (
+                <td key={stage} className="p-2 align-top">
+                  <ul className="flex flex-col gap-1">
+                    {laneOf(person.id, moves).map(({ move, maybe }) => (
+                      <li
+                        key={moveKey(move)}
+                        className={`rounded-control px-2 py-1 break-words ${maybe ? 'border border-dashed border-warn-ink' : 'bg-soft'}`}
+                      >
+                        <RouteName route={move.result.route} words={words} />
+                        {maybe && (
+                          <span className="block text-caption text-warn-ink">
+                            {t('reports.laneMaybe')}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A strategy drawn as a path: where the family leaves from, then each stage's destinations. */
+export function JourneyPath({
+  strategy,
+  scope,
+}: {
+  readonly strategy: Strategy;
+  readonly scope: ReportScope;
+}) {
+  const { document, words } = scope;
+  const { t } = words;
+  const name = nameOf(document, words);
+  const departures = document.nextSteps.departureCountries;
+  return (
+    <ol
+      aria-label={t('reports.path')}
+      className="flex flex-col gap-4 md:flex-row md:items-stretch md:gap-0"
+    >
+      {departures.length > 0 && (
+        <li className="flex items-center gap-3 md:flex-col md:items-start md:pr-6">
+          <span className="font-display text-lead">
+            {departures.map((code) => (
+              <FlagLead key={code} code={code} />
+            ))}
+          </span>
+          <span className="text-small text-muted">{words.list(departures.map(words.country))}</span>
+        </li>
+      )}
+      {stagesOf(strategy.moves).map(({ stage, moves }) => (
+        <li
+          key={stage}
+          className="flex min-w-0 flex-1 flex-col gap-2 border-l-4 border-accent pl-4 md:border-t-4 md:border-l-0 md:pt-3 md:pl-0 md:pr-6"
+        >
+          <span className="text-caption font-semibold tracking-wide text-accent uppercase">
+            {t('reports.stage', { n: stage })}
+          </span>
+          {moves.map(({ move }) => (
+            <span key={moveKey(move)} className="flex flex-col">
+              <span className="font-medium break-words">
+                <RouteName route={move.result.route} words={words} />
+              </span>
+              <span className="text-small text-muted">{whoLine(move, name, words)}</span>
+            </span>
+          ))}
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -83,7 +83,7 @@ export const FamilyReport = FamilyReportListed.omit({ title: true }).extend({
 });
 export type FamilyReport = z.infer<typeof FamilyReport>;
 export type { ReportDocument, ReportStyle };
-export { maxReportsPerAuthor, reportStyles };
+export { reportStyles };
 
 export const DeleteFamilyReportRequest = z.strictObject({ reportId: z.uuid() });
 

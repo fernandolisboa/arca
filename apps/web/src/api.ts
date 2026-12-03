@@ -1,4 +1,4 @@
-import { createApiClient, routes } from '@arca/api-contract/client';
+import { ApiError, createApiClient, routes } from '@arca/api-contract/client';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { forgetPush } from './push-device.js';
 import { forgetVault } from './vault-guard.js';
@@ -122,6 +122,8 @@ export const familyReportsQuery = queryOptions({
   queryFn: () => api.call(routes.listFamilyReports),
   networkMode: 'always',
   retry: false,
+  // Each read counts against a per-session limit, so a tab coming back into view does not read.
+  refetchOnWindowFocus: false,
 });
 
 /** One family report as it was written, never recomputed. */
@@ -134,8 +136,8 @@ export const familyReportQuery = (reportId: string) =>
     refetchOnWindowFocus: false,
   });
 
-/** How often the screen asks whether a report being written is done. */
-export const reportPollMs = 4000;
+/** How often the screen asks whether a report being written is done: often at first, then less. */
+const reportPollMs = (polls: number) => (polls < 15 ? 4000 : 15_000);
 
 /** One report request, asked again while it is being written. */
 export const familyReportRequestQuery = (requestId: string) =>
@@ -143,11 +145,12 @@ export const familyReportRequestQuery = (requestId: string) =>
     queryKey: ['case', 'reports', 'request', requestId],
     queryFn: () => api.call(routes.getFamilyReportRequest, { requestId }),
     networkMode: 'always',
-    retry: false,
+    // A dropped poll is asked again; an answer the API gave stands.
+    retry: (failures, error) => failures < 2 && !(error instanceof ApiError && error.status < 500),
     refetchInterval: (query) =>
       query.state.status !== 'error' &&
       (query.state.data === undefined || query.state.data.state === 'running')
-        ? reportPollMs
+        ? reportPollMs(query.state.dataUpdateCount)
         : false,
   });
 

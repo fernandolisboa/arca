@@ -1,8 +1,4 @@
-/**
- * The family report's screens (spec #560, #565): the report in its three styles, the "Relatórios"
- * list, asking for a report and following its writing. Domain terms follow CONTEXT.md: Relatório da
- * família, Estratégia, Pista, Relato da família.
- */
+/** The family report's screens. Domain terms follow CONTEXT.md. */
 export const reports = {
   title: 'Relatórios',
   lead: 'Os relatórios da família que você pediu. Cada um fica como foi escrito, com a data.',
@@ -35,7 +31,7 @@ export const reports = {
   deleteFailure: 'Não deu para excluir agora. Tente de novo.',
   emptyTitle: 'Nenhum relatório ainda',
   emptyBody:
-    'O relatório junta o relato da família, as respostas do questionário e as regras conferidas num plano com caminhos, prós e contras. Comece pelo relato: quanto mais ele conta, melhor o relatório.',
+    'O relatório junta o relato da família, as respostas do questionário e as regras conferidas num plano com estratégias, prós e contras. Comece pelo relato: quanto mais ele conta, melhor o relatório.',
   toBrief: 'Abrir o relato da família',
   newTitle: 'Novo relatório',
   newLead:
@@ -43,10 +39,10 @@ export const reports = {
   noBrief:
     'Você ainda não escreveu o relato. Sem ele, o relatório não sabe o que a família quer e fica genérico.',
   styleLegend: 'Estilo do relatório',
-  styleHint: 'Muda só a apresentação. Dá para trocar depois, lendo.',
+  styleHint: 'Muda só a apresentação. Dá para trocar depois, ao ler.',
   styleChoice:
-    '{style, select, dossier {Dossiê: leitura corrida, com índice ao lado} dashboard {Painel: números no topo e uma aba por estratégia} other {Jornada: o caminho desenhado do Brasil ao destino}}',
-  style: '{style, select, dossier {Dossiê} dashboard {Painel} other {Jornada}}',
+    '{style, select, dossier {Dossiê: leitura corrida, com índice ao lado} dashboard {Painel: números no topo e uma aba por estratégia} journey {Jornada: a recomendada desenhada como um percurso, da saída à chegada} other {{style}}}',
+  style: '{style, select, dossier {Dossiê} dashboard {Painel} journey {Jornada} other {{style}}}',
   styleLabel: 'Estilo de leitura',
   write: 'Escrever o relatório',
   writeNew: 'Pedir um relatório novo',
@@ -58,7 +54,7 @@ export const reports = {
     daily:
       'Você já pediu o máximo de relatórios de hoje. O limite protege o crédito da IA. Amanhã dá para pedir de novo.',
     unavailable:
-      'O Arca ainda não escreve relatórios neste ambiente. Ele só começa depois de passar na avaliação com famílias inventadas.',
+      'O Arca ainda não escreve relatórios por aqui. Eles começam quando o Arca passar nos testes com famílias inventadas.',
     notStarted: 'O pedido não começou. Tente de novo em instantes.',
     noCase: 'Você precisa estar num caso da família para pedir um relatório.',
     unreachable: 'Sem conexão com o Arca. Confira a internet e tente de novo.',
@@ -70,9 +66,9 @@ export const reports = {
   followFailure:
     'Não deu para acompanhar o pedido. Atualize a página para ver se o relatório ficou pronto.',
   stalled:
-    'O pedido está parado há mais de 15 minutos. Ele não trava um pedido novo: pode pedir outro.',
+    'O pedido está parado há mais de 15 minutos. Ele não impede um pedido novo: pode pedir outro.',
   failure:
-    '{code, select, unparsable {A resposta da IA veio num formato que o Arca não lê. Peça de novo.} emptied_strategy {Uma estratégia perdeu todos os passos na conferência do Arca. Peça de novo.} recommended_dropped {A estratégia recomendada não passou na conferência do Arca. Peça de novo.} no_strategy {Nenhuma estratégia passou na conferência do Arca. Peça de novo; se repetir, complete o questionário.} timeout {A IA demorou demais para responder. Peça de novo em alguns minutos.} unavailable {A IA está fora do ar agora. Peça de novo mais tarde.} not_found {O caso mudou enquanto o relatório era escrito. Peça de novo.} report_cap {Você chegou ao limite de relatórios guardados. Exclua um para pedir outro.} not_started {O pedido não começou. Peça de novo.} deleted {O relatório ficou pronto, mas foi excluído.} other {Algo deu errado ao escrever o relatório. Peça de novo.}}',
+    '{code, select, unparsable {A resposta da IA veio num formato que o Arca não lê. Peça de novo.} emptied_strategy {Uma estratégia perdeu todas as mudanças na conferência do Arca. Peça de novo.} recommended_dropped {A estratégia recomendada não passou na conferência do Arca. Peça de novo.} no_strategy {Nenhuma estratégia passou na conferência do Arca. Peça de novo; se repetir, complete o questionário.} timeout {A IA demorou demais para responder. Peça de novo em alguns minutos.} unavailable {A IA está fora do ar agora. Peça de novo mais tarde.} not_found {O caso mudou enquanto o relatório era escrito. Peça de novo.} report_cap {Você chegou ao limite de relatórios guardados. Exclua um para pedir outro.} not_started {O pedido não começou. Peça de novo.} deleted {O relatório ficou pronto, mas foi excluído.} other {Algo deu errado ao escrever o relatório. Peça de novo.}}',
   documentLabel: 'Relatório da família',
   kicker: 'Relatório da família · {date}',
   untitled: 'Relatório da família',
@@ -80,28 +76,28 @@ export const reports = {
   outOfDate:
     'Desde este relatório, alguma regra, resposta ou o relato mudou. Ele continua como foi escrito; para ver com os dados de hoje, peça um novo.',
   notice:
-    'Situação, taxas e prazos vêm das regras conferidas pelo Arca, cada uma com a fonte oficial e a data em que foi lida. Os argumentos foram escritos por uma IA e podem ter erros.',
+    'Situação, taxas, prazos e quem cada rota leva vêm das regras conferidas, cada uma com a fonte oficial e a data em que foi lida. Os títulos, os resumos, a escolha da recomendada, o que entendemos de vocês, os argumentos e as pistas foram escritos pelo Arca com IA e podem ter erros.',
   contents: 'Neste relatório',
   understoodTitle: 'O que entendemos de vocês',
   understoodLead: 'Se algo estiver errado, corrija o relato e peça um relatório novo.',
   noAspirations: 'O relato não diz o que a família quer, então o relatório se apoia só nos fatos.',
   aspirationKind:
-    '{kind, select, goal {Objetivo} preference {Preferência} constraint {Restrição} other {Inegociável}}',
+    '{kind, select, goal {Objetivo} preference {Preferência} constraint {Restrição} deal_breaker {Inegociável} other {Desejo}}',
   openPoints: 'Ficou em aberto',
-  strategiesTitle: '{n, plural, one {O caminho para vocês} other {# caminhos para vocês}}',
+  strategiesTitle: '{n, plural, one {A estratégia para vocês} other {# estratégias para vocês}}',
   strategiesLead: 'Lado a lado, com as taxas e quem vai em cada um.',
   recommended: 'Recomendada',
   recommendedTab: '★ {title}',
   alternative: 'Alternativa',
   recommendedTitle: 'A recomendada, etapa por etapa',
   recommendedLead:
-    'Situação, taxas e prazos calculados pelo Arca para exatamente as pessoas de cada pedido.',
+    'Situação, taxas e prazos calculados pelo Arca para exatamente as pessoas de cada mudança.',
   compareTitle: 'As estratégias frente a frente',
   compareTable: 'Tabela das estratégias',
   compareLead: 'O que muda de uma para outra.',
   compare: {
     how: 'Como funciona',
-    moves: 'Pedidos',
+    moves: 'Mudanças',
     serves: 'Combina com os desejos',
   },
   stage: 'Etapa {n}',
@@ -109,11 +105,17 @@ export const reports = {
   takes: '{name} leva {names}',
   fees: 'Taxas',
   noCosts: 'Sem taxa registrada',
-  eligibleMoves: 'Pedidos que atendem',
+  eligibleMoves: 'Mudanças que atendem',
   peopleMoved: 'Quem vai',
   nOf: '{n} de {of}',
-  serves: 'Combina com {n} de {of} desejos',
+  serves: 'Atende {n} de {of} desejos de vocês',
   whoGoes: 'Vão {n} de {of}',
+  maybeGo: '+{n} talvez',
+  unknownAsk: 'As perguntas que decidem isso estão nos próximos passos.',
+  path: 'O percurso da recomendada',
+  lanes: 'Quem vai em cada etapa',
+  laneMaybe: 'talvez',
+  alternativeDetails: 'Etapas, regras e argumentos desta estratégia',
   durationRange: '{min} a {max}',
   noVersion: 'Rota sem versão em vigor',
   stale: 'Uma fonte desta rota passou do prazo de conferência.',
@@ -130,8 +132,8 @@ export const reports = {
   reading: 'Leitura do Arca',
   basis: 'Regra: {title}',
   setAsideTitle: 'Deixados de lado',
-  setAsideLead: 'Caminhos que o Arca olhou e não recomendou, cada um com o motivo.',
-  noSetAside: 'Nenhum caminho foi deixado de lado por não combinar com vocês.',
+  setAsideLead: 'Rotas que o Arca olhou e não recomendou, cada uma com o motivo.',
+  noSetAside: 'Nenhuma rota foi deixada de lado por não combinar com vocês.',
   failedFor: 'O que não atende para {name}:',
   leadsTitle: 'Pistas',
   leadsLead: 'Vistos que combinam com o que vocês querem, mas que o Arca ainda não conferiu.',
@@ -148,7 +150,7 @@ export const reports = {
     questions: '{n, plural, one {Responda # pergunta} other {Responda # perguntas}}',
     plan: 'Coloque a recomendada no plano da família',
     planBody:
-      '{n, plural, one {O pedido vira o plano de vocês.} other {Os # pedidos viram o plano de vocês.}}',
+      '{n, plural, one {A mudança vira o plano de vocês.} other {As # mudanças viram o plano de vocês.}}',
     checklist: 'Documentos de {route}',
     checklistOpen: 'Ver a lista',
     recognition: 'Revalidação profissional',
@@ -161,12 +163,12 @@ export const reports = {
     action: 'Colocar no plano',
     confirmLabel: 'Trocar o plano da família',
     replace:
-      '{n, plural, one {O plano da família já tem # pedido. Colocar esta estratégia troca o plano inteiro, para todos do caso.} other {O plano da família já tem # pedidos. Colocar esta estratégia troca o plano inteiro, para todos do caso.}}',
+      '{n, plural, one {O plano da família já tem # mudança. Colocar esta estratégia troca o plano inteiro, para todos do caso.} other {O plano da família já tem # mudanças. Colocar esta estratégia troca o plano inteiro, para todos do caso.}}',
     replaceAction: 'Trocar o plano',
     keep: 'Manter o plano atual',
     done: 'Pronto: a estratégia está no plano da família.',
     open: 'Abrir o plano',
     failure:
-      '{reason, select, changed {Alguém mudou o plano enquanto você lia. Toque de novo para ver o plano novo antes de trocar.} invalid {O plano não aceitou esta estratégia: o caso mudou desde o relatório. Peça um relatório novo.} limited {Muitas mudanças seguidas. Espere um pouco e tente de novo.} unreachable {Sem conexão com o Arca. Confira a internet e tente de novo.} other {Não deu para colocar no plano agora. Tente de novo.}}',
+      '{reason, select, changed {Alguém mudou o plano enquanto você lia. Toque de novo para ver o plano novo antes de trocar.} invalid {O plano não aceitou esta estratégia: o caso mudou desde o relatório. Peça um relatório novo.} limited {Muitas alterações seguidas. Espere um pouco e tente de novo.} unreachable {Sem conexão com o Arca. Confira a internet e tente de novo.} other {Não deu para colocar no plano agora. Tente de novo.}}',
   },
 } as const;

@@ -3,29 +3,14 @@
 @source './';
 
 /*
- * A family report prints as a clean A4 document (#565): no navigation, no screen controls, light
- * colours in every theme, and each link written out after its text so the sources survive on paper.
+ * A family report prints as a clean A4 document: no navigation, no screen controls, and each link
+ * written out after its text so the sources survive on paper. The light colours come from the
+ * reader's theme, switched for the print (report/print.ts).
  */
 @media print {
   @page {
     size: A4;
     margin: 14mm;
-  }
-
-  html:has([data-report]) {
-    color-scheme: light;
-    --arca-bg: #ffffff;
-    --arca-surface: #ffffff;
-    --arca-ink: #1a1a1d;
-    --arca-muted: #5c5959;
-    --arca-line: #d9d7d5;
-    --arca-primary: #1a1a1d;
-    --arca-on-primary: #ffffff;
-    --arca-soft: #f5f4f3;
-    --arca-ok-ink: #166534;
-    --arca-warn-bg: #fffbeb;
-    --arca-warn-ink: #945424;
-    --arca-danger-ink: #9b1c1c;
   }
 
   body:has([data-report]) header:not([data-report] header),

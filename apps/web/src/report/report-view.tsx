@@ -5,27 +5,29 @@ import type { KnowledgeWords } from '../knowledge/words.js';
 import {
   ArgumentColumns,
   ComparisonTable,
+  JourneyPath,
   Leads,
   ModelNotice,
   NextSteps,
   OtherRoutes,
   People,
+  PersonLanes,
   type ReportScope,
   SectionTitle,
   SetAside,
   StageTimeline,
   StrategyCard,
+  StrategyDetails,
   StrategyFigures,
-  TotalText,
   Understood,
   sectionIds,
 } from './sections.js';
-import { eligibleMoves, peopleMoved, recommendedOf, strategiesInOrder } from './shape.js';
+import { recommendedOf, strategiesInOrder } from './shape.js';
 
 /**
- * A family report in one of its styles (#561, #565): each style lays out the same sections over
- * the same stored document, so the content never depends on the style. `controls` are the
- * screen's actions (print, adopt, new report), left out of the printed page.
+ * Each style lays out the same sections over the same stored document, so the content never
+ * depends on the style. `controls` are left out of the printed page; `bleed` lets the page stretch
+ * the Journey's opening band to its own edges.
  */
 export function ReportView({
   scope,
@@ -33,13 +35,14 @@ export function ReportView({
   onStyle,
   controls,
   notices,
+  bleed = '',
 }: {
   readonly scope: ReportScope;
   readonly style: ReportStyle;
   readonly onStyle: (style: ReportStyle) => void;
   readonly controls: ReactNode;
-  /** Shown under the title, such as the out-of-date notice. */
   readonly notices?: ReactNode;
+  readonly bleed?: string;
 }) {
   const { t } = scope.words;
   const header = (
@@ -67,7 +70,7 @@ export function ReportView({
   const Layout = layouts[style];
   return (
     <article data-report="" aria-label={t('reports.documentLabel')} className="flex flex-col gap-8">
-      <Layout scope={scope} header={header} />
+      <Layout scope={scope} header={header} bleed={bleed} />
     </article>
   );
 }
@@ -81,6 +84,7 @@ const styleIcons: Record<ReportStyle, IconName> = {
 interface LayoutProps {
   readonly scope: ReportScope;
   readonly header: ReactNode;
+  readonly bleed: string;
 }
 
 const stackClass = 'flex flex-col gap-3';
@@ -125,6 +129,7 @@ function ReportHeader({
         <div className="flex flex-wrap items-center gap-2 print:hidden">{controls}</div>
       </div>
       {notices}
+      <ModelNotice words={words} />
     </header>
   );
 }
@@ -150,7 +155,6 @@ function Section({
   );
 }
 
-/** A: an editorial reading with its contents on the side and the strategies side by side. */
 function Dossier({ scope, header }: LayoutProps) {
   const { document, words } = scope;
   const { t } = words;
@@ -170,10 +174,10 @@ function Dossier({ scope, header }: LayoutProps) {
         <p className="max-w-3xl text-lead text-muted">{recommended.summary}</p>
       )}
       <People scope={scope} />
-      <div className="grid items-start gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <nav
           aria-label={t('reports.contents')}
-          className="flex flex-col gap-3 lg:sticky lg:top-20 print:hidden"
+          className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 print:hidden"
         >
           <ul className="flex gap-1 overflow-x-auto lg:flex-col">
             {contents.map(([id, label]) => (
@@ -187,9 +191,6 @@ function Dossier({ scope, header }: LayoutProps) {
               </li>
             ))}
           </ul>
-          <div className="hidden lg:block">
-            <ModelNotice words={words} />
-          </div>
         </nav>
         <div className="flex min-w-0 flex-col gap-10">
           <Section
@@ -207,7 +208,12 @@ function Dossier({ scope, header }: LayoutProps) {
           >
             <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {strategiesInOrder(document).map((strategy, index) => (
-                <StrategyCard key={index} strategy={strategy} scope={scope} />
+                <StrategyCard
+                  key={index}
+                  strategy={strategy}
+                  scope={scope}
+                  className={index > 0 ? 'print:break-before-page' : ''}
+                />
               ))}
             </div>
           </Section>
@@ -244,26 +250,22 @@ function Dossier({ scope, header }: LayoutProps) {
           <Section id={sectionIds.next} title={t('reports.nextTitle')} lead={t('reports.nextLead')}>
             <NextSteps scope={scope} />
           </Section>
-          <ModelNotice words={words} />
         </div>
       </div>
     </>
   );
 }
 
-/** B: a dashboard with figures on top, a tab per strategy and a side column of what to do. */
 function Dashboard({ scope, header }: LayoutProps) {
   const { document, words } = scope;
   const { t } = words;
   const strategies = strategiesInOrder(document);
   const tabsId = useId();
   const [picked, setPicked] = useState('0');
-  const recommended = recommendedOf(document);
   return (
     <>
       {header}
-      {recommended !== undefined && <Figures scope={scope} />}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-8">
           <section aria-labelledby={sectionIds.strategies} className="flex flex-col gap-4">
             <h3 id={sectionIds.strategies} className="sr-only">
@@ -292,16 +294,20 @@ function Dashboard({ scope, header }: LayoutProps) {
                   className={`flex-col gap-4 outline-none ${shown ? 'flex' : 'hidden print:flex'} ${index > 0 ? 'print:break-before-page' : ''}`}
                 >
                   <h4 className="hidden font-display text-lead print:block">{strategy.title}</h4>
-                  <p className="max-w-3xl text-muted break-words">{strategy.summary}</p>
                   <StrategyFigures strategy={strategy} scope={scope} />
+                  <p className="max-w-3xl text-muted break-words">{strategy.summary}</p>
+                  <PersonLanes strategy={strategy} scope={scope} />
                   <StageTimeline strategy={strategy} scope={scope} />
                   <ArgumentColumns strategy={strategy} scope={scope} />
+                  {!strategy.recommended && scope.actions !== null && (
+                    <div className="self-start print:hidden">{scope.actions.adopt(strategy)}</div>
+                  )}
                 </div>
               );
             })}
           </section>
           {strategies.length > 1 && (
-            <Section id="report-compare" title={t('reports.compareTitle')}>
+            <Section id={sectionIds.compare} title={t('reports.compareTitle')}>
               <div className={`${cardClass} p-2`}>
                 <ComparisonTable scope={scope} />
               </div>
@@ -322,7 +328,6 @@ function Dashboard({ scope, header }: LayoutProps) {
             </Section>
           </div>
           <OtherRoutes scope={scope} />
-          <ModelNotice words={words} />
         </div>
         <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-20">
           <Section id={sectionIds.next} title={t('reports.nextTitle')}>
@@ -331,7 +336,7 @@ function Dashboard({ scope, header }: LayoutProps) {
           <Section id={sectionIds.understood} title={t('reports.understoodTitle')}>
             <Understood scope={scope} columns={tightStackClass} />
           </Section>
-          <Section id="report-people" title={t('reports.peopleTitle')}>
+          <Section id={sectionIds.people} title={t('reports.peopleTitle')}>
             <People scope={scope} />
           </Section>
         </aside>
@@ -340,48 +345,15 @@ function Dashboard({ scope, header }: LayoutProps) {
   );
 }
 
-/** The recommended strategy's figures in a strip, all from the engine. */
-function Figures({ scope }: { readonly scope: ReportScope }) {
-  const { document, words } = scope;
-  const { t } = words;
-  const recommended = recommendedOf(document);
-  if (recommended === undefined) return null;
-  const { eligible, of } = eligibleMoves(recommended);
-  const tiles: readonly [string, ReactNode][] = [
-    [t('reports.fees'), <TotalText key="fees" totals={recommended.totals} words={words} />],
-    [
-      t('reports.peopleMoved'),
-      t('reports.nOf', {
-        n: peopleMoved(recommended, document).length,
-        of: document.people.length,
-      }),
-    ],
-    [t('reports.eligibleMoves'), t('reports.nOf', { n: eligible, of })],
-  ];
-  return (
-    <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <div className="flex flex-col gap-1 rounded-card bg-primary p-4 text-on-primary">
-        <dt className="text-small opacity-80">{t('reports.recommended')}</dt>
-        <dd className="font-display text-lead break-words">{recommended.title}</dd>
-      </div>
-      {tiles.map(([label, value]) => (
-        <div key={label} className={`${cardClass} flex flex-col gap-1 p-4`}>
-          <dt className="text-small text-muted">{label}</dt>
-          <dd className="font-display text-lead tabular-nums break-words">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** C: a dark opening band, the recommended path, then the strategies face to face. */
-function Journey({ scope, header }: LayoutProps) {
+function Journey({ scope, header, bleed }: LayoutProps) {
   const { document, words } = scope;
   const { t } = words;
   const recommended = recommendedOf(document);
   return (
     <>
-      <div className="-mx-4 -mt-6 grid gap-6 bg-primary px-4 py-8 text-on-primary sm:-mx-6 sm:px-6 lg:-mx-8 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] lg:px-8 print:m-0 print:bg-transparent print:p-0 print:text-ink">
+      <div
+        className={`grid gap-6 bg-primary px-4 py-8 text-on-primary sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,28rem)] print:m-0 print:bg-transparent print:p-0 print:text-ink ${bleed === '' ? 'rounded-card' : bleed}`}
+      >
         <div className="flex min-w-0 flex-col gap-4 [--arca-primary:var(--arca-accent)]">
           {header}
           {recommended !== undefined && (
@@ -403,6 +375,9 @@ function Journey({ scope, header }: LayoutProps) {
           title={t('reports.recommendedTitle')}
           lead={t('reports.recommendedLead')}
         >
+          <div className={`${cardClass} p-4`}>
+            <JourneyPath strategy={recommended} scope={scope} />
+          </div>
           <StageTimeline strategy={recommended} scope={scope} />
           <ArgumentColumns strategy={recommended} scope={scope} />
         </Section>
@@ -415,6 +390,14 @@ function Journey({ scope, header }: LayoutProps) {
           className="print:break-before-page"
         >
           <ComparisonTable scope={scope} />
+          {strategiesInOrder(document)
+            .filter(({ recommended }) => !recommended)
+            .map((strategy, index) => (
+              <div key={index} className="flex flex-col gap-2 print:break-before-page">
+                <h4 className="font-display text-lead break-words">{strategy.title}</h4>
+                <StrategyDetails strategy={strategy} scope={scope} />
+              </div>
+            ))}
         </Section>
       )}
       <div className="grid gap-8 lg:grid-cols-2 print:break-before-page">
@@ -445,7 +428,6 @@ function Journey({ scope, header }: LayoutProps) {
         />
         <NextSteps scope={scope} />
       </section>
-      <ModelNotice words={words} />
     </>
   );
 }

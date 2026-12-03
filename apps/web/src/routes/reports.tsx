@@ -3,6 +3,7 @@ import {
   type FamilyReportListed,
   type FamilyReports,
   type ReportStyle,
+  reportLocales,
   reportStyles,
   routes,
 } from '@arca/api-contract/client';
@@ -13,51 +14,34 @@ import { useEffect, useState } from 'react';
 import {
   api,
   familyBriefQuery,
+  familyReportQuery,
   familyReportRequestQuery,
   familyReportsQuery,
-  sessionQuery,
 } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
 import { Page } from '../page.js';
 import { reach } from '../requests.js';
+import { reportsListSearch } from '../report/links.js';
+import { ReportSessionGate } from '../report/session-gate.js';
 import { requestView, startRefusal } from '../report/shape.js';
-
-export function reportsSearch(search: Record<string, unknown>): { write?: boolean } {
-  return search['write'] === true || search['write'] === 'true' ? { write: true } : {};
-}
+import { useDateFormat } from '../use-date-format.js';
 
 export const Route = createFileRoute('/reports')({
-  validateSearch: reportsSearch,
+  validateSearch: reportsListSearch,
   component: ReportsPage,
 });
 
 /** "Relatórios": the member's family reports, asking for a new one and following its writing. */
 function ReportsPage() {
   const words = useKnowledgeWords();
+  return <ReportSessionGate words={words}>{() => <ReportsList words={words} />}</ReportSessionGate>;
+}
+
+function ReportsList({ words }: { readonly words: KnowledgeWords }) {
   const { t } = words;
-  const session = useQuery(sessionQuery);
-  const confirmed = session.data?.confirmed === true;
-  const reports = useQuery({ ...familyReportsQuery, enabled: confirmed });
+  const reports = useQuery(familyReportsQuery);
   const title = t('reports.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('reports.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
-  }
-  if (!session.isSuccess) return <Page title={title} />;
-  if (!confirmed) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('session.unconfirmed')}</p>
-      </Page>
-    );
-  }
   if (reports.isError) {
     const noCase = reports.error instanceof ApiError && reports.error.status === 404;
     return (
@@ -172,6 +156,8 @@ function ReportList({
   readonly words: KnowledgeWords;
 }) {
   const { t } = words;
+  const dates = useDateFormat();
+  const writtenAt = (report: FamilyReportListed) => dates.format(new Date(report.writtenAt));
   return (
     <>
       <div className={`${cardClass} hidden overflow-x-auto md:block`}>
@@ -212,7 +198,7 @@ function ReportList({
                   </Link>
                 </td>
                 <td className="p-3">{t('reports.you')}</td>
-                <td className="p-3 whitespace-nowrap">{writtenAt(report, words)}</td>
+                <td className="p-3 whitespace-nowrap">{writtenAt(report)}</td>
                 <td className="p-3">{t('reports.style', { style: report.style })}</td>
                 <td className="p-3">
                   <Freshness report={report} words={words} />
@@ -236,7 +222,7 @@ function ReportList({
               {report.title}
             </Link>
             <p className="text-small text-muted">
-              {t('reports.byYouOn', { date: writtenAt(report, words) })}
+              {t('reports.byYouOn', { date: writtenAt(report) })}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Freshness report={report} words={words} />
@@ -246,12 +232,6 @@ function ReportList({
         ))}
       </ul>
     </>
-  );
-}
-
-function writtenAt(report: FamilyReportListed, words: KnowledgeWords): string {
-  return new Intl.DateTimeFormat(words.language, { dateStyle: 'medium' }).format(
-    new Date(report.writtenAt),
   );
 }
 
@@ -283,6 +263,9 @@ function DeleteReport({
   const [confirming, setConfirming] = useState(false);
   const remove = useMutation({
     mutationFn: () => reach(api.call(routes.deleteFamilyReport, { reportId: report.reportId })),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: familyReportQuery(report.reportId).queryKey });
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: familyReportsQuery.queryKey }),
   });
   if (!confirming) {
@@ -333,7 +316,11 @@ function DeleteReport({
   );
 }
 
-/** Asks for a report in a chosen style. */
+/** The report's language: the screen's, when reports are written in it. */
+function reportLocale(language: string): (typeof reportLocales)[number] {
+  return reportLocales.find((locale) => locale === language) ?? reportLocales[0];
+}
+
 function NewReport({
   words,
   atCap,
@@ -350,7 +337,8 @@ function NewReport({
   const brief = useQuery(familyBriefQuery);
   const [style, setStyle] = useState<ReportStyle>('dossier');
   const start = useMutation({
-    mutationFn: () => reach(api.call(routes.startFamilyReport, { style, locale: 'pt-BR' })),
+    mutationFn: () =>
+      reach(api.call(routes.startFamilyReport, { style, locale: reportLocale(words.language) })),
     onSuccess: ({ requestId }) => {
       void queryClient.invalidateQueries({ queryKey: familyReportsQuery.queryKey });
       onStarted(requestId);
@@ -419,11 +407,12 @@ function Writing({
   const queryClient = useQueryClient();
   const request = useQuery(familyReportRequestQuery(requestId));
   const view = request.data === undefined ? undefined : requestView(request.data);
+  const writtenId = view?.kind === 'written' ? view.reportId : undefined;
   useEffect(() => {
-    if (view?.kind !== 'written') return;
+    if (writtenId === undefined) return;
     void queryClient.invalidateQueries({ queryKey: familyReportsQuery.queryKey });
-    void navigate({ to: '/report', search: { id: view.reportId } });
-  }, [view, navigate, queryClient]);
+    void navigate({ to: '/report', search: { id: writtenId } });
+  }, [writtenId, navigate, queryClient]);
   if (request.isError) {
     return (
       <div className="flex flex-col gap-3">

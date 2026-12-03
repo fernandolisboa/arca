@@ -1,14 +1,14 @@
 import { ApiError, routes } from '@arca/api-contract/client';
 import { describe, expect, it } from 'vitest';
+import { stagesOf, writtenMoves } from '../src/plan/moves.js';
 import { UnreachableError } from '../src/requests.js';
+import { reportRouteSearch, reportsListSearch } from '../src/report/links.js';
 import {
   checklistLinks,
   eligibleMoves,
   peopleMoved,
-  planMoves,
   recommendedOf,
   requestView,
-  stagesOfStrategy,
   startRefusal,
   strategiesInOrder,
 } from '../src/report/shape.js';
@@ -29,9 +29,9 @@ describe('a family report on the screen', () => {
 
   it('groups a strategy’s moves by stage, first stage first', () => {
     expect(
-      stagesOfStrategy(recommended).map(({ stage, moves }) => [
+      stagesOf(recommended.moves).map(({ stage, moves }) => [
         stage,
-        moves.map(({ result }) => result.routeId),
+        moves.map(({ move }) => move.result.routeId),
       ]),
     ).toEqual([
       [1, ['pt-a']],
@@ -39,11 +39,14 @@ describe('a family report on the screen', () => {
     ]);
   });
 
-  it('counts the people a strategy moves, leaving out those a route does not cover', () => {
+  it('counts who a strategy moves, keeping apart those the engine could not settle', () => {
     const [alternative] = document.strategies;
     if (alternative === undefined) throw new Error('The fixture has two strategies');
-    expect(peopleMoved(recommended, document)).toEqual([people.ana, people.bruno, people.caio]);
-    expect(peopleMoved(alternative, document)).toEqual([people.bruno]);
+    expect(peopleMoved(recommended, document)).toEqual({
+      going: [people.ana, people.bruno],
+      maybe: [people.caio],
+    });
+    expect(peopleMoved(alternative, document)).toEqual({ going: [people.bruno], maybe: [] });
   });
 
   it('counts the moves the engine found eligible', () => {
@@ -51,7 +54,7 @@ describe('a family report on the screen', () => {
   });
 
   it('writes a strategy as the family plan takes it', () => {
-    expect(planMoves(recommended)).toEqual([
+    expect(writtenMoves(recommended.moves)).toEqual([
       { stage: 2, routeId: 'pt-b', principalId: people.ana, dependentIds: [people.caio] },
       {
         stage: 1,
@@ -106,5 +109,25 @@ describe('a report request', () => {
     [new Error('other'), 'other'],
   ])('words a refused start', (error, refusal) => {
     expect(startRefusal(error)).toBe(refusal);
+  });
+});
+
+describe('the report screens’ links', () => {
+  it.each([
+    [{ id: people.ana }, { id: people.ana }],
+    [{ id: 'not-an-id' }, { id: '' }],
+    [{ id: 7 }, { id: '' }],
+    [{}, { id: '' }],
+  ])('reads a report link %o', (search, read) => {
+    expect(reportRouteSearch(search)).toEqual(read);
+  });
+
+  it.each([
+    [{ write: true }, { write: true }],
+    [{ write: 'true' }, { write: true }],
+    [{ write: 'yes' }, {}],
+    [{}, {}],
+  ])('reads the list link %o', (search, read) => {
+    expect(reportsListSearch(search)).toEqual(read);
   });
 });

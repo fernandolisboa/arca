@@ -36,23 +36,55 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   const report = page.getByRole('article', { name: 'Relatório da família' });
   await expect(report).toBeVisible({ timeout: 90_000 });
   await expect(
-    report.getByText('Os argumentos foram escritos por uma IA', { exact: false }).first(),
+    report.getByText('foram escritos pelo Arca com IA', { exact: false }).first(),
   ).toBeVisible();
   await expect(report.getByText('A família quer se mudar junta.').first()).toBeVisible();
   await expect(report.getByText('Leitura do Arca').first()).toBeVisible();
 
-  // The reader switches the style without writing a new report.
-  await report.getByRole('button', { name: 'Dossiê' }).click();
-  await expect(report.getByRole('navigation', { name: 'Neste relatório' })).toBeVisible();
-  await report.getByRole('button', { name: 'Jornada' }).click();
+  // The reader switches the style without writing a new report, and each style passes its checks
+  // in a light and a dark theme.
+  const root = page.locator('html');
+  for (const [style, landmark] of [
+    ['Painel', report.getByRole('region', { name: 'Quem vai em cada etapa' })],
+    ['Dossiê', report.getByRole('navigation', { name: 'Neste relatório' })],
+    ['Jornada', report.getByRole('list', { name: 'O percurso da recomendada' })],
+  ] as const) {
+    await report.getByRole('button', { name: style }).click();
+    await expect(landmark).toBeVisible();
+    for (const mode of ['light', 'dark']) {
+      await root.evaluate((html, value) => {
+        html.dataset['theme'] = 'paper';
+        html.dataset['mode'] = value;
+      }, mode);
+      expect(await horizontalOverflow(page)).toBe(0);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+        .analyze();
+      expect(
+        violations.map(({ id: rule, nodes }) => [
+          style,
+          mode,
+          rule,
+          nodes.map((node) => node.target),
+        ]),
+      ).toEqual([]);
+    }
+  }
 
-  expect(await horizontalOverflow(page)).toBe(0);
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  expect(violations.map(({ id: rule, nodes }) => [rule, nodes.map((node) => node.target)])).toEqual(
-    [],
-  );
+  // Printing from a dark theme prints the theme's light colours, then puts the dark ones back.
+  await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  const ink = () =>
+    report
+      .getByRole('heading', { level: 2 })
+      .evaluate((heading) => getComputedStyle(heading).color);
+  expect(await ink()).toBe('rgb(26, 26, 29)');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({ media: 'screen' });
+  await expect(root).toHaveAttribute('data-mode', 'dark');
+  await root.evaluate((html) => {
+    html.dataset['mode'] = 'light';
+  });
 
   await report.getByRole('button', { name: 'Colocar no plano' }).first().click();
   await expect(
