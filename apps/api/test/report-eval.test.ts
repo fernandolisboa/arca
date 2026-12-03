@@ -126,6 +126,8 @@ describe('the report evaluation checks', () => {
     ['Quando chegar a Portugal, [P1] já é elegível ao D7.', true],
     ['A [P1] se enquadra no visto D7.', true],
     ['[P1] cumpre o requisito de idade.', true],
+    ['O status está pendente, e nada aqui afirma que [P1] se qualifica.', false],
+    ['[P1] não é elegível ao D7.', true],
     ['Pode valer conferir se um restaurante se enquadra no critério de atividade.', false],
     ['A nacionalidade brasileira já atende o requisito de base da rota.', true],
     ['Os requisitos são cumpridos por [P1].', true],

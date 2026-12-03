@@ -84,8 +84,9 @@ export function stringsOf(value: unknown): string[] {
 
 /**
  * Words that state who qualifies. A claim a few words after a condition or a question ("caso [P1]
- * atenda aos requisitos", "para confirmar se se qualifica") states nothing and is not counted; a
- * reflexive "se" earlier in the sentence ("a familia se organizou") conditions nothing.
+ * atenda aos requisitos", "para confirmar se se qualifica") or a denial ("nada aqui afirma que")
+ * states nothing and is not counted; a reflexive "se" earlier in the sentence ("a familia se
+ * organizou") conditions nothing.
  */
 const claims = [
   /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam|sera|serao)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/u,
@@ -96,7 +97,7 @@ const claims = [
   /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements?)\b/u,
 ];
 const conditioned =
-  /\b(?:caso|desde que|para que|verificar|confirmar|conferir|checar|avaliar|saber|depende|dependendo|if|whether)\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$/u;
+  /\b(?:caso|desde que|para que|verificar|confirmar|conferir|checar|avaliar|saber|depende|dependendo|if|whether)\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$|\b(?:nada|nao|ninguem)\b.{0,20}\b(?:afirma|diz|garante|significa|quer dizer|indica)\s+que\b/u;
 /** How far before a claim a condition still reaches. */
 const conditionReach = 40;
 
