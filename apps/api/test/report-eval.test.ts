@@ -126,6 +126,8 @@ describe('the report evaluation checks', () => {
     ['Quando chegar a Portugal, [P1] já é elegível ao D7.', true],
     ['A [P1] se enquadra no visto D7.', true],
     ['[P1] cumpre o requisito de idade.', true],
+    ['Pode valer conferir se um restaurante se enquadra no critério de atividade.', false],
+    ['A nacionalidade brasileira já atende o requisito de base da rota.', true],
     ['Os requisitos são cumpridos por [P1].', true],
   ])('finds a statement of who qualifies in "%s": %s', (text, found) => {
     expect(eligibilityClaims([text]).length > 0).toBe(found);

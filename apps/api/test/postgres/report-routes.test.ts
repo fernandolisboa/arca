@@ -238,7 +238,7 @@ describe('the family report (#564)', () => {
         [request.reportId],
       ),
     );
-    expect(stored.rows).toEqual([{ model: 'fake', prompt_version: 'report-1', dropped: 0 }]);
+    expect(stored.rows).toEqual([{ model: 'fake', prompt_version: 'report-2', dropped: 0 }]);
     expect(await count(`FROM knowledge.report_usage WHERE written AND calls = 1`)).toBeGreaterThan(
       0,
     );
