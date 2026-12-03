@@ -1,14 +1,19 @@
 import {
   calendarDateSchema,
   caseIntakeDraftSchema,
+  costTotalSchema,
+  originalTitleSchema,
+  shownRouteSchema,
+  shownSourcesSchema,
+  shownTitleSchema,
+  unitsMoneySchema,
+  shownRouteResultSchema,
   plainSourceSchema,
   tagSchema,
   countryCodeSchema,
-  decimalSchema,
   durationSchema,
   routeIdSchema,
   slugSchema,
-  sourceSchema,
   displayNameSchema,
   isNewReference,
   maxCaseMembers,
@@ -360,97 +365,10 @@ export const getCasePlayback = {
   response: { description: 'The case read back', schema: CasePlayback },
 } as const satisfies RouteDefinition<typeof CasePlayback>;
 
-const truth = z.union([z.boolean(), z.literal('unknown')]);
-const currency = z.string().regex(/^[A-Z]{3}$/);
-const unitsMoney = z.object({ amount: decimalSchema, currency });
-const sources = z.array(sourceSchema).max(50);
-const people = z.array(z.uuid()).max(maxCasePeople);
-/** A version's title, in the screen's language when it has a translation (ADR-0037). */
-const shownText = z.string().max(400);
-/** The version's own English title, given only when the shown one is a translation. */
-const originalText = z.string().max(200).nullable();
-const unitsRange = z.object({ min: unitsMoney.nullable(), max: unitsMoney.nullable() });
-/** A cost per currency, summed in code: what certainly applies, and what may on top. */
-export const CostTotal = z.object({ currency, certain: unitsRange, possibleExtra: unitsRange });
+export const CostTotal = costTotalSchema;
 
-/** One route for one principal, as `routeResult` in the domain lays it out (spec 0007, R6). */
-export const RouteResult = z.object({
-  routeId: routeIdSchema,
-  principalId: z.uuid(),
-  status: z.enum([
-    'unavailable',
-    'not_eligible',
-    'missing_information',
-    'needs_assessment',
-    'eligible',
-    'pending_activation',
-  ]),
-  /**
-   * The active version's title and country; null while no version is active. A title in the
-   * screen's language carries the version's own English beside it (ADR-0037).
-   */
-  route: z
-    .object({ title: shownText, original: originalText, country: countryCodeSchema })
-    .nullable(),
-  version: z
-    .object({ number: z.int().min(1), hash: z.string().regex(/^[0-9a-f]{64}$/) })
-    .nullable(),
-  stale: z.boolean(),
-  newerProposedVersion: z.object({ number: z.int().min(1), from: calendarDateSchema }).nullable(),
-  dependents: people,
-  possibleDependents: people,
-  unitOpen: z.boolean(),
-  requirements: z
-    .array(
-      z.object({
-        id: z.string(),
-        title: shownText,
-        original: originalText,
-        result: truth,
-        sources,
-      }),
-    )
-    .max(50),
-  assessments: z
-    .array(z.object({ id: z.string(), title: shownText, original: originalText, sources }))
-    .max(20),
-  costs: z
-    .array(
-      z.object({
-        costId: z.string(),
-        title: shownText,
-        original: originalText,
-        appliesTo: z.enum(['principal', 'each_dependent', 'unit']),
-        personId: z.uuid().nullable(),
-        applies: truth,
-        min: unitsMoney.nullable(),
-        max: unitsMoney.nullable(),
-        sources,
-      }),
-    )
-    // Up to 50 costs a version, each charged once per person at most.
-    .max(50 * maxCasePeople),
-  durations: z
-    .array(
-      z.object({
-        id: z.string(),
-        title: shownText,
-        original: originalText,
-        min: durationSchema,
-        max: durationSchema,
-        sources,
-      }),
-    )
-    .max(20),
-  /** The cost per currency, summed in code: what certainly applies, and what may on top. */
-  totals: z.array(CostTotal).max(50),
-  /** The sources of a closed version's closure, which the screen cites with "Rota encerrada". */
-  closureSources: sources,
-  /** Rates the exchange table lacks; no one in the family can answer them. */
-  missingRates: z.array(z.object({ from: currency, to: currency })).max(50),
-  /** Reference dates the version reads that the case does not set yet. */
-  missingDates: z.array(z.string().max(96)).max(20),
-});
+/** One route for one principal, as `shownRouteResult` in the domain lays it out (spec 0007, R6). */
+export const RouteResult = shownRouteResultSchema(z.uuid());
 export type RouteResult = z.infer<typeof RouteResult>;
 
 export const CaseEvaluations = z.object({
@@ -491,7 +409,7 @@ export const DocumentGuideView = z.object({
     .max(2000)
     .nullable(),
   /** In the issuing country's currency, as units. */
-  cost: z.object({ min: unitsMoney, max: unitsMoney }).nullable(),
+  cost: z.object({ min: unitsMoneySchema, max: unitsMoneySchema }).nullable(),
   leadTime: z
     .object({ min: durationSchema, max: durationSchema, businessDays: z.boolean() })
     .nullable(),
@@ -512,8 +430,8 @@ export type ChecklistMarkView = z.infer<typeof ChecklistMarkView>;
 /** One document a route version asks for, as it reads for one person or for the unit. */
 export const DocumentItemView = z.object({
   documentId: slugSchema,
-  title: shownText,
-  original: originalText,
+  title: shownTitleSchema,
+  original: originalTitleSchema,
   /** The open document kind the guides share, such as `birth_certificate`. */
   kind: tagSchema,
   /** `unknown` when its condition reads a fact the viewer's case lacks: "may apply". */
@@ -522,9 +440,9 @@ export const DocumentItemView = z.object({
   apostille: z.boolean().nullable(),
   translation: tagSchema.nullable(),
   validity: durationSchema.nullable(),
-  note: shownText.nullable(),
-  noteOriginal: originalText,
-  sources,
+  note: shownTitleSchema.nullable(),
+  noteOriginal: originalTitleSchema,
+  sources: shownSourcesSchema,
   /** For an item that may apply, the questions that would settle it. */
   dependsOn,
   /** Empty when no guide covers the kind for the person's citizenships. */
@@ -558,8 +476,8 @@ const NoLongerAsked = z
       personId: z.uuid(),
       documentId: slugSchema,
       /** From the newest earlier version that listed it; null when none did. */
-      title: shownText.nullable(),
-      original: originalText,
+      title: shownTitleSchema.nullable(),
+      original: originalTitleSchema,
       /** The viewer keeps the person, so may take the mark off. */
       editable: z.boolean(),
       mark: ChecklistMarkView,
@@ -572,9 +490,7 @@ export const RouteDocuments = z.object({
   principalId: z.uuid(),
   /** The version in effect: active, waiting for activation (ADR-0014), or none. */
   status: z.enum(['active', 'pending_activation', 'unavailable']),
-  route: z
-    .object({ title: shownText, original: originalText, country: countryCodeSchema })
-    .nullable(),
+  route: shownRouteSchema,
   version: z.object({ number: z.int().min(1) }).nullable(),
   newerProposedVersion: z.object({ number: z.int().min(1), from: calendarDateSchema }).nullable(),
   /**

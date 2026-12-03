@@ -38,15 +38,25 @@ export function validPlan(moves: readonly PlanMove[], bounds: PlanBounds): boole
   if (moves.some((move, at) => moves.findIndex((other) => sameApplication(move, other)) !== at)) {
     return false;
   }
-  return moves.every(
-    ({ stage, routeId, principalId, dependentIds }) =>
-      Number.isInteger(stage) &&
-      stage >= 1 &&
-      stage <= maxPlanStages &&
-      bounds.routeIds.has(routeId) &&
-      bounds.members.has(principalId) &&
-      new Set(dependentIds).size === dependentIds.length &&
-      dependentIds.every((id) => id !== principalId && bounds.people.has(id)),
+  return moves.every((move) => validMove(move, bounds));
+}
+
+/**
+ * Whether one move names what the case and the catalog hold: a member as principal, other people
+ * of the case as dependents, each once, a known route and a stage in range.
+ */
+export function validMove(
+  { stage, routeId, principalId, dependentIds }: PlanMove,
+  bounds: PlanBounds,
+): boolean {
+  return (
+    Number.isInteger(stage) &&
+    stage >= 1 &&
+    stage <= maxPlanStages &&
+    bounds.routeIds.has(routeId) &&
+    bounds.members.has(principalId) &&
+    new Set(dependentIds).size === dependentIds.length &&
+    dependentIds.every((id) => id !== principalId && bounds.people.has(id))
   );
 }
 

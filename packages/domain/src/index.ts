@@ -209,6 +209,7 @@ export {
   type UnitsMoney,
   type UnitsRange,
   bestRouteStatus,
+  bornOnOf,
   decisiveQuestions,
   questionForFact,
   routeResult,
@@ -228,8 +229,55 @@ export {
   maxPlanMoves,
   maxPlanStages,
   sameApplication,
+  validMove,
   validPlan,
 } from './plan/family-plan.js';
+export {
+  type ReportBounds,
+  type ReportInput,
+  type ReportInputArguments,
+  type ReportRequest,
+  reportInput,
+} from './report/input.js';
+export {
+  type CheckedReply,
+  type CheckedStrategy,
+  type ReplyArgument,
+  type ReplyCheck,
+  type ReplyFailure,
+  type ReportReply,
+  checkReply,
+  reportReplySchema,
+} from './report/reply.js';
+export {
+  type MoveFingerprint,
+  type ReportDocument,
+  type ReportDocumentArguments,
+  type ReportStyle,
+  type TodaysCase,
+  type WrittenReport,
+  moveFingerprintSchema,
+  reportDocument,
+  reportDocumentSchema,
+  reportOutOfDate,
+  reportStyleSchema,
+  reportStyles,
+} from './report/document.js';
+export {
+  type RouteTexts,
+  type ShowSettings,
+  type ShownRouteResult,
+  costTotalSchema,
+  originalTitleSchema,
+  routeStatuses,
+  shownRouteResult,
+  shownRouteResultSchema,
+  shownRouteSchema,
+  shownSourcesSchema,
+  shownTitleSchema,
+  translatedTitle,
+  unitsMoneySchema,
+} from './case/shown-result.js';
 export { type CheckIssue, type PinnedClassifications } from './rules/check.js';
 export {
   type OfficialHosts,
@@ -354,6 +402,7 @@ export {
   type EvaluationStatus,
   type RequirementResult,
   type RouteEvaluation,
+  activeEntryAt,
   evaluateRoute,
   evaluateVersion,
   evaluateVersionTraced,

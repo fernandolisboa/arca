@@ -281,6 +281,19 @@ export const expressionSchema: z.ZodType<Expression> = z.lazy(() =>
   ]),
 );
 
+/** Whether an expression reads the case's facts, so its value may restate a person's data. */
+export function readsCase(expression: Expression): boolean {
+  return (
+    expression.op === 'fact' ||
+    expression.op === 'sum' ||
+    expression.op === 'covers' ||
+    expression.op === 'count' ||
+    expression.op === 'some' ||
+    expression.op === 'every' ||
+    childrenOf(expression).some(readsCase)
+  );
+}
+
 /** The direct children of an expression node. */
 export function childrenOf(expression: Expression): readonly Expression[] {
   switch (expression.op) {

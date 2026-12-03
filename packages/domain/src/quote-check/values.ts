@@ -70,7 +70,7 @@ export function figureBounds(
  * cannot be read that way: the decimal mark comes once and last, and every group before it after
  * the first has three digits.
  */
-function readToken(token: string, decimal: '.' | ',' | undefined): string | undefined {
+export function readToken(token: string, decimal: '.' | ',' | undefined): string | undefined {
   const parts = token.split(/([.,\s\u00a0\u2009\u202f'])/u);
   const digits = parts.filter((_, index) => index % 2 === 0);
   const separators = parts.filter((_, index) => index % 2 === 1);
@@ -93,6 +93,24 @@ function readToken(token: string, decimal: '.' | ',' | undefined): string | unde
   const whole = `${first}${groups.join('')}`;
   return canonicalNumber(fraction === '' ? whole : `${whole}.${fraction}`);
 }
+
+/**
+ * Each figure a text writes, as `numbersIn` cuts it: digits with dot, comma, space or apostrophe
+ * groups, where it starts and ends, and the pieces it is read as when the whole run reads as no
+ * one number ("18 21").
+ */
+export function figureTokens(
+  text: string,
+): { readonly token: string; readonly start: number; readonly end: number }[] {
+  return [...halfWidthDigits(text).matchAll(numberToken)].map((match) => ({
+    token: match[0],
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
+/** The pieces of a run of figures that reads as no one number, split at its spaces. */
+export const figurePieces = (token: string): string[] => token.split(spaceRun);
 
 const readings = (token: string) =>
   (['.', ',', undefined] as const)

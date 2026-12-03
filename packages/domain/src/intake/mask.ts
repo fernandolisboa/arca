@@ -23,6 +23,16 @@ export interface NamedPerson {
 }
 
 export const sharedNamePlaceholder = '[nome]';
+
+/** A known person's placeholder, `[P1]`, `[P2]` … in the order given. */
+export const placeholderPattern = /\[P[0-9]{1,3}\]/u;
+/** Every placeholder in a text. */
+export const anyPlaceholder = new RegExp(placeholderPattern.source, 'gu');
+
+/** Each person's placeholder, in the order given: what a model reads in place of their name. */
+export function personPlaceholders(ids: readonly string[]): ReadonlyMap<string, string> {
+  return new Map(ids.map((id, index) => [id, `[P${String(index + 1)}]`]));
+}
 export const numberPlaceholder = '[número]';
 export const emailPlaceholder = '[e-mail]';
 
@@ -248,7 +258,7 @@ export function maskIntakeText(
   people: readonly NamedPerson[],
   writerId?: string,
 ): MaskedIntakeText {
-  const placeholders = new Map(people.map(({ id }, index) => [id, `[P${String(index + 1)}]`]));
+  const placeholders = personPlaceholders(people.map(({ id }) => id));
   const placeholderOf = (id: string) => placeholders.get(id) ?? sharedNamePlaceholder;
   // NFKC turns full-width digits and non-breaking spaces into the plain ones the patterns read;
   // brackets the member typed become parentheses, so the text cannot fake a placeholder.

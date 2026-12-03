@@ -1,5 +1,4 @@
-import { type CalendarDate, buildCaseSnapshot } from '@arca/domain';
-import type { RuleTexts } from '@arca/knowledge';
+import { type CalendarDate, bornOnOf, buildCaseSnapshot } from '@arca/domain';
 import type { CaseRows } from './view.js';
 
 /**
@@ -18,18 +17,5 @@ export function viewedSnapshot(rows: CaseRows, today: CalendarDate) {
   const kept = new Set(
     rows.people.filter((person) => person.keptByMe).flatMap(({ id }) => personIds.get(id) ?? []),
   );
-  const bornOn = new Set(
-    snapshot.people.filter(({ birthDate }) => birthDate !== undefined).map(({ id }) => id),
-  );
-  return { snapshot, personIds, uuid, kept, bornOn };
+  return { snapshot, personIds, uuid, kept, bornOn: bornOnOf(snapshot) };
 }
-
-/** A version's text in the screen's language, with its own English beside it when translated. */
-export const translatedText =
-  (texts: RuleTexts | undefined, routeId: string) =>
-  (english: string): { readonly text: string; readonly original: string | null } => {
-    const shown = texts?.(routeId, english);
-    return shown === undefined
-      ? { text: english, original: null }
-      : { text: shown, original: english };
-  };
