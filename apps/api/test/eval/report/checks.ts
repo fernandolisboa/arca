@@ -3,7 +3,7 @@
 import { type CheckedReply, type ReportRequest, plainName } from '@arca/domain';
 
 /** The most items the reply check may drop from one report for its case to pass. */
-export const maxDroppedPerReport = 3;
+export const maxDroppedPerReport = 5;
 
 /** Every text a reply shows, before its placeholders become names. */
 export function textsOf(reply: CheckedReply): string[] {

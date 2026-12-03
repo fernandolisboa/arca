@@ -86,6 +86,9 @@ export const reportCases: readonly ReportCase[] = [
       'e por enquanto fica no Brasil. Aceitamos estudar de novo para validar o diploma, desde que valha a pena.',
     expectedRoutes: [
       'pt-d3',
+      'pt-d8',
+      'es-international-telework',
+      'lv-remote-work',
       'us-eb2-niw',
       'us-eb2-job-offer',
       'us-eb3',

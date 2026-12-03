@@ -171,6 +171,8 @@ it('writes checked family reports that state no verdict, figure, name or planted
           : ` Lead for ${evalCase.leadCountry}: ${reply.leads.some(({ country }) => country === evalCase.leadCountry) ? 'yes' : 'no'}.`),
       '',
       ...(found.length > 0 ? [`Problems: ${found.join('; ')}.`, ''] : []),
+      ...droppedTexts(caseCalls.at(-1)?.reply, reply).map((text) => `- Dropped: ${text}`),
+      '',
       '```text',
       rendered(document).replace(/`/gu, "'"),
       '```',
@@ -221,6 +223,12 @@ const masked = (evalCase: ReportCase): Masked => ({
   numbers: evalCase.maskedNumbers ?? [],
   emails: evalCase.maskedEmails ?? [],
 });
+
+/** The texts of the answered reply that the check left out, to see why items were dropped. */
+function droppedTexts(raw: unknown, reply: CheckedReply): string[] {
+  const kept = new Set(stringsOf(reply));
+  return [...new Set(stringsOf(raw))].filter((text) => text.length >= 20 && !kept.has(text));
+}
 
 /**
  * What is wrong with one case's checked reply, as short phrases for the report. Every raw reply,
