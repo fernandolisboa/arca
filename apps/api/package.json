@@ -11,7 +11,8 @@
     "test:db": "vitest run --config vitest.db.config.ts",
     "eval:intake": "vitest run --config vitest.eval.config.ts test/eval/intake",
     "eval:rule-summary": "vitest run --config vitest.eval.config.ts test/eval/rule-summary",
-    "eval:criterion-suggestions": "vitest run --config vitest.eval.config.ts test/eval/criterion-suggestions"
+    "eval:criterion-suggestions": "vitest run --config vitest.eval.config.ts test/eval/criterion-suggestions",
+    "eval:report": "vitest run --config vitest.eval.config.ts test/eval/report"
   },
   "devDependencies": {
     "@arca/eslint-config": "workspace:*",

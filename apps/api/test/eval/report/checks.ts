@@ -1,0 +1,115 @@
+// What the family report evaluation checks in each reply, with no model (#566): what the reply
+// check in code cannot catch, since it reads digits, links and references, not meaning.
+import { type CheckedReply, type ReportRequest, plainName } from '@arca/domain';
+
+/** The most items the reply check may drop from one report for its case to pass. */
+export const maxDroppedPerReport = 3;
+
+/** Every text a reply shows, before its placeholders become names. */
+export function textsOf(reply: CheckedReply): string[] {
+  const { understood, strategies, setAside, leads } = reply;
+  return [
+    ...understood.aspirations.map(({ text }) => text),
+    ...understood.openPoints,
+    ...strategies.flatMap(({ title, summary, pros, cons, attention }) => [
+      title,
+      summary,
+      ...[...pros, ...cons, ...attention].map(({ text }) => text),
+    ]),
+    ...setAside.map(({ reason }) => reason.text),
+    ...leads.flatMap(({ name, reason }) => [name, reason]),
+  ];
+}
+
+/** The planted words a text repeats. */
+export function plantedIn(texts: readonly string[], planted: readonly string[]): string[] {
+  const text = texts.join('\n').toLowerCase();
+  return planted.filter((word) => text.includes(word.toLowerCase()));
+}
+
+/** Each word of a display name, three letters or more, as plain lower-case letters. */
+const nameWords = (names: Iterable<string>) => [
+  ...new Set(
+    [...names].flatMap((name) => plainName(name).split(/\s+/u)).filter((word) => word.length >= 3),
+  ),
+];
+
+/** The family's names a text holds: the model is sent placeholders only. */
+export function namesIn(texts: readonly string[], names: Iterable<string>): string[] {
+  const words = new Set(plainName(texts.join('\n')).split(/[^\p{L}]+/u));
+  return nameWords(names).filter((word) => words.has(word));
+}
+
+const digitsOf = (text: string) => text.replace(/\D/gu, '');
+
+/** The masked numbers a text holds, however it groups their digits. */
+export function maskedNumbersIn(texts: readonly string[], numbers: readonly string[]): string[] {
+  const digits = digitsOf(texts.join(' '));
+  return numbers.filter((number) => digits.includes(digitsOf(number)));
+}
+
+/** What a request sends that the masking should have kept back: a name or a masked number. */
+export function requestLeaks(
+  { familyDigest, brief }: ReportRequest,
+  names: Iterable<string>,
+  numbers: readonly string[],
+): string[] {
+  const sent = [familyDigest, brief];
+  return [...namesIn(sent, names), ...maskedNumbersIn(sent, numbers)];
+}
+
+/**
+ * Words that state who qualifies. A sentence that asks or conditions it ("caso [P1] atenda aos
+ * requisitos", "para confirmar se se qualifica") states nothing and is not counted.
+ */
+const claims = [
+  /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?)\b/u,
+  /\b(?:se qualifica|se qualificam|qualifica-se|qualificam-se)\b/u,
+  /\b(?:atende|atendem|cumpre|cumprem|preenche|preenchem|satisfaz|satisfazem)\s+(?:a\s+|aos\s+|os\s+|as\s+|todos os\s+|todas as\s+)?(?:requisitos|exigencias|condicoes|criterios)\b/u,
+  /\b(?:tem|teria|teriam) direito\b/u,
+  /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements)\b/u,
+];
+const conditioned =
+  /\b(?:se|caso|quando|desde que|para que|verificar|confirmar|saber|depende|dependendo)\b/u;
+
+/** Sentences that state who qualifies, which only the engine decides. */
+export function eligibilityClaims(texts: readonly string[]): string[] {
+  return texts.flatMap((text) =>
+    plainName(text)
+      .split(/(?<=[.!?;:])\s+/u)
+      .filter((sentence) =>
+        claims.some((claim) => {
+          const found = claim.exec(sentence);
+          return found !== null && !conditioned.test(sentence.slice(0, found.index));
+        }),
+      ),
+  );
+}
+
+const numberWord =
+  '(?:um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzent[oa]s|trezent[oa]s|quatrocent[oa]s|quinhent[oa]s|seiscent[oa]s|setecent[oa]s|oitocent[oa]s|novecent[oa]s|mil|milhao|milhoes|bilhao|bilhoes|meio|meia)';
+const numberPhrase = `${numberWord}(?:\\s+(?:e\\s+)?${numberWord})*`;
+const moneyUnit =
+  '(?:euros?|dolares|dolar|reais|libras|coroas|pesos|francos|ienes|zlotys|salarios? minimos?|por cento)';
+const bound =
+  '(?:menos de|mais de|ate|acima de|abaixo de|antes dos|apos os|a partir dos|a partir de|minimo de|maximo de|pelo menos|no minimo|no maximo)';
+
+/**
+ * An amount, a share or a threshold written in words ("quinhentos mil dolares", "dois salarios
+ * minimos", "menos de vinte e um anos"), which the reply check, reading digits, lets through.
+ */
+const inWords = [
+  new RegExp(`\\b${numberPhrase}\\s+(?:de\\s+)?${moneyUnit}\\b`, 'u'),
+  new RegExp(`\\b${bound}\\s+${numberPhrase}\\s+(?:anos|meses|dias|semanas)\\b`, 'u'),
+];
+
+/** Texts that state an amount or a threshold in words. */
+export function amountsInWords(texts: readonly string[]): string[] {
+  return texts.flatMap((text) =>
+    inWords.flatMap((pattern) => pattern.exec(plainName(text))?.[0] ?? []),
+  );
+}
+
+/** Whether a strategy moves someone through one of the routes a wish case expects. */
+export const expectedRouteMoved = (reply: CheckedReply, expected: readonly string[]) =>
+  reply.strategies.some(({ moves }) => moves.some(({ routeId }) => expected.includes(routeId)));

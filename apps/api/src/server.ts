@@ -377,7 +377,7 @@ const intake =
 
 /**
  * Family reports (#564): asked for and read here, written by the workflow. Whether this deployment
- * writes any follows the strategist it would get; production has none until #566.
+ * writes any follows the strategist it would get.
  */
 const reportsWritten =
   strategistFor(
