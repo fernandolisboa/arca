@@ -247,6 +247,7 @@ export {
   type ReplyFailure,
   type ReportReply,
   checkReply,
+  maxPlaceholdersPerText,
   reportReplySchema,
 } from './report/reply.js';
 export {
