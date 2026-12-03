@@ -53,6 +53,11 @@ import {
   planRoutes,
   FamilyBrief,
   briefRoutes,
+  FamilyReport,
+  FamilyReportRequestState,
+  FamilyReports,
+  StartedFamilyReport,
+  reportRoutes,
   adminRoutes,
   caseRoutes,
   comparisonRoutes,
@@ -112,6 +117,7 @@ import {
   caseLimits,
   deviceLimits,
   intakeLimits,
+  reportLimits,
   correctionRequestLimits,
   aiSettingsLimits,
   updateRequestLimits,
@@ -144,6 +150,7 @@ import type { NotificationChannels } from './notification/channels.js';
 import { isP256PublicKey } from './notification/push.js';
 import type { CaseFiles, CaseWritten } from './case/case-files.js';
 import type { CaseIntake } from './case/intake.js';
+import type { FamilyReportsService } from './report/family-reports.js';
 import {
   type DecisionKind,
   type DecisionSubject,
@@ -247,6 +254,12 @@ export interface AppDependencies {
    * route answers 503 `intake_unavailable` and the guided questions keep working.
    */
   readonly intake?: CaseIntake;
+  /**
+   * The member's family reports (#564); absent, their routes answer 401. `writes` is false where
+   * no report writer is configured, as in production until its evaluation passes: asking for a
+   * report then answers 503 `report_unavailable`, and stored reports still read.
+   */
+  readonly familyReports?: { readonly service: FamilyReportsService; readonly writes: boolean };
   /** Decisions on route versions (spec 0007, R7); absent, their routes answer 401. */
   readonly knowledge?: KnowledgeDecisions;
   /**
@@ -387,6 +400,10 @@ export type ErrorCode =
   | 'summary_timeout'
   | 'summary_unavailable'
   | 'summary_failed'
+  | 'report_live'
+  | 'report_cap'
+  | 'report_unavailable'
+  | 'report_not_started'
   | 'internal_error';
 
 /** The session a request is signed in with, and what its account's passkeys say about it. */
@@ -509,6 +526,7 @@ export function createApp({
   documents,
   cases,
   intake,
+  familyReports,
   knowledge,
   admins,
   knowledgeVersions,
@@ -1343,6 +1361,7 @@ export function createApp({
       | 'comparison'
       | 'plan'
       | 'reports'
+      | 'familyReports'
       | false,
   ) => {
     const current = await signedIn(c);
@@ -1560,6 +1579,66 @@ export function createApp({
     briefRoutes.deleteFamilyBrief.body.parse(await c.req.json());
     const brief = await account.cases.deleteBrief(account.current.accountId);
     return brief === null ? fail(c, 'not_found', 404) : c.json(FamilyBrief.parse(brief), 200);
+  });
+  /** A member's family reports (#564): the case account's checks, then the reports service. */
+  const reportAccount = async (c: Context<AppEnv>, counted: 'write' | 'familyReports' | false) => {
+    const account = await caseAccount(c, counted);
+    if (account.refused !== undefined) return { refused: account.refused };
+    if (familyReports === undefined) return { refused: unauthorized(c) };
+    return { current: account.current, reports: familyReports };
+  };
+  const reportStartRefusals = {
+    not_found: 404,
+    report_live: 409,
+    report_cap: 409,
+    not_started: 503,
+  } as const;
+  v1.openapi(openApiRoutes.startFamilyReport, async (c) => {
+    // The daily limit counts a start once the body parsed, below.
+    const account = await reportAccount(c, false);
+    if ('refused' in account) return account.refused;
+    const request = reportRoutes.startFamilyReport.body.parse(await c.req.json());
+    if (!account.reports.writes || authLimits === undefined) {
+      return fail(c, 'report_unavailable', 503);
+    }
+    const limited = await overLimit(c, authLimits, reportLimits.day, account.current.accountId);
+    if (limited !== undefined) return limited;
+    const outcome = await account.reports.service.start(account.current.accountId, request);
+    if (typeof outcome === 'object') return c.json(StartedFamilyReport.parse(outcome), 200);
+    return fail(
+      c,
+      outcome === 'not_started' ? 'report_not_started' : outcome,
+      reportStartRefusals[outcome],
+    );
+  });
+  v1.openapi(openApiRoutes.getFamilyReportRequest, async (c) => {
+    const account = await reportAccount(c, 'familyReports');
+    if ('refused' in account) return account.refused;
+    const { requestId } = reportRoutes.getFamilyReportRequest.query.parse(c.req.query());
+    const state = await account.reports.service.request(account.current.accountId, requestId);
+    return state === null
+      ? fail(c, 'not_found', 404)
+      : c.json(FamilyReportRequestState.parse(state), 200);
+  });
+  v1.openapi(openApiRoutes.listFamilyReports, async (c) => {
+    const account = await reportAccount(c, 'familyReports');
+    if ('refused' in account) return account.refused;
+    const reports = await account.reports.service.list(account.current.accountId);
+    return reports === null ? fail(c, 'not_found', 404) : c.json(FamilyReports.parse(reports), 200);
+  });
+  v1.openapi(openApiRoutes.getFamilyReport, async (c) => {
+    const account = await reportAccount(c, 'familyReports');
+    if ('refused' in account) return account.refused;
+    const { reportId } = reportRoutes.getFamilyReport.query.parse(c.req.query());
+    const report = await account.reports.service.read(account.current.accountId, reportId);
+    return report === null ? fail(c, 'not_found', 404) : c.json(FamilyReport.parse(report), 200);
+  });
+  v1.openapi(openApiRoutes.deleteFamilyReport, async (c) => {
+    const account = await reportAccount(c, 'write');
+    if ('refused' in account) return account.refused;
+    const { reportId } = reportRoutes.deleteFamilyReport.body.parse(await c.req.json());
+    const outcome = await account.reports.service.delete(account.current.accountId, reportId);
+    return outcome === 'deleted' ? c.json({}, 200) : fail(c, 'not_found', 404);
   });
   v1.openapi(openApiRoutes.getDepartureChecklists, async (c) => {
     if ((await signedIn(c)) === null) return unauthorized(c);

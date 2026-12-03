@@ -1,6 +1,6 @@
 # ADR-0009: Background jobs with Vercel Workflows, with verified data guarantees
 
-- Status: Accepted; a route ID and a version number join the workflow argument kinds for the independent check ([ADR-0027](0027-admins-and-the-checked-batch-activation.md)); an update request's ID joins the workflow argument kinds ([ADR-0031](0031-rule-updates-on-request.md))
+- Status: Accepted; a route ID and a version number join the workflow argument kinds for the independent check ([ADR-0027](0027-admins-and-the-checked-batch-activation.md)); an update request's ID joins the workflow argument kinds ([ADR-0031](0031-rule-updates-on-request.md)); a family report request's ID joins them, and its step reads the case through `app_api` under the requester's identity after `app_jobs` looks up whose request it is ([#564](https://github.com/fernandolisboa/arca/issues/564), [ADR-0043](0043-family-brief-is-kept.md))
 - Date: 2026-11-01
 - Supersedes: [ADR-0007](0007-background-jobs.md)
 - Amends: [ADR-0008](0008-database-security-and-environments.md), "Backups and deletion" (workflow run data)

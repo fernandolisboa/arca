@@ -1,6 +1,6 @@
 # ADR-0043: The family brief is kept, private to its writer
 
-- Status: Accepted
+- Status: Accepted; extended 2026-12-03 by [#564](https://github.com/fernandolisboa/arca/issues/564) (the family report, the second call that reads the brief)
 - Date: 2026-12-02
 - Amends: [ADR-0023](0023-free-text-intake-sends-the-writers-own-words.md) ("Arca keeps nothing of the text", for the brief only), [spec 0008](../specs/0008-free-text-intake.md) (the intake screen becomes the brief's editor), [ADR-0021](0021-stay-on-vercel-and-neon.md) (a number a member types into the brief is stored as typed)
 - Spec: [#560](https://github.com/fernandolisboa/arca/issues/560), ticket [#562](https://github.com/fernandolisboa/arca/issues/562)
@@ -23,6 +23,16 @@ On 2026-12-02 the owner said the open text, where a member tells Arca about the 
 - A document or account number the member types is stored as typed, not in the encrypted fields that hold such numbers elsewhere; the screen asks the member not to write any, and every copy that leaves Arca is masked. Accepted for a text its writer alone reads and deletes. A deleted brief stays in Neon's restore window until it ends.
 - A text that may name people and describe other adults and children now stays in the database while its writer keeps it. Private to the writer, erased with the account and in the export, this is accepted for a one-family app; SECURITY.md records it.
 - The family report ([#564](https://github.com/fernandolisboa/arca/issues/564)) reads the same row, as a second model call that reads it on the writer's request.
+
+## The family report, the second call (#564)
+
+Added 2026-12-03. A member asks for a report in a style (dossier, dashboard or journey); Arca writes it in the background and keeps it, private to its author like the brief.
+
+- **What the model receives, and nothing else.** One `ReportRequest`: the catalog digest (every active route's ID, country, title, tags and the IDs and titles of its items: public rule data); the family digest (people as placeholders such as `[P1]`, with their role relative to the author, age, citizenships, residence, education level, occupation labels and whether they are in the planning; relationships; for each route and principal the engine's status, each requirement's result, who it covers and could cover; cost totals and duration bounds; the open questions; the family plan); the author's brief, masked as ADR-0023 describes; and the locale. No name, document or account number, date of birth, amount of an asset or income, account or case ID, and no other member's brief. The Claude adapter's test pins the exact request.
+- **Who reads what.** The request carries only the request ID into the workflow ([ADR-0009](0009-background-jobs-guarantees.md)). Its single step, never retried, reads which account the request belongs to through `app_jobs`, which sees only a request's ID and account, and then reads the case, the plan and the brief through `app_api` under that account's identity, so the step sees exactly what the author sees and no more. An unparsable reply is asked for once more; the reply is checked in code (routes, people, numbers) before a report is stored.
+- **One live request per account, at most 30 reports per author, 5 a day.** A request with no end after 15 minutes reads as stalled and blocks nothing. A report and its request are readable and deletable by their author alone, admins included; nobody changes a report. Leaving the case deletes both; they are in the registry, the export, erasure and RETENTION.md.
+- **Logs and audit.** Nothing of the brief, the digests or the reply is logged; the audit event says only that a report was written or deleted, with its ID and counts. The admin's cost view reads `knowledge.report_usage`, which holds the model, prompt version, token counts and whether a report came out, with no account and no case.
+- **Out of date.** A report keeps the brief's update time and each move's fingerprint; it reads as out of date when the brief changed or a move's route or people no longer match today's evaluation.
 
 ## Alternatives considered
 

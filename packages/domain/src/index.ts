@@ -257,6 +257,7 @@ export {
   type TodaysCase,
   type WrittenReport,
   moveFingerprintSchema,
+  maxReportsPerAuthor,
   reportDocument,
   reportDocumentSchema,
   reportOutOfDate,

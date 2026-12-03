@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RouteDefinition } from './index.js';
+import { ModelCost } from './update-requests.js';
 
 /*
  * Configurações › IA (ADR-0031): an admin sees which provider keys are set and chooses each
@@ -11,7 +12,7 @@ export const aiProviders = ['anthropic', 'typesafe'] as const;
 export const AiProvider = z.enum(aiProviders);
 export type AiProvider = z.infer<typeof AiProvider>;
 
-export const aiStages = ['research', 'validation', 'correction'] as const;
+export const aiStages = ['research', 'validation', 'correction', 'report'] as const;
 export const AiStage = z.enum(aiStages);
 export type AiStage = z.infer<typeof AiStage>;
 
@@ -43,7 +44,8 @@ const claudeStage = {
 
 /**
  * The reviewed list settings offer: research and correction on Claude at high effort, validation
- * on TypeSafe's Jev, a different model by construction (spec #455, amendment of 2026-11-16).
+ * on TypeSafe's Jev, a different model by construction (spec #455, amendment of 2026-11-16), and
+ * the family report on Claude at medium effort.
  */
 export const aiStageOptions = {
   research: claudeStage,
@@ -55,6 +57,11 @@ export const aiStageOptions = {
     defaultEffort: null,
   },
   correction: claudeStage,
+  /**
+   * The family report (ticket #564): a strong model, as CLAUDE.md routes strategy and writing, at
+   * medium effort, since the reply is checked in code and long thinking costs output tokens.
+   */
+  report: { ...claudeStage, defaultEffort: 'medium' },
 } as const satisfies Record<AiStage, AiStageOptions>;
 
 /** Whether the reviewed list offers this model and effort for the stage. */
@@ -106,6 +113,20 @@ export const AiSettings = z.object({
   keysOff: z.boolean(),
   keys: z.array(AiKeyState),
   stages: z.array(AiStageState),
+  /** The newest family reports' model calls, written or failed, with what they cost (#564). */
+  reportCosts: z.array(
+    z.object({
+      at: z.iso.datetime({ offset: true }),
+      model: z.string(),
+      /** Whether the calls ended in a stored report. */
+      written: z.boolean(),
+      calls: z.int().min(1),
+      inputTokens: z.int().min(0).nullable(),
+      outputTokens: z.int().min(0).nullable(),
+      cacheReadTokens: z.int().min(0).nullable(),
+      cost: ModelCost,
+    }),
+  ),
 });
 export type AiSettings = z.infer<typeof AiSettings>;
 

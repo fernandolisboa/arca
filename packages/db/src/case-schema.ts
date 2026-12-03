@@ -687,6 +687,140 @@ export const familyBrief = cases.table(
   ],
 );
 
+/** The styles a family report is shown in, as `@arca/domain` names them; the list only grows. */
+export const reportStyles = ['dossier', 'dashboard', 'journey'] as const;
+
+/**
+ * One family report (spec #560, ticket #564): a dated document a member asked for, frozen when
+ * written, with the date, model, prompt version, token usage and dropped-item count of its call
+ * and a fingerprint per move. Only its author reads or deletes it; nobody changes it. Deleted with
+ * the membership, by its author or by erasure.
+ */
+export const familyReport = cases.table(
+  'family_report',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id').notNull(),
+    caseId: uuid('case_id').notNull(),
+    writtenAt: timestamp('written_at', { withTimezone: true }).notNull().defaultNow(),
+    style: text('style').notNull(),
+    document: jsonb('document').notNull(),
+    fingerprints: jsonb('fingerprints').notNull(),
+    /** When the brief the report read was last saved; null when there was none. */
+    briefUpdatedAt: timestamp('brief_updated_at', { withTimezone: true }),
+    model: text('model').notNull(),
+    promptVersion: text('prompt_version').notNull(),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    cacheReadTokens: integer('cache_read_tokens'),
+    cacheWriteTokens: integer('cache_write_tokens'),
+    dropped: integer('dropped').notNull(),
+  },
+  (table) => [
+    // A member who leaves takes their reports with them.
+    foreignKey({
+      name: 'family_report_member_fkey',
+      columns: [table.caseId, table.accountId],
+      foreignColumns: [member.caseId, member.accountId],
+    }).onDelete('cascade'),
+    index('family_report_account_written_idx').on(table.accountId, table.writtenAt),
+    check('family_report_style', inList(table.style, reportStyles)),
+    jsonShape('family_report_document_shape', table.document, 'object', 524288),
+    jsonShape('family_report_fingerprints_shape', table.fingerprints, 'array', 65536),
+    check('family_report_model_format', sql`${table.model} ~ '^[a-z0-9][a-z0-9.-]{0,63}$'`),
+    check(
+      'family_report_prompt_version_format',
+      sql`${table.promptVersion} ~ '^[a-z0-9][a-z0-9.-]{0,63}$'`,
+    ),
+    check(
+      'family_report_counts',
+      sql`${table.dropped} >= 0 AND coalesce(${table.inputTokens}, 0) >= 0 AND coalesce(${table.outputTokens}, 0) >= 0 AND coalesce(${table.cacheReadTokens}, 0) >= 0 AND coalesce(${table.cacheWriteTokens}, 0) >= 0`,
+    ),
+    pgPolicy('family_report_select_own', {
+      for: 'select',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+    }),
+    pgPolicy('family_report_insert_own', {
+      for: 'insert',
+      to: 'app_api',
+      withCheck: sql`${isIdentity(table.accountId)} AND ${isMember(table.caseId)}`,
+    }),
+    pgPolicy('family_report_delete_own', {
+      for: 'delete',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+    }),
+    ...erasedByJobs('family_report', table.accountId),
+  ],
+);
+
+/**
+ * A member's request for a family report (ticket #564): the style and language asked for, and,
+ * once the workflow ends it, the report written or a fixed failure code. Only its author reads,
+ * asks or ends it; `app_jobs` reads which account a request belongs to, and nothing else, so the
+ * workflow can read the case under that account's identity.
+ */
+export const reportRequest = cases.table(
+  'report_request',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id').notNull(),
+    caseId: uuid('case_id').notNull(),
+    style: text('style').notNull(),
+    locale: text('locale').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    failure: text('failure'),
+    reportId: uuid('report_id').references((): AnyPgColumn => familyReport.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'report_request_member_fkey',
+      columns: [table.caseId, table.accountId],
+      foreignColumns: [member.caseId, member.accountId],
+    }).onDelete('cascade'),
+    index('report_request_account_requested_idx').on(table.accountId, table.requestedAt),
+    index('report_request_report_id_idx').on(table.reportId),
+    check('report_request_style', inList(table.style, reportStyles)),
+    check('report_request_locale_format', sql`${table.locale} ~ '^[a-z]{2}(-[A-Z]{2})?$'`),
+    check(
+      'report_request_failure_format',
+      sql`${table.failure} IS NULL OR ${table.failure} ~ '^[a-z_]{1,40}$'`,
+    ),
+    // A failure or a report only on a request that ended, never both.
+    check(
+      'report_request_end',
+      sql`(${table.endedAt} IS NOT NULL OR (${table.failure} IS NULL AND ${table.reportId} IS NULL)) AND (${table.failure} IS NULL OR ${table.reportId} IS NULL)`,
+    ),
+    pgPolicy('report_request_select_own', {
+      for: 'select',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+    }),
+    pgPolicy('report_request_insert_own', {
+      for: 'insert',
+      to: 'app_api',
+      withCheck: sql`${isIdentity(table.accountId)} AND ${isMember(table.caseId)}`,
+    }),
+    pgPolicy('report_request_update_own', {
+      for: 'update',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+      withCheck: isIdentity(table.accountId),
+    }),
+    // The workflow learns whose request it runs; its column grant shows nothing else.
+    pgPolicy('report_request_lookup_by_jobs', {
+      for: 'select',
+      to: 'app_jobs',
+      using: sql`true`,
+    }),
+    ...erasedByJobs('report_request', table.accountId),
+  ],
+);
+
 /**
  * One move of the family plan (ADR-0040): in a stage, a member of the case applies for a route as
  * principal. Every member of the case reads and writes the plan, which holds no facts about

@@ -38,6 +38,21 @@ export const startUpdateRequest = {
 
 export const UpdateRequestQuery = z.strictObject({ routeId: routeIdSchema });
 
+/**
+ * What model calls cost, computed in code from the reviewed price table: in millionths of a
+ * dollar; `unknown` when a model has no price or a count is missing; `scripted` for the scripted
+ * models, which cost nothing.
+ */
+export const ModelCost = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('priced'),
+    microUsd: z.int().min(0).max(maxCheckCostMicroUsd),
+  }),
+  z.strictObject({ kind: z.literal('unknown') }),
+  z.strictObject({ kind: z.literal('scripted') }),
+]);
+export type ModelCost = z.infer<typeof ModelCost>;
+
 /** A stage as the progress shows it. */
 export const updateStageStates = ['done', 'failed', 'running', 'pending', 'skipped'] as const;
 
@@ -52,16 +67,7 @@ const requestProgress = {
     z.strictObject({ stage: z.enum(updateStages), state: z.enum(updateStageStates) }),
   ),
   /** What the request's model calls and web searches cost, in millionths of a dollar. */
-  cost: z
-    .discriminatedUnion('kind', [
-      z.strictObject({
-        kind: z.literal('priced'),
-        microUsd: z.int().min(0).max(maxCheckCostMicroUsd),
-      }),
-      z.strictObject({ kind: z.literal('unknown') }),
-      z.strictObject({ kind: z.literal('scripted') }),
-    ])
-    .nullable(),
+  cost: ModelCost.nullable(),
   /** How many items each of the three lists holds, once the request finished. */
   lists: z.record(z.enum(proposalLists), z.int().min(0)).nullable(),
   /** The proposal's content hash, once the request finished. */

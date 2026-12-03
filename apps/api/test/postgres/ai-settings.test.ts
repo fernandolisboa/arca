@@ -381,6 +381,7 @@ describe('stage models (ADR-0031)', () => {
       { stage: 'research', model: 'claude-opus-5-5', effort: 'high', isDefault: true },
       { stage: 'validation', model: 'jev-1.14.0', effort: null, isDefault: true },
       { stage: 'correction', model: 'claude-opus-5-5', effort: 'high', isDefault: true },
+      { stage: 'report', model: 'claude-opus-5-5', effort: 'medium', isDefault: true },
     ]);
   });
 

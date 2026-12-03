@@ -6,6 +6,7 @@ import { departureRoutes } from './departure.js';
 import { recognitionRoutes } from './recognition.js';
 import { planRoutes } from './plan.js';
 import { briefRoutes } from './brief.js';
+import { reportRoutes } from './reports.js';
 import { adminRoutes } from './admins.js';
 import { AiProvider, AiStage, aiSettingsRoutes } from './ai-settings.js';
 import { knowledgeRoutes } from './knowledge.js';
@@ -855,6 +856,14 @@ export const auditEventDetails = {
     routeId: routeIdSchema,
     number: z.int().min(1),
   }),
+  /** A family report was written (#564): counts only, never the brief, the reply or the report. */
+  report_written: caseEvent.extend({
+    reportId: z.uuid(),
+    strategies: z.int().min(1).max(3),
+    dropped: z.int().min(0).max(10_000),
+  }),
+  /** Its author deleted a family report (#564). */
+  report_deleted: caseEvent.extend({ reportId: z.uuid() }),
   /** A free-text draft was made (spec 0008, R3): counts only, never the text or the reply. */
   intake_drafted: caseEvent.extend({
     people: z.int().min(0).max(20),
@@ -1745,6 +1754,7 @@ export * from './departure.js';
 export * from './recognition.js';
 export * from './plan.js';
 export * from './brief.js';
+export * from './reports.js';
 export * from './knowledge.js';
 export * from './admins.js';
 export * from './uploads.js';
@@ -1813,6 +1823,7 @@ export const routes = {
   ...recognitionRoutes,
   ...planRoutes,
   ...briefRoutes,
+  ...reportRoutes,
   ...knowledgeRoutes,
   ...adminRoutes,
   ...aiSettingsRoutes,

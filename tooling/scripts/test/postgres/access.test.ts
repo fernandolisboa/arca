@@ -545,6 +545,18 @@ const aiTables = {
     'at',
   ],
   'knowledge.ai_stage_setting': ['id', 'stage', 'model', 'effort', 'at'],
+  'knowledge.report_usage': [
+    'id',
+    'at',
+    'model',
+    'prompt_version',
+    'written',
+    'calls',
+    'input_tokens',
+    'output_tokens',
+    'cache_read_tokens',
+    'cache_write_tokens',
+  ],
 } as const;
 type AiTable = keyof typeof aiTables;
 const setAiStageSignature = 'knowledge.set_ai_stage(text, text, text, text, uuid)';
@@ -587,17 +599,22 @@ const onAll = (table: AiTable, privileges: string[], except: readonly string[] =
   );
 
 describe('the AI settings access matrix (ADR-0031)', () => {
-  it('lets app_api read both tables and run set_ai_stage, and nothing else', async () => {
+  it('lets app_api read the tables, add a report usage row and run set_ai_stage, and nothing else', async () => {
     expect(await aiAccess('app_api')).toEqual({
       tables: aiMatrix({
         'knowledge.ai_key': onAll('knowledge.ai_key', ['SELECT']),
         'knowledge.ai_stage_setting': onAll('knowledge.ai_stage_setting', ['SELECT']),
+        'knowledge.report_usage': {
+          ...onAll('knowledge.report_usage', ['SELECT', 'INSERT'], ['id', 'at']),
+          id: ['SELECT'],
+          at: ['SELECT'],
+        },
       }),
       runsSetStage: true,
     });
   });
 
-  it('lets app_jobs read both tables, without who set a key', async () => {
+  it('lets app_jobs read the key and stage tables, without who set a key', async () => {
     expect(await aiAccess('app_jobs')).toEqual({
       tables: aiMatrix({
         'knowledge.ai_key': onAll(
@@ -973,7 +990,7 @@ describe('the audit schema access matrix (spec 0003, R7)', () => {
 });
 
 describe('the knowledge schema access matrix (spec 0007, R7)', () => {
-  it('has only the admin grant, AI settings, decision, rule summary, check, correction request, corrector key, rule and update request tables, with forced row-level security', async () => {
+  it('has only the admin grant, AI settings, report usage, decision, rule summary, check, correction request, corrector key, rule and update request tables, with forced row-level security', async () => {
     expect(await schemaShape('knowledge')).toEqual({
       tables: [
         { name: 'admin_grant', forced: true },
@@ -990,6 +1007,7 @@ describe('the knowledge schema access matrix (spec 0007, R7)', () => {
         { name: 'decision', forced: true },
         { name: 'independent_check', forced: true },
         { name: 'official_domain_list', forced: true },
+        { name: 'report_usage', forced: true },
         { name: 'route_version', forced: true },
         { name: 'rule_summary', forced: true },
         { name: 'rule_verdict', forced: true },

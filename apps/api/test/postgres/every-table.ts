@@ -281,6 +281,18 @@ export async function seeded(testDatabase: AuthTestDatabase): Promise<Seeded> {
       `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, 'Queremos abrir um negócio.')`,
       [accountId, caseId],
     );
+    const reportId = randomUUID();
+    await insert(
+      `INSERT INTO cases.family_report (id, account_id, case_id, style, document, fingerprints,
+         model, prompt_version, dropped)
+       VALUES ($1, $2, $3, 'dossier', '{"schemaVersion": 1}', '[]', 'fake', 'report-1', 0)`,
+      [reportId, accountId, caseId],
+    );
+    await insert(
+      `INSERT INTO cases.report_request (account_id, case_id, style, locale, ended_at, report_id)
+       VALUES ($1, $2, 'dossier', 'pt-BR', now(), $3)`,
+      [accountId, caseId, reportId],
+    );
     await insert(
       `INSERT INTO audit.event (subject_account_id, actor_account_id, code) VALUES ($1, $2, 'sign_in')`,
       [accountId, accountId],

@@ -49,6 +49,9 @@ import { createUpdateRequests } from './knowledge/update/requests.js';
 import { createVersionReviews } from './knowledge/update/review.js';
 import { postgresUpdateStore } from './knowledge/update/store.js';
 import { startUpdate } from './workflows/start-update.js';
+import { startReport } from './workflows/start-report.js';
+import { createFamilyReports } from './report/family-reports.js';
+import { strategistFor } from './report/environment.js';
 import { createCorrections } from './knowledge/corrections.js';
 import { aiKeyCipher } from './ai/key-cipher.js';
 import { createAiSettings } from './ai/settings.js';
@@ -71,6 +74,7 @@ import {
   readAiKeyEncryptionKey,
   readAnthropicApiKey,
   readOfflineRuleCheck,
+  readScriptedReport,
   readApiSecrets,
   readAuditDatabasePassword,
   readAuthOrigin,
@@ -371,6 +375,18 @@ const intake =
         now: () => performance.now(),
       });
 
+/**
+ * Family reports (#564): asked for and read here, written by the workflow. Whether this deployment
+ * writes any follows the strategist it would get; production has none until #566.
+ */
+const reportsWritten =
+  strategistFor(
+    environment,
+    anthropicKey,
+    () => aiSettings.stage('report'),
+    readScriptedReport(),
+  ) !== undefined;
+
 /** Update requests (ADR-0031): started here, run by the workflow on app_jobs. */
 const updateRequests = createUpdateRequests({
   db: () => connected().db,
@@ -607,6 +623,22 @@ const app = createApp({
     states: () => knowledgeDecisions().states(),
   },
   ...(intake === undefined ? {} : { intake }),
+  familyReports: {
+    service: createFamilyReports({
+      db: () => connected().db,
+      audit: lazyAudit,
+      evaluation: {
+        rules: rules.engine,
+        states: () => knowledgeDecisions().states(),
+        today: () => todayInSaoPaulo(),
+        engineCommit: readEngineCommit(),
+        texts: createRuleTexts(shippedRuleTexts, sha256),
+      },
+      run: startReport,
+      logger,
+    }),
+    writes: reportsWritten,
+  },
   ruleReports: createRuleReportReview(() => connected().db),
   corrections: createCorrections({
     db: () => connected().db,
