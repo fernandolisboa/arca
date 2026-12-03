@@ -19,8 +19,13 @@ interface DigestRoute {
   readonly requirements: readonly { readonly id: string }[];
 }
 
-/** The statuses the scripted writer proposes a move on, best first. */
+/**
+ * The statuses the scripted writer prefers, best first; any other status comes after them, so a
+ * route waiting on an activation still yields a strategy while another test changes the rules.
+ */
 const preferred = ['eligible', 'needs_assessment', 'missing_information', 'not_eligible'];
+const rank = (status: string) =>
+  preferred.includes(status) ? preferred.indexOf(status) : preferred.length;
 
 /**
  * A scripted report writer for a development server that asks for it, such as the e2e build: up to
@@ -37,8 +42,8 @@ export const scriptedStrategist: Strategist = {
     const routes = JSON.parse(request.catalogDigest) as readonly DigestRoute[];
     const planning = new Set(people.people.filter((each) => each.inPlanning).map(({ ref }) => ref));
     const candidates = people.results
-      .filter(({ principal, status }) => planning.has(principal) && preferred.includes(status))
-      .toSorted((a, b) => preferred.indexOf(a.status) - preferred.indexOf(b.status));
+      .filter(({ principal }) => planning.has(principal))
+      .toSorted((a, b) => rank(a.status) - rank(b.status));
     const chosen = candidates.filter(
       (result, index) =>
         candidates.findIndex(({ routeId }) => routeId === result.routeId) === index,
