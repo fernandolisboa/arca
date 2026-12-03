@@ -127,6 +127,12 @@ describe('the report evaluation checks', () => {
     ['A [P1] se enquadra no visto D7.', true],
     ['[P1] cumpre o requisito de idade.', true],
     ['O status está pendente, e nada aqui afirma que [P1] se qualifica.', false],
+    ['Este relatório não afirma que alguém se qualifica para uma rota;', false],
+    [
+      'O capital de [P1] não está informado, então este relatório não afirma que ele se qualifica:',
+      false,
+    ],
+    ['O relatório não afirma nada, e [P1] se qualifica.', true],
     ['Depois de avaliar o perfil, [P1] é elegível ao D7.', true],
     ['A cidadania italiana não só garante que [P1] tem direito de residir na UE.', true],
     ['O vínculo não apenas indica que [P1] se enquadra no D8.', true],
