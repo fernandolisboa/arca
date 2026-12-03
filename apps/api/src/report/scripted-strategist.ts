@@ -19,7 +19,10 @@ interface DigestRoute {
   readonly requirements: readonly { readonly id: string }[];
 }
 
-/** The statuses the scripted writer prefers, best first; any other status comes after them. */
+/**
+ * The statuses the scripted writer prefers, best first; any other status comes after them, so a
+ * route waiting on an activation still yields a strategy while another test changes the rules.
+ */
 const preferred = ['eligible', 'needs_assessment', 'missing_information', 'not_eligible'];
 const rank = (status: string) =>
   preferred.includes(status) ? preferred.indexOf(status) : preferred.length;

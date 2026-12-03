@@ -189,10 +189,10 @@ export async function restartSeededCounter(accountId: string): Promise<void> {
 }
 
 /**
- * Deletes the knowledge decisions the tests made, which no role may delete, and the session-review
- * activations of one route, so every version of that route is proposed. Every other route keeps the
- * activations its migrations stored: specs running alongside, such as the family report's, need
- * active routes to evaluate.
+ * Deletes the knowledge decisions the tests made, which the app's roles cannot delete, and the
+ * session-review activations of one route, so every version of that route is proposed. Every other
+ * route keeps the activations its migrations stored: specs running alongside, such as the family
+ * report's, need active routes to evaluate.
  */
 export async function clearKnowledgeDecisions(routeId: string): Promise<void> {
   await asAdmin(async (client) => {
