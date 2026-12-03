@@ -1,0 +1,1619 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "9c7b71c2-aede-4672-b1fe-c1c4f4656d06",
+  "prevIds": [
+    "17fac375-fcca-49a8-9448-4484980587f6"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|tbl|cases.family_report",
+        "n|tbl|cases.family_report",
+        "e|tbl|cases.family_report",
+        "n|rel|cases.family_report",
+        "n|type|cases.family_report",
+        "n|rel|cases.family_report_pkey"
+      ],
+      "reads": [
+        "n|sch|cases"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|tbl|cases.report_request",
+        "n|tbl|cases.report_request",
+        "e|tbl|cases.report_request",
+        "n|rel|cases.report_request",
+        "n|type|cases.report_request",
+        "n|rel|cases.report_request_pkey"
+      ],
+      "reads": [
+        "n|sch|cases"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "knowledge",
+        "report_usage"
+      ],
+      "writes": [
+        "s|tbl|knowledge.report_usage",
+        "n|tbl|knowledge.report_usage",
+        "e|tbl|knowledge.report_usage",
+        "n|rel|knowledge.report_usage",
+        "n|type|knowledge.report_usage",
+        "n|rel|knowledge.report_usage_pkey"
+      ],
+      "reads": [
+        "n|sch|knowledge"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "cases",
+        "family_report",
+        "family_report_account_written_idx"
+      ],
+      "writes": [
+        "s|idx|cases.family_report_account_written_idx",
+        "n|idx|cases.family_report_account_written_idx",
+        "e|idx|cases.family_report_account_written_idx",
+        "n|rel|cases.family_report_account_written_idx"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|col|cases.family_report.account_id",
+        "n|col|cases.family_report.written_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "cases",
+        "report_request",
+        "report_request_account_requested_idx"
+      ],
+      "writes": [
+        "s|idx|cases.report_request_account_requested_idx",
+        "n|idx|cases.report_request_account_requested_idx",
+        "e|idx|cases.report_request_account_requested_idx",
+        "n|rel|cases.report_request_account_requested_idx"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|col|cases.report_request.account_id",
+        "n|col|cases.report_request.requested_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "cases",
+        "report_request",
+        "report_request_report_id_idx"
+      ],
+      "writes": [
+        "s|idx|cases.report_request_report_id_idx",
+        "n|idx|cases.report_request_report_id_idx",
+        "e|idx|cases.report_request_report_id_idx",
+        "n|rel|cases.report_request_report_id_idx"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|col|cases.report_request.report_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "knowledge",
+        "report_usage",
+        "report_usage_at_idx"
+      ],
+      "writes": [
+        "s|idx|knowledge.report_usage_at_idx",
+        "n|idx|knowledge.report_usage_at_idx",
+        "e|idx|knowledge.report_usage_at_idx",
+        "n|rel|knowledge.report_usage_at_idx"
+      ],
+      "reads": [
+        "n|tbl|knowledge.report_usage",
+        "n|sch|knowledge",
+        "n|col|knowledge.report_usage.at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|fk|cases.family_report.family_report_member_fkey",
+        "n|fk|cases.family_report.family_report_member_fkey",
+        "e|fk|cases.family_report.family_report_member_fkey",
+        "n|con|cases.family_report.family_report_member_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|tbl|cases.member",
+        "n|sch|cases",
+        "n|col|cases.family_report.case_id",
+        "n|col|cases.family_report.account_id",
+        "n|col|cases.member.case_id",
+        "n|col|cases.member.account_id",
+        "e|uniqueness|cases.member.account_id.case_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|fk|cases.report_request.report_request_report_id_family_report_id_fkey",
+        "n|fk|cases.report_request.report_request_report_id_family_report_id_fkey",
+        "e|fk|cases.report_request.report_request_report_id_family_report_id_fkey",
+        "n|con|cases.report_request.report_request_report_id_family_report_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|col|cases.report_request.report_id",
+        "n|col|cases.family_report.id",
+        "e|uniqueness|cases.family_report.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|fk|cases.report_request.report_request_member_fkey",
+        "n|fk|cases.report_request.report_request_member_fkey",
+        "e|fk|cases.report_request.report_request_member_fkey",
+        "n|con|cases.report_request.report_request_member_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|tbl|cases.member",
+        "n|sch|cases",
+        "n|col|cases.report_request.case_id",
+        "n|col|cases.report_request.account_id",
+        "n|col|cases.member.case_id",
+        "n|col|cases.member.account_id",
+        "e|uniqueness|cases.member.account_id.case_id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "knowledge",
+        "ai_stage_setting"
+      ],
+      "writes": [
+        "s|ck|knowledge.ai_stage_setting.ai_stage_setting_stage"
+      ],
+      "reads": [
+        "n|tbl|knowledge.ai_stage_setting",
+        "n|sch|knowledge",
+        "n|col|knowledge.ai_stage_setting.stage",
+        "e|col|knowledge.ai_stage_setting.stage"
+      ],
+      "sqlHash": "22a9790046f970f9"
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|pol|cases.family_report.family_report_select_own",
+        "n|pol|cases.family_report.family_report_select_own",
+        "e|pol|cases.family_report.family_report_select_own"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_report"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|pol|cases.family_report.family_report_insert_own",
+        "n|pol|cases.family_report.family_report_insert_own",
+        "e|pol|cases.family_report.family_report_insert_own"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_report"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|pol|cases.family_report.family_report_delete_own",
+        "n|pol|cases.family_report.family_report_delete_own",
+        "e|pol|cases.family_report.family_report_delete_own"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_report"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|pol|cases.family_report.family_report_select_own_by_jobs",
+        "n|pol|cases.family_report.family_report_select_own_by_jobs",
+        "e|pol|cases.family_report.family_report_select_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.family_report"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|pol|cases.family_report.family_report_delete_own_by_jobs",
+        "n|pol|cases.family_report.family_report_delete_own_by_jobs",
+        "e|pol|cases.family_report.family_report_delete_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.family_report"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_request.report_request_select_own",
+        "n|pol|cases.report_request.report_request_select_own",
+        "e|pol|cases.report_request.report_request_select_own"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_request.report_request_insert_own",
+        "n|pol|cases.report_request.report_request_insert_own",
+        "e|pol|cases.report_request.report_request_insert_own"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_request.report_request_update_own",
+        "n|pol|cases.report_request.report_request_update_own",
+        "e|pol|cases.report_request.report_request_update_own"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_request.report_request_lookup_by_jobs",
+        "n|pol|cases.report_request.report_request_lookup_by_jobs",
+        "e|pol|cases.report_request.report_request_lookup_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_request.report_request_select_own_by_jobs",
+        "n|pol|cases.report_request.report_request_select_own_by_jobs",
+        "e|pol|cases.report_request.report_request_select_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_request.report_request_delete_own_by_jobs",
+        "n|pol|cases.report_request.report_request_delete_own_by_jobs",
+        "e|pol|cases.report_request.report_request_delete_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_request",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "knowledge",
+        "report_usage"
+      ],
+      "writes": [
+        "s|pol|knowledge.report_usage.report_usage_read",
+        "n|pol|knowledge.report_usage.report_usage_read",
+        "e|pol|knowledge.report_usage.report_usage_read"
+      ],
+      "reads": [
+        "n|tbl|knowledge.report_usage",
+        "n|sch|knowledge",
+        "n|role|app_api",
+        "e|rls|knowledge.report_usage"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "knowledge",
+        "report_usage"
+      ],
+      "writes": [
+        "s|pol|knowledge.report_usage.report_usage_insert",
+        "n|pol|knowledge.report_usage.report_usage_insert",
+        "e|pol|knowledge.report_usage.report_usage_insert"
+      ],
+      "reads": [
+        "n|tbl|knowledge.report_usage",
+        "n|sch|knowledge",
+        "n|role|app_api",
+        "e|rls|knowledge.report_usage"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "name": "family_report",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "name": "report_request",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "name": "report_usage",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "case_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "written_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "style",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "document",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "fingerprints",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "brief_updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "prompt_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "input_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "output_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "cache_read_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "cache_write_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "dropped",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "case_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "style",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "requested_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "ended_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "failure",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "clock_timestamp()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "model",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "prompt_version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "written",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "calls",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "input_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "output_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "cache_read_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "cache_write_tokens",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_account_written_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "written_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_account_requested_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "requested_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_report_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "report_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "report_usage_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_member_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "case_id",
+          "account_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "member",
+        "columnsTo": [
+          "case_id",
+          "account_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_report_id_family_report_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "report_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "family_report",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_member_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "case_id",
+          "account_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "member",
+        "columnsTo": [
+          "case_id",
+          "account_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "report_usage_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_style",
+        "value": "\"style\" IN ('dossier', 'dashboard', 'journey')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_document_shape",
+        "value": "jsonb_typeof(\"document\") = 'object' AND octet_length(\"document\"::text) <= 524288",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_fingerprints_shape",
+        "value": "jsonb_typeof(\"fingerprints\") = 'array' AND octet_length(\"fingerprints\"::text) <= 65536",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_model_format",
+        "value": "\"model\" ~ '^[a-z0-9][a-z0-9.-]{0,63}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_prompt_version_format",
+        "value": "\"prompt_version\" ~ '^[a-z0-9][a-z0-9.-]{0,63}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_counts",
+        "value": "\"dropped\" >= 0 AND coalesce(\"input_tokens\", 0) >= 0 AND coalesce(\"output_tokens\", 0) >= 0 AND coalesce(\"cache_read_tokens\", 0) >= 0 AND coalesce(\"cache_write_tokens\", 0) >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_style",
+        "value": "\"style\" IN ('dossier', 'dashboard', 'journey')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_locale_format",
+        "value": "\"locale\" ~ '^[a-z]{2}(-[A-Z]{2})?$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_failure_format",
+        "value": "\"failure\" IS NULL OR \"failure\" ~ '^[a-z_]{1,40}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_end",
+        "value": "(\"ended_at\" IS NOT NULL OR (\"failure\" IS NULL AND \"report_id\" IS NULL)) AND (\"failure\" IS NULL OR \"report_id\" IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "report_usage_model_format",
+        "value": "\"model\" ~ '^[a-z0-9][a-z0-9.-]{0,63}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "report_usage_prompt_version_format",
+        "value": "\"prompt_version\" ~ '^[a-z0-9][a-z0-9.-]{0,63}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "report_usage_counts",
+        "value": "\"calls\" BETWEEN 1 AND 10 AND coalesce(\"input_tokens\", 0) >= 0 AND coalesce(\"output_tokens\", 0) >= 0 AND coalesce(\"cache_read_tokens\", 0) >= 0 AND coalesce(\"cache_write_tokens\", 0) >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_select_own",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"family_report\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_insert_own",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "app_api"
+        ],
+        "using": null,
+        "withCheck": "\"cases\".\"family_report\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid AND cases.is_member(\"cases\".\"family_report\".\"case_id\")",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_delete_own",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"family_report\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_select_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"family_report\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_delete_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"family_report\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_select_own",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"report_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_insert_own",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "app_api"
+        ],
+        "using": null,
+        "withCheck": "\"cases\".\"report_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid AND cases.is_member(\"cases\".\"report_request\".\"case_id\")",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_update_own",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"report_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": "\"cases\".\"report_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_lookup_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "true",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_select_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_request",
+        "name": "report_request_delete_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "report_usage_read",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "true",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "report_usage",
+        "name": "report_usage_insert",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "app_api"
+        ],
+        "using": null,
+        "withCheck": "true",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"knowledge\",\"ai_stage_setting\",\"ai_stage_setting_stage\"]",
+      "set": {
+        "value": "\"stage\" IN ('research', 'validation', 'correction', 'report')"
+      }
+    }
+  ]
+}

@@ -29,6 +29,7 @@ const tables = [
   'comparison_preferences',
   'dependence',
   'family_brief',
+  'family_report',
   'member',
   'person',
   'person_finances',
@@ -36,6 +37,7 @@ const tables = [
   'plan_move',
   'plan_move_dependent',
   'relationship',
+  'report_request',
   'rule_report',
   'share',
 ] as const;
@@ -305,6 +307,21 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'dependence INSERT': ['case_id', 'person_id', 'depends_on_id'],
       'family_brief INSERT': ['account_id', 'case_id', 'text'],
       'family_brief UPDATE': ['text', 'updated_at'],
+      'family_report INSERT': [
+        'account_id',
+        'case_id',
+        'style',
+        'document',
+        'fingerprints',
+        'brief_updated_at',
+        'model',
+        'prompt_version',
+        'input_tokens',
+        'output_tokens',
+        'cache_read_tokens',
+        'cache_write_tokens',
+        'dropped',
+      ],
       'person INSERT': ['id', 'case_id', 'keeper_account_id', 'display_name', 'case_member'],
       'person UPDATE': ['display_name', 'case_member'],
       'person_finances INSERT': ['person_id', 'incomes', 'assets_recorded_in_full'],
@@ -315,6 +332,8 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'plan_move_dependent INSERT': ['move_id', 'case_id', 'person_id'],
       'relationship INSERT': ['id', 'case_id', 'kind', 'from_person_id', 'to_person_id', 'details'],
       'relationship UPDATE': ['details'],
+      'report_request INSERT': ['account_id', 'case_id', 'style', 'locale'],
+      'report_request UPDATE': ['ended_at', 'failure', 'report_id'],
       'rule_report INSERT': [
         'case_id',
         'reporter_account_id',
@@ -328,7 +347,7 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
     });
   });
 
-  it('lets app_jobs read and delete only members, people, rule reports, comparison preferences and family briefs, and the other roles nothing', async () => {
+  it('lets app_jobs read and delete only members, people, rule reports, comparison preferences, family briefs, family reports and report requests, and the other roles nothing', async () => {
     const access = await withClient(adminTarget(database), async (client) => {
       const result = await client.query<{ role: string; table: string; privilege: string }>(
         `SELECT r.role, c.relname AS table, p.privilege
@@ -352,10 +371,14 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'app_jobs comparison_preferences SELECT',
       'app_jobs family_brief DELETE',
       'app_jobs family_brief SELECT',
+      'app_jobs family_report DELETE',
+      'app_jobs family_report SELECT',
       'app_jobs member DELETE',
       'app_jobs member SELECT',
       'app_jobs person DELETE',
       'app_jobs person SELECT',
+      'app_jobs report_request DELETE',
+      'app_jobs report_request SELECT',
       'app_jobs rule_report DELETE',
       'app_jobs rule_report SELECT',
       'cases_definer asset DELETE',
@@ -1359,6 +1382,166 @@ describe('family briefs (ADR-0043)', () => {
   });
 });
 
+describe('family reports (#564)', () => {
+  const write = (client: pg.Client, caseId: string, account: string) =>
+    client.query<{ id: string }>(
+      `INSERT INTO cases.family_report (account_id, case_id, style, document, fingerprints,
+         model, prompt_version, dropped)
+       VALUES ($1, $2, 'dossier', '{"schemaVersion": 1}', '[]', 'fake', 'report-1', 0)
+       RETURNING id`,
+      [account, caseId],
+    );
+  const ask = (client: pg.Client, caseId: string, account: string) =>
+    client.query<{ id: string }>(
+      `INSERT INTO cases.report_request (account_id, case_id, style, locale)
+       VALUES ($1, $2, 'journey', 'pt-BR') RETURNING id`,
+      [account, caseId],
+    );
+  const owners = (client: pg.Client, table: 'family_report' | 'report_request') =>
+    ids(client, `SELECT account_id::text AS id FROM cases.${table}`);
+  const seedReports = async () => {
+    const family = await seedFamily();
+    const { caseId, otherCaseId, alice, bruno, diana } = family;
+    for (const [account, caseOf] of [
+      [alice, caseId],
+      [bruno, caseId],
+      [diana, otherCaseId],
+    ] as const) {
+      await as(
+        'app_api',
+        account,
+        async (client) => {
+          await write(client, caseOf, account);
+          await ask(client, caseOf, account);
+        },
+        { commit: true },
+      );
+    }
+    return family;
+  };
+  const rowsOf = (table: 'family_report' | 'report_request', account: string) =>
+    countAsAdmin(`FROM cases.${table} WHERE account_id = $1`, [account]);
+
+  // Policies key on the identity alone, so no role in the app, admin included, widens them.
+  it('shows each report and request to its author alone, an admin included, and lets nobody change a report', async () => {
+    const { caseId, otherCaseId, alice, bruno, diana } = await seedReports();
+    await as('app_api', alice, async (client) => {
+      for (const table of ['family_report', 'report_request'] as const) {
+        expect(await owners(client, table)).toEqual([alice]);
+      }
+      expect(await refused(client, ...insertReportAs(caseId, bruno))).toBe(insufficientPrivilege);
+      expect(await refused(client, ...insertReportAs(otherCaseId, alice))).toBe(
+        insufficientPrivilege,
+      );
+      for (const [caseOf, author] of [
+        [caseId, bruno],
+        [otherCaseId, alice],
+      ] as const) {
+        expect(
+          await refused(
+            client,
+            `INSERT INTO cases.report_request (account_id, case_id, style, locale)
+             VALUES ($1, $2, 'dossier', 'pt-BR')`,
+            [author, caseOf],
+          ),
+        ).toBe(insufficientPrivilege);
+      }
+      expect(await refused(client, `UPDATE cases.family_report SET style = 'journey'`)).toBe(
+        insufficientPrivilege,
+      );
+      expect(
+        await refused(client, `UPDATE cases.report_request SET account_id = $1`, [bruno]),
+      ).toBe(insufficientPrivilege);
+      const ended = await client.query(
+        `UPDATE cases.report_request SET ended_at = now() WHERE account_id <> $1`,
+        [alice],
+      );
+      expect(ended.rowCount).toBe(0);
+      const deleted = await client.query(`DELETE FROM cases.family_report WHERE account_id <> $1`, [
+        alice,
+      ]);
+      expect(deleted.rowCount).toBe(0);
+      expect(await refused(client, `DELETE FROM cases.report_request`)).toBe(insufficientPrivilege);
+      expect(await refused(client, `UPDATE cases.report_request SET failure = 'unparsable'`)).toBe(
+        checkViolation,
+      );
+    });
+    await withClient(adminTarget(database), (client) =>
+      client.query(
+        `INSERT INTO knowledge.admin_grant (kind, grantee_account_id, actor_account_id, actor_basis, step_up_id)
+         VALUES ('grant', $1, $2, 'owner_list', $3)`,
+        [diana, alice, randomUUID()],
+      ),
+    );
+    for (const table of ['family_report', 'report_request'] as const) {
+      expect(await as('app_api', diana, (client) => owners(client, table))).toEqual([diana]);
+      expect(await as('app_api', undefined, (client) => owners(client, table))).toEqual([]);
+    }
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await client.query('DELETE FROM cases.family_report');
+      },
+      { commit: true },
+    );
+    expect(await rowsOf('family_report', alice)).toBe(0);
+    expect(await rowsOf('family_report', bruno)).toBe(1);
+    // The request outlives its report, which it no longer names.
+    expect(await countAsAdmin('FROM cases.report_request WHERE report_id IS NOT NULL')).toBe(0);
+  });
+
+  it('lets app_jobs find any request’s author, read only identifiers, and erase only the identity’s rows', async () => {
+    const { alice, bruno, diana } = await seedReports();
+    await as('app_jobs', undefined, async (client) => {
+      // Other tests' rows share the database, so this looks at the seeded accounts only.
+      const found = await ids(
+        client,
+        'SELECT account_id::text AS id FROM cases.report_request WHERE account_id = ANY($1::uuid[])',
+        [[alice, bruno, diana]],
+      );
+      expect(found).toEqual(sorted(alice, bruno, diana));
+      expect(await refused(client, 'SELECT style FROM cases.report_request')).toBe(
+        insufficientPrivilege,
+      );
+      expect(await refused(client, 'SELECT document FROM cases.family_report')).toBe(
+        insufficientPrivilege,
+      );
+      expect(await owners(client, 'family_report')).toEqual([]);
+    });
+    await as(
+      'app_jobs',
+      alice,
+      async (client) => {
+        expect(await owners(client, 'family_report')).toEqual([alice]);
+        await client.query('DELETE FROM cases.family_report');
+        await client.query('DELETE FROM cases.report_request');
+      },
+      { commit: true },
+    );
+    for (const table of ['family_report', 'report_request'] as const) {
+      expect(await rowsOf(table, alice)).toBe(0);
+      expect(await rowsOf(table, bruno)).toBe(1);
+    }
+  });
+
+  it('takes a member’s reports and requests when they leave, and keeps the others’', async () => {
+    const { alice, bruno } = await seedReports();
+    await as(
+      'app_api',
+      bruno,
+      async (client) => {
+        await client.query('DELETE FROM cases.member WHERE account_id = $1', [bruno]);
+      },
+      { commit: true },
+    );
+    for (const table of ['family_report', 'report_request'] as const) {
+      expect(await rowsOf(table, bruno)).toBe(0);
+      expect(await rowsOf(table, alice)).toBe(1);
+    }
+  });
+});
+
 describe('checklist marks (spec #519)', () => {
   const markChild = (
     client: pg.Client,
@@ -1535,6 +1718,15 @@ function insertPreferencesAs(caseId: string, account: string): [string, unknown[
 function insertBriefAs(caseId: string, account: string): [string, unknown[]] {
   return [
     `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, 'x')`,
+    [account, caseId],
+  ];
+}
+
+function insertReportAs(caseId: string, account: string): [string, unknown[]] {
+  return [
+    `INSERT INTO cases.family_report (account_id, case_id, style, document, fingerprints,
+       model, prompt_version, dropped)
+     VALUES ($1, $2, 'dossier', '{}', '[]', 'fake', 'report-1', 0)`,
     [account, caseId],
   ];
 }

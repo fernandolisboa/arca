@@ -70,8 +70,8 @@ export const documentLimits = {
 
 /**
  * Case writes and rule reports per account; the case's playback, evaluations, document checklists,
- * comparison, family plan and recognition tracks per session (spec 0007, ADR-0026, spec #519,
- * ADR-0040, ADR-0041).
+ * comparison, family plan, recognition tracks and family reports per session (spec 0007,
+ * ADR-0026, spec #519, ADR-0040, ADR-0041, #564).
  */
 export const caseLimits = {
   write: { name: 'case_write_account', limit: 300, windowSeconds: hour },
@@ -81,6 +81,7 @@ export const caseLimits = {
   comparison: { name: 'case_comparison_session', limit: 60, windowSeconds: hour },
   plan: { name: 'case_plan_session', limit: 60, windowSeconds: hour },
   recognition: { name: 'case_recognition_session', limit: 120, windowSeconds: hour },
+  familyReports: { name: 'case_family_reports_session', limit: 600, windowSeconds: hour },
   reports: { name: 'rule_report_account', limit: 20, windowSeconds: 24 * hour },
 } as const satisfies Record<string, RateLimitRule>;
 
@@ -106,6 +107,14 @@ export const versionEditLimits = {
 export const intakeLimits = {
   day: { name: 'case_intake_day', limit: 10, windowSeconds: 24 * hour },
   minute: { name: 'case_intake_minute', limit: 3, windowSeconds: 60 },
+} as const satisfies Record<string, RateLimitRule>;
+
+/**
+ * Family reports per account (#564): each one is a strong model's call, two when the first reply
+ * fails its check, so few a day, which guards the API credit.
+ */
+export const reportLimits = {
+  day: { name: 'family_report_day', limit: 5, windowSeconds: 24 * hour },
 } as const satisfies Record<string, RateLimitRule>;
 
 /** Criterion suggestions per account: each request is one model call, two when the first fails to parse. */

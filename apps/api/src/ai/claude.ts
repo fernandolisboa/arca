@@ -44,14 +44,14 @@ export interface StructuredCall {
   readonly timeoutMs: number;
   readonly anthropic?: Pick<AnthropicLanguageModelOptions, 'effort' | 'thinking'>;
   /**
-   * Data every call of one subject shares, such as a route's current version: sent as the user
-   * turn's first block, never as instructions, and closed by a five-minute cache breakpoint so a
-   * request's later stage reads it from the cache (ADR-0031).
+   * Data every call of one subject shares, such as a route's current version (ADR-0031) or the
+   * public catalog digest (#564): sent as the user turn's first block, never as instructions, and
+   * closed by a second cache breakpoint so a later call reads it from the cache.
    */
   readonly context?: string;
   /**
-   * The instructions' cache lifetime: an hour by default, so calls across requests share it;
-   * five minutes where the cache serves one request only, as an update request's (ADR-0031).
+   * The cache lifetime of both breakpoints: an hour by default, so calls across requests share
+   * them; five minutes where the cache serves one request only, as an update request's (ADR-0031).
    */
   readonly cacheLifetime?: CacheLifetime;
   /**
@@ -130,24 +130,24 @@ function refuseUnfinished(finishReason: string): void {
  * a fraction of a cent. Instructions under the model's minimum cacheable length are sent uncached,
  * with no error.
  */
-function cachedInstructions(instructions: string, ttl: CacheLifetime = '1h'): SystemModelMessage {
+function cachedInstructions(instructions: string, ttl: CacheLifetime): SystemModelMessage {
   return {
     role: 'system',
     content: instructions,
-    providerOptions: {
-      anthropic: {
-        cacheControl: ttl === '1h' ? { type: 'ephemeral', ttl } : { type: 'ephemeral' },
-      },
-    },
+    providerOptions: { anthropic: { cacheControl: cacheControl(ttl) } },
   };
 }
 
+/** A breakpoint of the given lifetime; five minutes is the API's default, so it goes unnamed. */
+const cacheControl = (ttl: CacheLifetime) =>
+  ttl === '1h' ? { type: 'ephemeral' as const, ttl } : { type: 'ephemeral' as const };
+
 /**
- * The call's data and its question as one user turn, the data first and closed by a five-minute
+ * The call's data and its question as one user turn, the data first and closed by the second
  * cache breakpoint (ADR-0031): data, never system instructions, so nothing in it speaks with the
- * instructions' authority.
+ * instructions' authority. What follows the breakpoint is never marked.
  */
-function dataTurn(context: string, prompt: string): ModelMessage[] {
+function dataTurn(context: string, prompt: string, ttl: CacheLifetime): ModelMessage[] {
   return [
     {
       role: 'user',
@@ -155,7 +155,7 @@ function dataTurn(context: string, prompt: string): ModelMessage[] {
         {
           type: 'text',
           text: context,
-          providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } },
+          providerOptions: { anthropic: { cacheControl: cacheControl(ttl) } },
         },
         { type: 'text', text: prompt },
       ],
@@ -217,9 +217,10 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
     // An empty list would leave the web tools with no domain limit at all.
     if (call.web?.allowedDomains.length === 0) throw new ClaudeCallError('failed');
     const provider = await anthropic();
+    const ttl = call.cacheLifetime ?? '1h';
     return {
       model: provider(call.model),
-      instructions: cachedInstructions(call.instructions, call.cacheLifetime),
+      instructions: cachedInstructions(call.instructions, ttl),
       ...(call.web === undefined
         ? {}
         : {
@@ -237,7 +238,7 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
           }),
       ...(call.context === undefined
         ? { prompt: call.prompt }
-        : { messages: dataTurn(call.context, call.prompt) }),
+        : { messages: dataTurn(call.context, call.prompt, ttl) }),
       output: Output.object({ schema: jsonSchema(call.schema), name: call.schemaName }),
       maxOutputTokens: call.maxOutputTokens,
       ...(call.anthropic === undefined ? {} : { providerOptions: { anthropic: call.anthropic } }),

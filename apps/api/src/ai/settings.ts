@@ -14,6 +14,7 @@ import {
   removeAiKeyAction,
 } from '@arca/api-contract/routes';
 import { actAs, type Database, withIdentity } from '@arca/db';
+import { checkCost } from '@arca/domain';
 import { sql } from 'drizzle-orm';
 import type { AccountNotice } from '../auth/account-notices.js';
 import type { SignedIn } from '../auth/service.js';
@@ -24,6 +25,7 @@ import { type AdminRole, readAdminHistory } from '../knowledge/admins.js';
 import type { AiKeyCipher } from './key-cipher.js';
 import { anthropicKeyProbe } from './claude.js';
 import { typesafeKeyProbe } from './typesafe.js';
+import { reportModelPrices } from '../report/prices.js';
 
 /** A provider's key as a call sees it; `unreadable` fails closed, with no fallback. */
 export type ResolvedAiKey =
@@ -238,16 +240,18 @@ export function createAiSettings(dependencies: AiSettingsDependencies): AiSettin
   return {
     status: async (accountId) => {
       if (!(await isAdmin(accountId))) return 'not_admin';
-      const [keys, stages, refusal] = await Promise.all([
+      const [keys, stages, refusal, reportCosts] = await Promise.all([
         Promise.all(aiProviders.map(keyState)),
         stageChoices(),
         keyRefusal(accountId),
+        reportUsage(db()),
       ]);
       return {
         canManageKeys: typeof refusal !== 'string',
         keysOff: cipher === undefined,
         keys,
         stages,
+        reportCosts,
       };
     },
 
@@ -356,6 +360,49 @@ export function createAiSettings(dependencies: AiSettingsDependencies): AiSettin
 
     ...reader,
   };
+}
+
+/** How many of the newest family reports' calls the cost view lists. */
+const reportCostsShown = 30;
+
+interface UsageRow extends Record<string, unknown> {
+  at: string | Date;
+  model: string;
+  written: boolean;
+  calls: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  cache_read_tokens: number | null;
+  cache_write_tokens: number | null;
+}
+
+/** The newest family reports' calls with their cost from the price table (#564); no account. */
+async function reportUsage(db: Database): Promise<AiSettings['reportCosts']> {
+  const { rows } = await db.execute<UsageRow>(sql`
+    SELECT at, model, written, calls, input_tokens, output_tokens, cache_read_tokens,
+           cache_write_tokens
+      FROM knowledge.report_usage ORDER BY at DESC, id LIMIT ${reportCostsShown}`);
+  return rows.map((row) => ({
+    at: new Date(row.at).toISOString(),
+    model: row.model,
+    written: row.written,
+    calls: row.calls,
+    inputTokens: row.input_tokens,
+    outputTokens: row.output_tokens,
+    cacheReadTokens: row.cache_read_tokens,
+    cost: checkCost(
+      [
+        {
+          model: row.model,
+          inputTokens: row.input_tokens,
+          outputTokens: row.output_tokens,
+          cacheReadTokens: row.cache_read_tokens,
+          cacheWriteTokens: row.cache_write_tokens,
+        },
+      ],
+      reportModelPrices,
+    ) ?? { kind: 'unknown' },
+  }));
 }
 
 function aiStageDefault(stage: AiStage): StageChoice {

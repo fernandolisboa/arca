@@ -999,8 +999,11 @@ export const officialDomainList = knowledge.table(
 /** The AI providers whose keys settings hold (ADR-0031): Claude for research and correction, Jev for validation. */
 export const aiProviders = ['anthropic', 'typesafe'] as const;
 
-/** The stages of an update request whose model and effort settings choose (ADR-0031). */
-export const aiStages = ['research', 'validation', 'correction'] as const;
+/**
+ * The stages whose model and effort settings choose: an update request's (ADR-0031) and the family
+ * report's (ticket #564).
+ */
+export const aiStages = ['research', 'validation', 'correction', 'report'] as const;
 
 /**
  * The AI providers' API keys (ADR-0031), insert-only: a `set` row holds one key encrypted with
@@ -1108,6 +1111,44 @@ export const aiStageSetting = knowledge.table(
       to: 'knowledge_definer',
       withCheck: sql`true`,
     }),
+  ],
+);
+
+/**
+ * What each family report's model calls used (ticket #564), written or failed, for the admin's
+ * cost view: the model, the prompt version and the token counts, with no account, case or report,
+ * so it says nothing about anyone. `app_api` inserts and reads; nobody changes a row.
+ */
+export const reportUsage = knowledge.table(
+  'report_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    at: timestamp('at', { withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    model: text('model').notNull(),
+    promptVersion: text('prompt_version').notNull(),
+    /** Whether the calls ended in a stored report. */
+    written: boolean('written').notNull(),
+    calls: integer('calls').notNull(),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    cacheReadTokens: integer('cache_read_tokens'),
+    cacheWriteTokens: integer('cache_write_tokens'),
+  },
+  (table) => [
+    index('report_usage_at_idx').on(table.at),
+    check('report_usage_model_format', sql`${table.model} ~ '^[a-z0-9][a-z0-9.-]{0,63}$'`),
+    check(
+      'report_usage_prompt_version_format',
+      sql`${table.promptVersion} ~ '^[a-z0-9][a-z0-9.-]{0,63}$'`,
+    ),
+    check(
+      'report_usage_counts',
+      sql`${table.calls} BETWEEN 1 AND 10 AND coalesce(${table.inputTokens}, 0) >= 0 AND coalesce(${table.outputTokens}, 0) >= 0 AND coalesce(${table.cacheReadTokens}, 0) >= 0 AND coalesce(${table.cacheWriteTokens}, 0) >= 0`,
+    ),
+    pgPolicy('report_usage_read', { for: 'select', to: 'app_api', using: sql`true` }),
+    pgPolicy('report_usage_insert', { for: 'insert', to: 'app_api', withCheck: sql`true` }),
   ],
 );
 

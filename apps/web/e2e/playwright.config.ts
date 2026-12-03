@@ -67,6 +67,7 @@ export default defineConfig({
               NITRO_DATABASE_NAME: databaseServer.database.name,
               ARCA_ENROLLMENT_CODE_HASH: e2eEnrollmentCodeHash,
               ARCA_INTAKE_EXTRACTOR: 'scripted',
+              ARCA_REPORT_STRATEGIST: 'scripted',
               ARCA_RULE_SUMMARIZER: 'scripted',
               ARCA_CRITERION_SUGGESTER: 'scripted',
               ARCA_RULE_CHECK_FETCH: 'offline',

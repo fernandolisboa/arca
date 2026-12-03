@@ -496,6 +496,22 @@ export const registry: Registry = {
       label: 'dataExport.tables.familyBrief',
     },
     {
+      table: 'cases.family_report',
+      strategy: 'delete',
+      owner: ownedByAccount('account_id'),
+      pool: 'app_jobs',
+      export: ['written_at', 'style', 'document', 'model', 'prompt_version', 'dropped'],
+      label: 'dataExport.tables.familyReports',
+    },
+    {
+      table: 'cases.report_request',
+      strategy: 'delete',
+      owner: ownedByAccount('account_id'),
+      pool: 'app_jobs',
+      export: ['style', 'locale', 'requested_at', 'ended_at', 'failure'],
+      label: 'dataExport.tables.reportRequests',
+    },
+    {
       table: 'knowledge.correction_request',
       strategy: 'delete',
       owner: ownedByAccount('author_account_id'),
@@ -595,6 +611,12 @@ export const registry: Registry = {
     },
   ],
   unowned: [
+    {
+      table: 'knowledge.report_usage',
+      personalData: 'none',
+      reason:
+        "What a family report's model calls used (ticket #564): the model, the prompt version, whether a report was stored and the token counts, for the admin's cost view; it names no account, case or report.",
+    },
     {
       table: 'knowledge.ai_stage_setting',
       personalData: 'none',

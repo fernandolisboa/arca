@@ -1,6 +1,6 @@
 # ADR-0009: Background jobs with Vercel Workflows, with verified data guarantees
 
-- Status: Accepted; a route ID and a version number join the workflow argument kinds for the independent check ([ADR-0027](0027-admins-and-the-checked-batch-activation.md)); an update request's ID joins the workflow argument kinds ([ADR-0031](0031-rule-updates-on-request.md))
+- Status: Accepted; a route ID and a version number join the workflow argument kinds for the independent check ([ADR-0027](0027-admins-and-the-checked-batch-activation.md)); an update request's ID joins the workflow argument kinds ([ADR-0031](0031-rule-updates-on-request.md)); a family report request's ID joins them, and its step reads the case through `app_api` under the requester's identity after `app_jobs` looks up whose request it is ([#564](https://github.com/fernandolisboa/arca/issues/564), [ADR-0043](0043-family-brief-is-kept.md))
 - Date: 2026-11-01
 - Supersedes: [ADR-0007](0007-background-jobs.md)
 - Amends: [ADR-0008](0008-database-security-and-environments.md), "Backups and deletion" (workflow run data)
@@ -26,7 +26,7 @@ The reasons for choosing Vercel Workflows in ADR-0007 still hold: no extra vendo
 - **SDK version:** `workflow` 5.x or later, pinned exactly. 4.x is not allowed.
 - **Region:** API functions deploy only to `gru1`. Every `start()` passes `region: 'gru1'` explicitly, through one shared helper; a test asserts the helper is the only caller of `start()`. Hook records are configured to `gru1`.
 - **Retention:** every run starts with zero retention (`experimental_retention: 0`). A step that needs to keep a result writes it to our database before the run finishes. If the option changes name or behavior, the shared helper is the one place to update.
-- **Payloads carry identifiers only** (case ID, document ID, route ID, a date). Steps load data from our database and storage under the `app_jobs` role ([ADR-0008](0008-database-security-and-environments.md)).
+- **Payloads carry identifiers only** (case ID, document ID, route ID, a date). Steps load data from our database and storage under the `app_jobs` role ([ADR-0008](0008-database-security-and-environments.md)), except the family report's step, which looks up the request's account under `app_jobs` and then reads the case and stores the report under `app_api` with that account's identity, so row-level security applies to it as to the author ([#564](https://github.com/fernandolisboa/arca/issues/564)).
 - **Metadata carries no personal data.** Workflow and step function names, run attributes, error messages and hook tokens never include personal data or case content. Errors thrown from steps use codes, not messages built from data. Run attributes are not used until a reviewed allow-list exists.
 - **Nitro** is the API's build and deploy shell, because the Workflow SDK needs it with Hono. It is pinned exactly. The Hono app is built and tested without Nitro, so Nitro can be replaced without touching routes.
 - Steps are idempotent and retry safely; side effects are keyed to avoid duplicates.

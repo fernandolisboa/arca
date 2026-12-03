@@ -188,6 +188,14 @@ export function readScriptedCriterionSuggester(): boolean {
 }
 
 /**
+ * Whether a local server writes family reports with the scripted strategist (#564), which the
+ * end-to-end build turns on with `ARCA_REPORT_STRATEGIST=scripted`; only development honours it.
+ */
+export function readScriptedReport(): boolean {
+  return process.env['ARCA_REPORT_STRATEGIST'] === 'scripted';
+}
+
+/**
  * Whether a local server reads no cited page at all (ADR-0031), which the end-to-end build turns
  * on with `ARCA_RULE_CHECK_FETCH=offline`; only development honours it.
  */

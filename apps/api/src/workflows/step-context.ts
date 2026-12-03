@@ -1,4 +1,12 @@
-import { createI18n } from '@arca/i18n';
+import { createI18n, resources } from '@arca/i18n';
+import {
+  comparisonCatalog,
+  createRuleTexts,
+  departureChecklists,
+  recognitionTracks,
+  shippedRuleTexts,
+  versionCasesHash,
+} from '@arca/knowledge';
 import { useRuntimeConfig } from 'nitro/runtime-config';
 import { auditLog } from '../audit/log.js';
 import { createErasure, type Erasure } from '../account/erasure.js';
@@ -8,12 +16,15 @@ import {
   readAuditDatabasePassword,
   readAiKeyEncryptionKey,
   readAnthropicApiKey,
+  readApiSecrets,
   readAuthOrigin,
   readAuthSecrets,
   readDeploymentEnvironment,
+  readEngineCommit,
   readJobsDatabasePassword,
   readOfflineRuleCheck,
   readOwnOrigin,
+  readScriptedReport,
   readVapidPrivateKey,
 } from '../config.js';
 import { aiKeyCipher } from '../ai/key-cipher.js';
@@ -23,7 +34,13 @@ import { roleDatabase } from '../database.js';
 import { emailRouteFor, emailSenderFor } from '../email/environment.js';
 import { createNotices } from '../email/notices.js';
 import { pageFetcherFor } from '../knowledge/pages/environment.js';
-import { postgresRuleStore } from '../knowledge/rule-store.js';
+import { adminRole } from '../knowledge/admins.js';
+import { createKnowledgeDecisions } from '../knowledge/decisions.js';
+import { officialDomainsView } from '../knowledge/official-domains.js';
+import { ownerList } from '../knowledge/owner-list.js';
+import { postgresRuleStore, sha256 } from '../knowledge/rule-store.js';
+import { createReportWriter, type ReportWriter } from '../report/family-reports.js';
+import { strategistFor } from '../report/environment.js';
 import { updateModelsFor } from '../knowledge/update/environment.js';
 import { type RuleUpdateStep, createRuleUpdate } from '../knowledge/update/run.js';
 import { postgresUpdateStore } from '../knowledge/update/store.js';
@@ -37,6 +54,7 @@ import { createDocuments } from '../vault/documents.js';
 import { unconnectedObjectStorage } from '../storage/object-storage.js';
 import { objectStorageFor } from '../storage/storage-environment.js';
 import { reportError, startMonitoring } from '../monitoring.js';
+import { StrategistError } from '../report/strategist.js';
 import type { StepTelemetry } from './step-error.js';
 
 /** What workflow steps run with: each pool built once per instance, on first use. */
@@ -60,12 +78,22 @@ export const stepTelemetry: StepTelemetry = {
 
 const target = () => databaseTargetFrom(useRuntimeConfig()['database']);
 let jobs: ReturnType<typeof roleDatabase> | undefined;
+let api: ReturnType<typeof roleDatabase> | undefined;
 let auth: ReturnType<typeof roleDatabase> | undefined;
 let audit: ReturnType<typeof roleDatabase> | undefined;
 
 export function jobsDatabase() {
   jobs ??= roleDatabase('app_jobs', target(), readJobsDatabasePassword(), stepLogger);
   return jobs.db;
+}
+
+/**
+ * The app_api pool, which a family report's step reads and writes the case with, under the
+ * requesting account's identity, as the API would (#564).
+ */
+function apiDatabase() {
+  api ??= roleDatabase('app_api', target(), readApiSecrets().databasePassword, stepLogger);
+  return api.db;
 }
 
 function authDatabase() {
@@ -170,17 +198,7 @@ export const retentionSteps = once(async (): Promise<Retention> => {
  */
 export const updateSteps = once((): Promise<RuleUpdateStep> => {
   const environment = readDeploymentEnvironment();
-  const encryptionKey = readAiKeyEncryptionKey();
-  const anthropicKey = readAnthropicApiKey();
-  const models = updateModelsFor(
-    environment,
-    aiSettingsReader({
-      db: jobsDatabase,
-      environment,
-      ...(encryptionKey === undefined ? {} : { cipher: aiKeyCipher(encryptionKey) }),
-      environmentKeys: anthropicKey === undefined ? {} : { anthropic: anthropicKey },
-    }),
-  );
+  const models = updateModelsFor(environment, settingsReader());
   const rules = postgresRuleStore(jobsDatabase, stepLogger);
   return Promise.resolve(
     createRuleUpdate({
@@ -192,6 +210,78 @@ export const updateSteps = once((): Promise<RuleUpdateStep> => {
       validator: models.validator,
       model: models.model,
       today: () => todayInSaoPaulo(),
+      logger: stepLogger,
+      now: () => performance.now(),
+    }),
+  );
+});
+
+/** The AI settings' reads on the app_jobs pool: provider keys and stage choices. */
+function settingsReader() {
+  const environment = readDeploymentEnvironment();
+  const encryptionKey = readAiKeyEncryptionKey();
+  const anthropicKey = readAnthropicApiKey();
+  return aiSettingsReader({
+    db: jobsDatabase,
+    environment,
+    ...(encryptionKey === undefined ? {} : { cipher: aiKeyCipher(encryptionKey) }),
+    environmentKeys: anthropicKey === undefined ? {} : { anthropic: anthropicKey },
+  });
+}
+
+/** The occupations' labels in the report's language, the only locale there is. */
+const occupationLabels: Readonly<Record<string, string>> =
+  resources['pt-BR'].translation.occupations;
+
+/**
+ * Family reports (#564): whose request it is on the app_jobs pool, then the case, the rules and
+ * the decisions on the app_api pool under the requester's identity, never a role that bypasses
+ * row-level security. A deployment with no strategist fails each request as unavailable.
+ */
+export const reportSteps = once((): Promise<ReportWriter> => {
+  const environment = readDeploymentEnvironment();
+  const settings = settingsReader();
+  const anthropicKey = async () => {
+    const resolved = await settings.key('anthropic');
+    return resolved.state === 'set' || resolved.state === 'environment' ? resolved.key : undefined;
+  };
+  const strategist = strategistFor(
+    environment,
+    anthropicKey,
+    () => settings.stage('report'),
+    readScriptedReport(),
+  ) ?? { write: () => Promise.reject(new StrategistError('unavailable')) };
+  const rules = postgresRuleStore(apiDatabase, stepLogger);
+  const audit = auditLog(auditDatabase());
+  const decisions = createKnowledgeDecisions({
+    db: apiDatabase(),
+    // A report only reads which versions are active; it never decides one.
+    stepUp: { spend: () => Promise.reject(new Error('A report step decides nothing')) },
+    audit,
+    catalog: async () => (await rules.engine()).catalog,
+    casesHash: async (contentHash) => versionCasesHash(await rules.data(), contentHash),
+    comparisons: comparisonCatalog,
+    officialDomains: async () => officialDomainsView(await rules.rows(), rules.reading),
+    role: adminRole(apiDatabase, ownerList[environment]),
+    origin: readAuthOrigin(),
+    logger: stepLogger,
+  });
+  return Promise.resolve(
+    createReportWriter({
+      db: apiDatabase,
+      jobsDb: jobsDatabase,
+      audit,
+      evaluation: {
+        rules: rules.engine,
+        states: () => decisions.states(),
+        today: () => todayInSaoPaulo(),
+        engineCommit: readEngineCommit(),
+        texts: createRuleTexts(shippedRuleTexts, sha256),
+      },
+      strategist,
+      occupationLabel: (code) => occupationLabels[code],
+      recognitionTracks,
+      departureCountries: departureChecklists.map(({ country }) => country),
       logger: stepLogger,
       now: () => performance.now(),
     }),

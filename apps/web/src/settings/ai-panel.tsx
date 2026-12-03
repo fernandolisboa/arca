@@ -7,6 +7,7 @@ import {
   type AiKeyState,
   type AiKeyTestResult,
   type AiProvider,
+  type AiSettings,
   type AiStage,
   type AiStageState,
 } from '@arca/api-contract/client';
@@ -15,6 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { aiSettingsQuery, api } from '../api.js';
+import { useKnowledgeWords } from '../knowledge/words.js';
 import { SelectField } from '../forms/select-field.js';
 import { TextField } from '../forms/text-field.js';
 import { passkeys } from '../platform.js';
@@ -409,13 +411,79 @@ function StagesCard({ stages }: { readonly stages: readonly AiStageState[] }) {
   );
 }
 
+type ReportCost = AiSettings['reportCosts'][number];
+
+/** One report's model calls: what they cost, or why there is no price. */
+function CostCell({ cost }: { readonly cost: ReportCost['cost'] }) {
+  const words = useKnowledgeWords();
+  switch (cost.kind) {
+    case 'priced':
+      return <>{words.usd(cost.microUsd)}</>;
+    case 'unknown':
+      return <>{words.t('settings.ai.reportCosts.costUnknown')}</>;
+    case 'scripted':
+      return <>{words.t('settings.ai.reportCosts.costScripted')}</>;
+  }
+}
+
+/** The newest family reports' model calls with their cost (#564), a row each on a wide screen. */
+function ReportCostsCard({ costs }: { readonly costs: readonly ReportCost[] }) {
+  const { t, i18n } = useTranslation();
+  if (costs.length === 0) {
+    return <p className={`${cardClass} p-4 text-muted`}>{t('settings.ai.reportCosts.empty')}</p>;
+  }
+  const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
+  const count = new Intl.NumberFormat(i18n.language);
+  const tokens = (value: number | null) => (value === null ? '–' : count.format(value));
+  const columns = ['at', 'model', 'outcome', 'calls', 'tokens', 'cost'] as const;
+  return (
+    <div className={`${cardClass} p-4`}>
+      <table className="w-full text-left text-small">
+        <thead className="sr-only lg:not-sr-only">
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col" className="pb-2 pr-4 font-medium text-muted">
+                {t(`settings.ai.reportCosts.${column}`)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {costs.map((row, index) => (
+            <tr
+              key={`${row.at}-${String(index)}`}
+              className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-line py-3 first:border-t-0 lg:table-row"
+            >
+              <td className="lg:py-2 lg:pr-4">{when.format(new Date(row.at))}</td>
+              <td className="lg:py-2 lg:pr-4">{row.model}</td>
+              <td className="lg:py-2 lg:pr-4">
+                <StatusChip
+                  tone={row.written ? 'ok' : 'warn'}
+                  label={t(`settings.ai.reportCosts.${row.written ? 'written' : 'notWritten'}`)}
+                />
+              </td>
+              <td className="lg:py-2 lg:pr-4">{count.format(row.calls)}</td>
+              <td className="lg:py-2 lg:pr-4">
+                {`${tokens(row.inputTokens)} / ${tokens(row.outputTokens)} / ${tokens(row.cacheReadTokens)}`}
+              </td>
+              <td className="lg:py-2">
+                <CostCell cost={row.cost} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Configurações › IA (ADR-0031): the provider keys side by side, then every stage's model. */
 export function AiPanel() {
   const { t } = useTranslation();
   const settings = useQuery(aiSettingsQuery);
   if (settings.isError) return <p className="text-muted">{t('settings.ai.loadFailure')}</p>;
   if (settings.data === undefined) return null;
-  const { canManageKeys, keysOff, keys, stages } = settings.data;
+  const { canManageKeys, keysOff, keys, stages, reportCosts } = settings.data;
   return (
     <div className="flex flex-col gap-8">
       <Group
@@ -433,6 +501,13 @@ export function AiPanel() {
       </Group>
       <Group id="ai-stages-title" title={t('settings.ai.stagesTitle')}>
         <StagesCard stages={stages} />
+      </Group>
+      <Group
+        id="ai-report-costs-title"
+        title={t('settings.ai.reportCosts.title')}
+        lead={t('settings.ai.reportCosts.lead')}
+      >
+        <ReportCostsCard costs={reportCosts} />
       </Group>
     </div>
   );

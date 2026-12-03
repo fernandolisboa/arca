@@ -83,6 +83,32 @@ export async function savePlan(
 }
 
 /**
+ * The stored moves in the snapshot's IDs: a move whose principal is not in the planning is left
+ * out, and so is a person the viewer does not see.
+ */
+export function snapshotMoves(
+  stored: readonly StoredPlanMove[],
+  personIds: ReadonlyMap<string, string>,
+  members: readonly string[],
+): PlanMove[] {
+  return stored.flatMap((move): PlanMove[] => {
+    const principalId = personIds.get(move.principalId);
+    if (principalId === undefined || !members.includes(principalId)) return [];
+    return [
+      {
+        stage: move.stage,
+        routeId: move.routeId,
+        principalId,
+        dependentIds: move.dependentIds.flatMap((id) => {
+          const dependent = personIds.get(id);
+          return dependent === undefined || dependent === principalId ? [] : [dependent];
+        }),
+      },
+    ];
+  });
+}
+
+/**
  * The plan evaluated from what the viewer sees (ADR-0040): each move's route for its principal
  * with only the people it takes. A move whose principal has since left the planning is not
  * shown, and the next write drops it. Nothing here is stored or logged.
@@ -93,22 +119,7 @@ export function familyPlan(
   settings: Omit<EvaluationSettings, 'routeIds'>,
 ) {
   const { snapshot, personIds, uuid } = viewedSnapshot(rows, settings.today);
-  const snapshotId = (id: string) => personIds.get(id);
-  const moves = stored.flatMap((move): PlanMove[] => {
-    const principalId = snapshotId(move.principalId);
-    if (principalId === undefined || !snapshot.members.includes(principalId)) return [];
-    return [
-      {
-        stage: move.stage,
-        routeId: move.routeId,
-        principalId,
-        dependentIds: move.dependentIds.flatMap((id) => {
-          const dependent = snapshotId(id);
-          return dependent === undefined || dependent === principalId ? [] : [dependent];
-        }),
-      },
-    ];
-  });
+  const moves = snapshotMoves(stored, personIds, snapshot.members);
   const plan = evaluatePlan(snapshot, settings.catalog, moves, evaluationContext(settings));
   const view = resultView({ ...settings, uuid });
   return {

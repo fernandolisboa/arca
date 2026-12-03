@@ -6,7 +6,8 @@ export type StepErrorCode =
   | 'delivery_unavailable'
   | 'storage_unavailable'
   | 'check_failed'
-  | 'update_failed';
+  | 'update_failed'
+  | 'report_failed';
 
 /** Step errors carry a code only: the SDK logs and stores them (ADR-0009). */
 export class StepError extends Error {

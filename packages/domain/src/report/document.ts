@@ -191,6 +191,9 @@ export const reportStyles = ['dossier', 'dashboard', 'journey'] as const;
 export const reportStyleSchema = z.enum(reportStyles);
 export type ReportStyle = z.infer<typeof reportStyleSchema>;
 
+/** The most reports one author keeps; at the cap they delete one before asking for another. */
+export const maxReportsPerAuthor = 30;
+
 /** What a move was at writing: its version and status, to tell later whether it changed. */
 export const moveFingerprintSchema = z.strictObject({
   routeId: routeIdSchema,
