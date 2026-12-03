@@ -203,6 +203,29 @@ const units = [
   'hundred',
 ];
 
+/** A unit or a scale word right after a figure, which makes the figure an amount or a duration. */
+const unitAfter = new RegExp(`^[\\s\\u00a0]*(?:${units.join('|')})(?![\\p{L}])`, 'iu');
+
+/** A currency sign or code right before a figure. */
+const currencyBefore =
+  /(?:\p{Sc}|(?<![\p{L}])(?:usd|eur|brl|gbp|aud|jpy|ars|clp|uyu|pyg|dkk|czk|isk|gel|ils))[\s\u00a0]*$/iu;
+
+/** A four-digit year standing alone: not part of a longer figure, a decimal or a grouped amount. */
+const yearToken = /(?<![\p{N}.,])(?:18|19|20)\p{N}{2}(?![\p{N}]|[.,]\p{N})/gu;
+
+/**
+ * A text with each year it names left out, so its other figures can be read: "a reforma de 2025"
+ * names a year, while "2025 euros" or "US$ 2025" states an amount and keeps its figure.
+ */
+export function withoutYears(text: string): string {
+  return text.replace(yearToken, (year, offset: number) => {
+    const amount =
+      currencyBefore.test(text.slice(Math.max(0, offset - 6), offset)) ||
+      unitAfter.test(text.slice(offset + year.length, offset + year.length + 24));
+    return amount ? year : ' ';
+  });
+}
+
 /** A number in words right before a unit or a scale word: "três anos", "five-year". */
 const spelledAmount = new RegExp(
   `(?<![\\p{L}])(?:${numberWords.join('|')})[\\s\\u00a0-]*(?:${units.join('|')})(?![\\p{L}])`,

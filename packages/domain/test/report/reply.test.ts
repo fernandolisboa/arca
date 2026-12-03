@@ -310,6 +310,81 @@ describe('checkReply (spec #560)', () => {
   });
 });
 
+describe('rule concerns (#582)', () => {
+  type Concern = NonNullable<ReportReply['ruleConcerns']>[number];
+  const concern = (patch: Partial<Concern> = {}): Concern => ({
+    routeId: 'qm-sample',
+    itemId: 'means',
+    reason: 'Uma reforma de 2025 pode ter mudado esta regra.',
+    ...patch,
+  });
+  const withConcerns = (...concerns: Concern[]) => {
+    const reply = valid();
+    reply.ruleConcerns = concerns;
+    return checkReply(reply, bounds);
+  };
+
+  it('keeps a concern on a route and item the call sent, its reason trimmed', () => {
+    const check = withConcerns(concern({ reason: '  A lei mudou em 2025.  ' }));
+    expect(check).toMatchObject({ ok: true, dropped: 0 });
+    expect(check.ok && check.reply.ruleConcerns).toEqual([
+      { routeId: 'qm-sample', itemId: 'means', reason: 'A lei mudou em 2025.' },
+    ]);
+  });
+
+  it('keeps a concern on a whole route, apart from one on its item', () => {
+    const whole = { routeId: 'qm-sample', reason: concern().reason };
+    const check = withConcerns(whole, concern());
+    expect(check).toMatchObject({ ok: true, dropped: 0 });
+    expect(check.ok && check.reply.ruleConcerns).toHaveLength(2);
+  });
+
+  it('reads a reply with no concerns as having none', () => {
+    const check = checkReply(valid(), bounds);
+    expect(check.ok && check.reply.ruleConcerns).toEqual([]);
+  });
+
+  it.each<[string, Concern]>([
+    ['an unknown route', concern({ routeId: 'qm-missing' })],
+    ['an item of no route sent', concern({ itemId: 'nothing' })],
+    ['a route ID the schema would refuse', concern({ routeId: 'Not A Route!' })],
+    ['a placeholder', concern({ reason: 'A regra mudou para [P1].' })],
+    ['a masked word', concern({ reason: 'O [nome] da lei mudou.' })],
+    ['a link', concern({ reason: 'Veja https://gov.example/lei.' })],
+    ['a bare host', concern({ reason: 'Veja gov.example.it antes.' })],
+    ['a figure other than a year', concern({ reason: 'A lei de 2025 limita a 2 gerações.' })],
+    ['a figure the input states', concern({ reason: 'Os 30 mil podem não bastar mais.' })],
+    ['a year used as an amount', concern({ reason: 'Agora pede 2025 euros.' })],
+    ['a year after a currency sign', concern({ reason: 'Agora pede € 1999.' })],
+    ['a law number', concern({ reason: 'A Lei 74/2025 mudou isso.' })],
+    ['a number in words', concern({ reason: 'Agora vale só para duas gerações.' })],
+    ['a duration in words', concern({ reason: 'Agora pede três anos de residência.' })],
+    ['an empty reason', concern({ reason: '   ' })],
+    ['a reason over the length', concern({ reason: `A lei mudou. ${'a'.repeat(160)}` })],
+    ['a bidi override', concern({ reason: 'A lei \u202Emudou.' })],
+  ])('drops a concern with %s and keeps the reply', (_label, dropped) => {
+    expect(withConcerns(concern(), dropped)).toMatchObject({ ok: true, dropped: 1 });
+  });
+
+  it('drops a second concern on the same route and item', () => {
+    const check = withConcerns(concern(), concern({ reason: 'Outra leitura da mesma regra.' }));
+    expect(check).toMatchObject({ ok: true, dropped: 1 });
+  });
+
+  it('keeps five concerns and drops the sixth', () => {
+    const items = ['adult', 'means', 'spouse', 'children', 'parents', 'fee'];
+    const check = withConcerns(...items.map((itemId) => concern({ itemId })));
+    expect(check).toMatchObject({ ok: true, dropped: 1 });
+    expect(check.ok && check.reply.ruleConcerns).toHaveLength(5);
+  });
+
+  it('keeps the reply when every concern is dropped', () => {
+    const check = withConcerns(concern({ routeId: 'qm-missing' }), concern({ reason: '[P1]' }));
+    expect(check).toMatchObject({ ok: true, dropped: 2 });
+    expect(check.ok && check.reply.strategies).toHaveLength(1);
+  });
+});
+
 describe('figuresStated', () => {
   const numbers = new Set(['1500000', '920', '21', '10000']);
   it.each([

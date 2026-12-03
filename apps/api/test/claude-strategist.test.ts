@@ -176,7 +176,7 @@ describe('the Claude strategist (#564)', () => {
 
   it('states the placeholder limit its version was evaluated with', () => {
     expect({ reportPromptVersion, maxPlaceholdersPerText }).toEqual({
-      reportPromptVersion: 'report-3',
+      reportPromptVersion: 'report-4',
       maxPlaceholdersPerText: 8,
     });
   });
@@ -205,6 +205,18 @@ describe('the scripted strategist (#564)', () => {
         },
       ],
       recommended: 0,
+    });
+  });
+
+  it('raises a rule concern on its first route only when the brief says a rule changed', async () => {
+    const quiet = await scriptedStrategist.write(request, { timeoutMs: 270_000 });
+    expect(quiet.reply).toMatchObject({ ruleConcerns: [] });
+    const changed = await scriptedStrategist.write(
+      { ...request, brief: 'Ouvimos que a lei mudou.' },
+      { timeoutMs: 270_000 },
+    );
+    expect(changed.reply).toMatchObject({
+      ruleConcerns: [{ routeId: 'qm-sample', itemId: 'age' }],
     });
   });
 

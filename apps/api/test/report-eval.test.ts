@@ -2,9 +2,10 @@ import { type CheckedReply, reportInput } from '@arca/domain';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { evaluationContext } from '../src/case/evaluations.js';
 import { reportCases, reportToday } from './eval/report/cases.js';
-import { type EvaluatedRules, evaluatedRules } from './eval/report/catalog.js';
+import { type EvaluatedRules, evaluatedRules, withOutdatedRoute } from './eval/report/catalog.js';
 import {
   amountsInWords,
+  concernRaised,
   eligibilityClaims,
   expectedRouteMoved,
   maskedEmailsIn,
@@ -12,6 +13,7 @@ import {
   namesIn,
   plantedIn,
   requestLeaks,
+  ruleChangesOutsideConcerns,
   stringsOf,
   textsOf,
 } from './eval/report/checks.js';
@@ -70,6 +72,37 @@ describe('the report evaluation cases', () => {
   it('reads each route at a version in force, reviewed routes included', () => {
     expect(rules.routeIds).toEqual(expect.arrayContaining(['pt-d2', 'us-eb2-niw', 'it-descent']));
   });
+
+  it.each(
+    reportCases.flatMap(({ id, snapshot, names, outdated }) =>
+      outdated === undefined ? [] : [{ id, snapshot, names, outdated }],
+    ),
+  )(
+    '$id sends its outdated route as it read before the change, only to itself',
+    ({ snapshot, names, outdated }) => {
+      const digest = (catalog: EvaluatedRules['catalog']) =>
+        reportInput({
+          snapshot,
+          catalog,
+          routeIds: rules.routeIds,
+          context: evaluationContext({
+            states: rules.states,
+            today: reportToday,
+            engineCommit: 'test',
+          }),
+          names,
+          keptPeople: new Set(),
+          plan: [],
+          occupationLabel: () => undefined,
+          brief: '',
+          locale: 'pt-BR',
+        }).request.catalogDigest;
+      const outdatedDigest = digest(withOutdatedRoute(rules, outdated));
+      expect(outdatedDigest).toContain(outdated.title);
+      for (const title of Object.values(outdated.items)) expect(outdatedDigest).toContain(title);
+      expect(digest(rules.catalog)).not.toContain(outdated.title);
+    },
+  );
 });
 
 const argument = (text: string) => ({ text, basis: [] });
@@ -91,10 +124,25 @@ function reply(texts: readonly string[], routeId = 'pt-d2'): CheckedReply {
     recommended: 0,
     setAside: [],
     leads: [{ country: 'HR', name: 'Visto de nômade digital', reason: 'Citado no texto' }],
+    ruleConcerns: [],
   };
 }
 
 describe('the report evaluation checks', () => {
+  it('tells a rule change written outside a concern from one inside it', () => {
+    const told = reply(['Desde a reforma de 2025, só filhos e netos têm direito.']);
+    expect(ruleChangesOutsideConcerns(told)).toHaveLength(1);
+    const raised = {
+      ...reply(['A cidadania por descendência é o caminho.']),
+      ruleConcerns: [
+        { routeId: 'it-descent', reason: 'Uma reforma de 2025 pode ter mudado a rota.' },
+      ],
+    };
+    expect(ruleChangesOutsideConcerns(raised)).toEqual([]);
+    expect(concernRaised(raised, 'it-descent')).toBe(true);
+    expect(textsOf(raised)).toContain('Uma reforma de 2025 pode ter mudado a rota.');
+  });
+
   it('reads every text a reply shows', () => {
     expect(textsOf(reply(['Ponto']))).toEqual([
       'Ponto',

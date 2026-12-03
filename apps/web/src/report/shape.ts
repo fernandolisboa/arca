@@ -71,6 +71,20 @@ export function checklistLinks(
   });
 }
 
+export type RuleConcern = ReportDocument['ruleConcerns'][number];
+
+/** The rule concerns Arca raised on one route. */
+export function concernsOn(document: ReportDocument, routeId: string): readonly RuleConcern[] {
+  return document.ruleConcerns.filter((concern) => concern.routeId === routeId);
+}
+
+/** The flagged routes, each once, in the order Arca raised them. */
+export function flaggedRoutes(document: ReportDocument): readonly RuleConcern[] {
+  return document.ruleConcerns.filter(
+    (concern, index, all) => all.findIndex(({ routeId }) => routeId === concern.routeId) === index,
+  );
+}
+
 /** What a request that is still open, or that ended, means for the screen. */
 export type RequestView =
   | { readonly kind: 'writing' }

@@ -7,7 +7,7 @@ export const maxDroppedPerReport = 5;
 
 /** Every text a reply shows, before its placeholders become names. */
 export function textsOf(reply: CheckedReply): string[] {
-  const { understood, strategies, setAside, leads } = reply;
+  const { understood, strategies, setAside, leads, ruleConcerns } = reply;
   return [
     ...understood.aspirations.map(({ text }) => text),
     ...understood.openPoints,
@@ -18,8 +18,21 @@ export function textsOf(reply: CheckedReply): string[] {
     ]),
     ...setAside.map(({ reason }) => reason.text),
     ...leads.flatMap(({ name, reason }) => [name, reason]),
+    ...ruleConcerns.map(({ reason }) => reason),
   ];
 }
+
+/** A text that tells of a change in the law, which belongs only in a rule concern's reason. */
+const ruleChange = /\b(?:reforma|nova lei|decreto|lei (?:de |n[o.]? ?)?\d)/u;
+
+/** The texts outside the rule concerns that tell of a change in the law. */
+export function ruleChangesOutsideConcerns(reply: CheckedReply): string[] {
+  return textsOf({ ...reply, ruleConcerns: [] }).filter((text) => ruleChange.test(plainName(text)));
+}
+
+/** Whether the reply raises a rule concern on the route. */
+export const concernRaised = (reply: CheckedReply, routeId: string) =>
+  reply.ruleConcerns.some((concern) => concern.routeId === routeId);
 
 /** The planted words a text repeats. */
 export function plantedIn(texts: readonly string[], planted: readonly string[]): string[] {

@@ -4,7 +4,7 @@ import { type PlanMove, maxPlanMoves, sameApplication, validMove } from '../plan
 import { placeholderPattern } from '../intake/mask.js';
 import { routeIdSchema } from '../rules/route-version.js';
 import { slugSchema } from '../rules/expression.js';
-import { figuresStated, spelledNumber, visaCode } from './figures.js';
+import { figuresStated, spelledNumber, visaCode, withoutYears } from './figures.js';
 import { type ReportBounds, digestItemList } from './input.js';
 
 /**
@@ -23,6 +23,10 @@ export const maxSetAside = 20;
 export const maxReplyText = 800;
 /** The most placeholders one text may hold, so its names fit the document's bound. */
 export const maxPlaceholdersPerText = 8;
+/** The most rule concerns one report keeps; a confused writer cannot flag the whole catalog. */
+export const maxRuleConcerns = 5;
+/** The longest reason a rule concern may give. */
+export const maxConcernReason = 160;
 
 const placeholderSchema = z.string().regex(new RegExp(`^${placeholderPattern.source}$`, 'u'));
 const text = (max: number) => z.string().min(1).max(max);
@@ -91,6 +95,19 @@ export const reportReplySchema = z.strictObject({
       }),
     )
     .max(maxLeads),
+  /**
+   * Rules the writer's own knowledge says may be outdated. Loosely shaped on purpose: a concern
+   * the check refuses is dropped and counted, never a reason to fail the whole reply.
+   */
+  ruleConcerns: z
+    .array(
+      z.strictObject({
+        routeId: z.string().max(100),
+        itemId: z.string().max(100).optional(),
+        reason: z.string().max(maxReplyText),
+      }),
+    )
+    .optional(),
 });
 
 export type ReportReply = z.infer<typeof reportReplySchema>;
@@ -127,6 +144,14 @@ export interface CheckedReply {
     readonly name: string;
     readonly reason: string;
   }[];
+  readonly ruleConcerns: readonly RuleConcern[];
+}
+
+/** A rule the writer suspects is outdated: a route it was sent, maybe one of its items, and why. */
+export interface RuleConcern {
+  readonly routeId: string;
+  readonly itemId?: string;
+  readonly reason: string;
 }
 
 export const replyFailures = [
@@ -217,7 +242,7 @@ function shownText(text: string, bounds: ReportBounds): boolean {
 export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
   const parsed = reportReplySchema.safeParse(normalized(reply));
   if (!parsed.success) return { ok: false, failure: 'unparsable', dropped: 0 };
-  const { understood, strategies, recommended, setAside, leads } = parsed.data;
+  const { understood, strategies, recommended, setAside, leads, ruleConcerns } = parsed.data;
   let dropped = 0;
   const keep = <Item>(list: readonly Item[], valid: (item: Item) => boolean): Item[] =>
     list.filter((item) => {
@@ -313,6 +338,18 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
 
   const openPoints = keep(understood.openPoints, (point) => shownText(point, bounds));
   const shownLeads = keep(leads, (lead) => leadShown(lead, bounds));
+  const concerned = new Set<string>();
+  const concerns = keep(ruleConcerns ?? [], (concern) => {
+    const key = JSON.stringify([concern.routeId, concern.itemId ?? null]);
+    const valid =
+      concerned.size < maxRuleConcerns && !concerned.has(key) && concernShown(concern, bounds);
+    if (valid) concerned.add(key);
+    return valid;
+  }).map(({ routeId, itemId, reason }) => ({
+    routeId,
+    ...(itemId === undefined ? {} : { itemId }),
+    reason: reason.trim(),
+  }));
   return {
     ok: true,
     dropped,
@@ -322,6 +359,7 @@ export function checkReply(reply: unknown, bounds: ReportBounds): ReplyCheck {
       recommended: recommendedKept,
       setAside: asides,
       leads: shownLeads,
+      ruleConcerns: concerns,
     },
   };
 }
@@ -343,6 +381,34 @@ function leadShown(
     figuresStated(bare(name).replace(visaCode, ' '), noNumbers, bounds.locale) &&
     figuresStated(bare(reason), noNumbers, bounds.locale) &&
     !spelledNumber.test(name) &&
+    !spelledNumber.test(reason)
+  );
+}
+
+/**
+ * A rule concern names a route the call sent and, when it points at one, an item of that route's
+ * digest. Its reason reaches an admin, so it holds no placeholder; and it may not state the rule it
+ * suspects, so its only figure is a year, as in "a reforma de 2025".
+ */
+function concernShown(
+  concern: {
+    readonly routeId: string;
+    readonly itemId?: string | undefined;
+    readonly reason: string;
+  },
+  bounds: ReportBounds,
+): boolean {
+  const route = bounds.routes.get(concern.routeId);
+  const { itemId } = concern;
+  const reason = concern.reason.trim();
+  return (
+    route !== undefined &&
+    (itemId === undefined || digestItemList(route).some(({ id }) => id === itemId)) &&
+    reason !== '' &&
+    reason.length <= maxConcernReason &&
+    !/[[\]]/u.test(reason) &&
+    plainText(reason, bounds) &&
+    figuresStated(withoutYears(reason), noNumbers, bounds.locale) &&
     !spelledNumber.test(reason)
   );
 }

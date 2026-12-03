@@ -30,8 +30,10 @@ const rank = (status: string) =>
 /**
  * A scripted report writer for a development server that asks for it, such as the e2e build: up to
  * two strategies, each one move of the best route the engine found for a member in the planning,
- * taking the people it covers; one aspiration when the brief says anything. It reads only the
- * request and calls nothing, and its fixed texts state no figure, so the reply passes the check.
+ * taking the people it covers; one aspiration when the brief says anything; and a rule concern on
+ * the first strategy's route when the brief says a rule changed ("mudou"). It reads only the
+ * request and calls nothing, and its fixed texts state no figure but a year, so the reply passes
+ * the check.
  */
 export const scriptedStrategist: Strategist = {
   write(request) {
@@ -50,6 +52,9 @@ export const scriptedStrategist: Strategist = {
     );
     const [first] = people.people;
     const wishes = request.brief.trim() !== '' && first !== undefined;
+    const [flagged] = chosen;
+    const concern = /\bmudou\b/iu.test(request.brief) && flagged !== undefined;
+    const flaggedItem = routes.find(({ routeId }) => routeId === flagged?.routeId)?.requirements[0];
     return Promise.resolve({
       reply: {
         understood: {
@@ -87,6 +92,15 @@ export const scriptedStrategist: Strategist = {
         recommended: 0,
         setAside: [],
         leads: [],
+        ruleConcerns: concern
+          ? [
+              {
+                routeId: flagged.routeId,
+                ...(flaggedItem === undefined ? {} : { itemId: flaggedItem.id }),
+                reason: 'Uma reforma de 2025 pode ter mudado esta regra.',
+              },
+            ]
+          : [],
       },
       model: scriptedCheckerModel,
       promptVersion: reportPromptVersion,

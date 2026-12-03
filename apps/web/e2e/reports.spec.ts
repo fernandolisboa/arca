@@ -24,7 +24,9 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   await page.goto(`${databaseServer.origin}/family/intake`);
   await page
     .getByLabel('O relato da sua família')
-    .fill('Queremos morar juntos perto do mar e abrir um pequeno negócio.');
+    .fill(
+      'Queremos morar juntos perto do mar e abrir um pequeno negócio. Ouvimos que a lei mudou.',
+    );
   await page.getByRole('button', { name: 'Salvar o relato' }).click();
   await page.getByRole('link', { name: 'Pedir o relatório da família' }).click();
 
@@ -43,6 +45,19 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   ).toBeVisible();
   await expect(report.getByText('A família quer se mudar junta.').first()).toBeVisible();
   await expect(report.getByText('Leitura do Arca').first()).toBeVisible();
+
+  // The brief says a rule changed, so the scripted writer raises a rule concern (#582): a notice at
+  // the top, and the same notice with Arca's unconfirmed reason beside the flagged route.
+  await expect(
+    report.getByText('O Arca desconfia que uma regra usada aqui mudou. Confira antes de agir.'),
+  ).toBeVisible();
+  await expect(
+    report.getByText('O Arca desconfia que esta regra mudou.', { exact: false }).first(),
+  ).toBeVisible();
+  await expect(report.getByText('Leitura do Arca, ainda sem confirmação:').first()).toBeVisible();
+  await expect(
+    report.getByText('Uma reforma de 2025 pode ter mudado esta regra.').first(),
+  ).toBeVisible();
 
   // The reader switches the style without writing a new report, and each style passes its checks
   // in a light and a dark theme.

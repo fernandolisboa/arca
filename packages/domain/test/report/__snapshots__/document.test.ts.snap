@@ -353,8 +353,113 @@ exports[`reportDocument (spec #560) > keeps the stored shape until its schema ve
       "readOnly": true,
       "type": "array",
     },
+    "ruleConcerns": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "item": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "itemId": {
+                    "maxLength": 64,
+                    "type": "string",
+                  },
+                  "original": {
+                    "anyOf": [
+                      {
+                        "maxLength": 200,
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                  "title": {
+                    "maxLength": 400,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "itemId",
+                  "title",
+                  "original",
+                ],
+                "type": "object",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+          "reason": {
+            "maxLength": 160,
+            "type": "string",
+          },
+          "route": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "country": {
+                    "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$",
+                    "type": "string",
+                  },
+                  "original": {
+                    "anyOf": [
+                      {
+                        "maxLength": 200,
+                        "type": "string",
+                      },
+                      {
+                        "type": "null",
+                      },
+                    ],
+                  },
+                  "title": {
+                    "maxLength": 400,
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "title",
+                  "original",
+                  "country",
+                ],
+                "type": "object",
+              },
+              {
+                "type": "null",
+              },
+            ],
+          },
+          "routeId": {
+            "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$",
+            "type": "string",
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer",
+          },
+        },
+        "required": [
+          "routeId",
+          "version",
+          "route",
+          "item",
+          "reason",
+        ],
+        "type": "object",
+      },
+      "maxItems": 5,
+      "readOnly": true,
+      "type": "array",
+    },
     "schemaVersion": {
-      "const": 1,
+      "const": 2,
       "type": "number",
     },
     "setAside": {
@@ -2178,6 +2283,7 @@ exports[`reportDocument (spec #560) > keeps the stored shape until its schema ve
     "otherRoutes",
     "leads",
     "nextSteps",
+    "ruleConcerns",
   ],
   "type": "object",
 }

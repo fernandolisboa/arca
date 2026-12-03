@@ -34,10 +34,12 @@ import {
   aspirationKinds,
   maxArguments,
   maxAspirations,
+  maxConcernReason,
   maxLeads,
   maxOpenPoints,
   maxPlaceholdersPerText,
   maxReplyText,
+  maxRuleConcerns,
   maxSetAside,
   maxStrategies,
 } from './reply.js';
@@ -87,8 +89,20 @@ const moveSchema = z.strictObject({
   result: shownRouteResultSchema(personIdSchema),
 });
 
+/**
+ * A rule Arca suspects is outdated: the route and the version the report evaluated, the item it
+ * points at with its title then, and Arca's unconfirmed reason.
+ */
+const ruleConcernSchema = z.strictObject({
+  routeId: routeIdSchema,
+  version: z.int().min(1),
+  route: shownRouteSchema,
+  item: z.strictObject({ itemId: z.string().max(64), ...titled }).nullable(),
+  reason: z.string().max(maxConcernReason),
+});
+
 export const reportDocumentSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   writtenOn: calendarDateSchema,
   people: list(
     z.strictObject({ id: personIdSchema, name: z.string().max(maxNameLength) }),
@@ -177,9 +191,23 @@ export const reportDocumentSchema = z.strictObject({
     /** Countries the people in the recommended moves leave that have a departure checklist. */
     departureCountries: list(countryCodeSchema, 50),
   }),
+  ruleConcerns: list(ruleConcernSchema, maxRuleConcerns),
 });
 
 export type ReportDocument = z.infer<typeof reportDocumentSchema>;
+export type ReportRuleConcern = ReportDocument['ruleConcerns'][number];
+
+/** A document stored before rule concerns (#582): the same shape, with no concerns. */
+const firstDocumentSchema = reportDocumentSchema
+  .omit({ ruleConcerns: true })
+  .extend({ schemaVersion: z.literal(1) });
+
+/** A stored document of any schema version, read as the current one. */
+export function readReportDocument(stored: unknown): ReportDocument {
+  const first = firstDocumentSchema.safeParse(stored);
+  if (first.success) return { ...first.data, schemaVersion: 2, ruleConcerns: [] };
+  return reportDocumentSchema.parse(stored);
+}
 
 /**
  * How a report is shown: chosen when it is requested and stored with it, never part of the
@@ -312,7 +340,7 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
   );
 
   const document: ReportDocument = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     writtenOn: context.today,
     people: snapshot.people.map(({ id }) => person(id)),
     understood: {
@@ -390,6 +418,29 @@ export function reportDocument(args: ReportDocumentArguments): WrittenReport {
         moved.some(({ residenceCountry }) => residenceCountry === country),
       ),
     },
+    ruleConcerns: reply.ruleConcerns.flatMap(({ routeId, itemId, reason }) => {
+      const result = bounds.results.find(
+        (each) => each.routeId === routeId && each.version !== null,
+      );
+      const version = activeEntryAt(catalog, routeId, context)?.version;
+      if (result?.version === undefined || result.version === null || version === undefined) {
+        return [];
+      }
+      const item =
+        itemId === undefined ? undefined : versionItems(version).find(({ id }) => id === itemId);
+      return [
+        {
+          routeId,
+          version: result.version.number,
+          route: shownRoute(settings, result),
+          item:
+            item === undefined
+              ? null
+              : { itemId: item.id, ...translatedTitle(args.texts, routeId)(item.title) },
+          reason,
+        },
+      ];
+    }),
   };
   return {
     document,

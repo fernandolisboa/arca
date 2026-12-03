@@ -5,6 +5,7 @@ import type { KnowledgeWords } from '../knowledge/words.js';
 import {
   ArgumentColumns,
   ComparisonTable,
+  ConcernNotice,
   JourneyPath,
   Leads,
   ModelNotice,
@@ -129,6 +130,7 @@ function ReportHeader({
         <div className="flex flex-wrap items-center gap-2 print:hidden">{controls}</div>
       </div>
       {notices}
+      <ConcernNotice scope={scope} />
       <ModelNotice words={words} />
     </header>
   );
