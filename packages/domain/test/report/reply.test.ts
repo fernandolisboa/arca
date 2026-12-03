@@ -145,6 +145,7 @@ describe('checkReply (spec #560)', () => {
     ['a figure grouped by an apostrophe', pro('Custa 2\u2019000 euros.'), 1],
     ['a figure grouped by a middle dot', pro('Custa 2\u00b7000 euros.'), 1],
     ['a US-style thousand in Portuguese', pro('Investimento de US$ 10,000.'), 1],
+    ['a US-style thousand in a run of figures', pro('Em 2 10,000 euros.'), 1],
     ['a bound in words', pro('Filhos menores de dezoito.'), 1],
     ['a multiple of a wage in words', pro('Renda de dez sal\u00e1rios m\u00ednimos.'), 1],
     ['a hyphenated duration in words', pro('A five-year visa.'), 1],

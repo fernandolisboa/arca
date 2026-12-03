@@ -264,9 +264,11 @@ export function figuresStated(text: string, numbers: ReadonlySet<string>, locale
   return figureTokens(text).every(({ token, end }) => {
     const zeros = scaleAfter(text, end);
     if (zeros === undefined && scaleLike.test(text.slice(end, end + 24))) return false;
-    // "10,000" in Portuguese or "1.500" in English: stated only if both readings are.
-    const both =
-      ambiguousMark.test(token) && token.includes(mark) ? [readToken(token, undefined)] : [];
+    // "10,000" in Portuguese or "1.500" in English, alone or in a run: stated only if both
+    // readings are.
+    const both = [token, ...figurePieces(token)]
+      .filter((piece) => ambiguousMark.test(piece) && piece.includes(mark))
+      .map((piece) => readToken(piece, undefined));
     const readings = localeReadings(token, mark)?.concat(both.flatMap((read) => read ?? []));
     if (readings === undefined || both.includes(undefined)) return false;
     return readings.every((read) => numbers.has(zeros === undefined ? read : shifted(read, zeros)));
