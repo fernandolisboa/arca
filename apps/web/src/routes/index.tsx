@@ -116,6 +116,7 @@ function Overview({ admin }: { readonly admin: boolean }) {
       {step !== undefined && <NextStepCard step={step} inCase={inCase} quiet={briefFirst} />}
       <Shortcuts>
         {hasBrief && <BriefCard updatedAt={saved.updatedAt} />}
+        {hasBrief && <ReportsCard />}
         <VaultCard />
         <FamilyCard view={view} />
         {admin && <RulesCard />}
@@ -156,6 +157,19 @@ function BriefCard({ updatedAt }: { readonly updatedAt: string }) {
       </p>
       <Link to="/family/intake" className={cardLink}>
         {t('home.brief.edit')}
+      </Link>
+    </ShortcutCard>
+  );
+}
+
+/** Once a brief is saved, the family report it feeds: ask for one, or read those written. */
+function ReportsCard() {
+  const { t } = useTranslation();
+  return (
+    <ShortcutCard icon="documents" title={t('home.reports.title')}>
+      <p className="text-muted">{t('home.reports.body')}</p>
+      <Link to="/reports" search={{ write: true }} className={cardLink}>
+        {t('home.reports.write')}
       </Link>
     </ShortcutCard>
   );

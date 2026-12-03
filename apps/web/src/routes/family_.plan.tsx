@@ -142,7 +142,7 @@ function PlanBoard({
     inPlanning: person.caseMember,
   }));
   const { rows } = resultRows(evaluations.results, words.country, words.language);
-  const moves = writtenMoves(plan);
+  const moves = writtenMoves(plan.moves);
   const fresh = (patch: Partial<WrittenMove> = {}): WrittenMove => ({
     stage: 1,
     routeId: '',
@@ -185,7 +185,7 @@ function PlanBoard({
   const save = (next: readonly WrittenMove[]) => {
     saved.mutate(next);
   };
-  const stages = stagesOf(plan);
+  const stages = stagesOf(plan.moves);
   const selected = panel.kind === 'detail' ? plan.moves[panel.index] : undefined;
   const side =
     panel.kind === 'edit' ? (

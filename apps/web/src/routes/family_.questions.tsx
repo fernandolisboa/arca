@@ -24,7 +24,22 @@ import { QuestionEditor, type QuestionContext, businessesOf } from '../questions
 import { sentAnswer } from '../questions/entry.js';
 import { CaseSummary } from '../questions/playback.js';
 
-export const Route = createFileRoute('/family_/questions')({ component: Questions });
+/** A link may open one person's question, such as a family report's next step. */
+export function questionsSearch(search: Record<string, unknown>): {
+  person?: string;
+  question?: string;
+} {
+  const { person, question } = search;
+  return {
+    ...(typeof person === 'string' ? { person } : {}),
+    ...(typeof question === 'string' ? { question } : {}),
+  };
+}
+
+export const Route = createFileRoute('/family_/questions')({
+  validateSearch: questionsSearch,
+  component: Questions,
+});
 
 type PersonQuestions = CaseQuestions['people'][number];
 type Hinted = keyof Messages['questions']['hint'];
@@ -131,13 +146,17 @@ function Answering({
 }) {
   const { t } = useTranslation();
   const names = new Map(view.people.map((person) => [person.id, person.displayName]));
+  const search = Route.useSearch();
+  const linked = questions.people.find(({ personId }) => personId === search.person);
   const first =
-    questions.people.find(({ personId }) => personId === view.me) ?? questions.people[0];
+    linked ?? questions.people.find(({ personId }) => personId === view.me) ?? questions.people[0];
   const [personId, setPersonId] = useState(first?.personId ?? '');
   const person = questions.people.find((entry) => entry.personId === personId) ?? first;
-  const [step, setStep] = useState<QuestionStep>(() =>
-    person === undefined ? 'basics' : openStep(person),
-  );
+  const [step, setStep] = useState<QuestionStep>(() => {
+    const asked = questionFlow.find(({ id }) => id === search.question);
+    if (linked !== undefined && asked !== undefined) return asked.step;
+    return person === undefined ? 'basics' : openStep(person);
+  });
   const [saved, setSaved] = useState(false);
   const [summary, setSummary] = useState(false);
   const go = (next: QuestionStep) => {

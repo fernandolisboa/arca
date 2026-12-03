@@ -43,3 +43,21 @@ export function commonFailure(
   }
   return 'other';
 }
+
+/**
+ * An API failure as a screen words it: by the answer's code, then its status, with no connection
+ * and anything else as their own reasons.
+ */
+export function failureOf<Reason extends string>(
+  error: unknown,
+  reasons: {
+    readonly codes?: Readonly<Record<string, Reason>>;
+    readonly statuses?: Readonly<Record<number, Reason>>;
+  },
+): Reason | 'unreachable' | 'other' {
+  if (error instanceof UnreachableError) return 'unreachable';
+  if (!(error instanceof ApiError)) return 'other';
+  const { codes = {}, statuses = {} } = reasons;
+  if (Object.hasOwn(codes, error.code)) return codes[error.code] ?? 'other';
+  return Object.hasOwn(statuses, error.status) ? (statuses[error.status] ?? 'other') : 'other';
+}

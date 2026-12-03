@@ -19,6 +19,7 @@ const homePath = '/';
 const destinations = [
   { id: 'home', to: homePath, icon: 'home', adminOnly: false },
   { id: 'family', to: '/family', icon: 'family', adminOnly: false },
+  { id: 'reports', to: '/reports', icon: 'documents', adminOnly: false },
   { id: 'compare', to: '/compare', icon: 'countries', adminOnly: false },
   { id: 'departure', to: '/departure', icon: 'plan', adminOnly: false },
   { id: 'recognition', to: '/recognition', icon: 'profession', adminOnly: false },

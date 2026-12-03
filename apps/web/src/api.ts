@@ -1,4 +1,4 @@
-import { createApiClient, routes } from '@arca/api-contract/client';
+import { ApiError, createApiClient, routes } from '@arca/api-contract/client';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { forgetPush } from './push-device.js';
 import { forgetVault } from './vault-guard.js';
@@ -115,6 +115,44 @@ export const familyPlanQuery = queryOptions({
   // Each read counts against a per-session limit, so a tab coming back into view does not read.
   refetchOnWindowFocus: false,
 });
+
+/** The viewer's own family reports and the one being written, if any (spec #560). */
+export const familyReportsQuery = queryOptions({
+  queryKey: ['case', 'reports'],
+  queryFn: () => api.call(routes.listFamilyReports),
+  networkMode: 'always',
+  retry: false,
+  // Each read counts against a per-session limit, so a tab coming back into view does not read.
+  refetchOnWindowFocus: false,
+});
+
+/** One family report as it was written, never recomputed. */
+export const familyReportQuery = (reportId: string) =>
+  queryOptions({
+    queryKey: ['case', 'reports', reportId],
+    queryFn: () => api.call(routes.getFamilyReport, { reportId }),
+    networkMode: 'always',
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+/** How often the screen asks whether a report being written is done: often at first, then less. */
+const reportPollMs = (polls: number) => (polls < 15 ? 4000 : 15_000);
+
+/** One report request, asked again while it is being written. */
+export const familyReportRequestQuery = (requestId: string) =>
+  queryOptions({
+    queryKey: ['case', 'reports', 'request', requestId],
+    queryFn: () => api.call(routes.getFamilyReportRequest, { requestId }),
+    networkMode: 'always',
+    // A dropped poll is asked again; an answer the API gave stands.
+    retry: (failures, error) => failures < 2 && !(error instanceof ApiError && error.status < 500),
+    refetchInterval: (query) =>
+      query.state.status !== 'error' &&
+      (query.state.data === undefined || query.state.data.state === 'running')
+        ? reportPollMs(query.state.dataUpdateCount)
+        : false,
+  });
 
 /** What to do when leaving a country, with official sources (ADR-0038): public, rarely changed. */
 export const departureChecklistsQuery = queryOptions({

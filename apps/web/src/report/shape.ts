@@ -1,0 +1,111 @@
+import {
+  type FamilyReportRequestState,
+  type ReportDocument,
+  type ReportFailure,
+} from '@arca/api-contract/client';
+import { failureOf } from '../requests.js';
+
+export type Strategy = ReportDocument['strategies'][number];
+export type ReportMove = Strategy['moves'][number];
+export type ReportArgument = Strategy['pros'][number];
+
+/** The strategy the report recommends, which the checked reply always keeps. */
+export function recommendedOf(document: ReportDocument): Strategy | undefined {
+  return document.strategies.find(({ recommended }) => recommended) ?? document.strategies[0];
+}
+
+/** The recommended strategy first, then the alternatives in the report's order. */
+export function strategiesInOrder(document: ReportDocument): readonly Strategy[] {
+  return document.strategies.toSorted(
+    (left, right) => Number(right.recommended) - Number(left.recommended),
+  );
+}
+
+/**
+ * Who a strategy moves, from the fits the engine stored: principals and covered dependents go;
+ * dependents the engine could not settle may go, and are counted apart.
+ */
+export function peopleMoved(
+  strategy: Strategy,
+  document: ReportDocument,
+): { readonly going: readonly string[]; readonly maybe: readonly string[] } {
+  const going = new Set(
+    strategy.moves.flatMap(({ result, dependents }) => [
+      result.principalId,
+      ...dependents.filter(({ fit }) => fit === 'covered').map(({ personId }) => personId),
+    ]),
+  );
+  const maybe = new Set(
+    strategy.moves.flatMap(({ dependents }) =>
+      dependents
+        .filter(({ fit }) => fit === 'possible' || fit === 'unknown')
+        .map(({ personId }) => personId),
+    ),
+  );
+  const ids = document.people.map(({ id }) => id);
+  return {
+    going: ids.filter((id) => going.has(id)),
+    maybe: ids.filter((id) => maybe.has(id) && !going.has(id)),
+  };
+}
+
+/** How many of a strategy's moves the engine found eligible, out of all of them. */
+export function eligibleMoves(strategy: Strategy): {
+  readonly eligible: number;
+  readonly of: number;
+} {
+  return {
+    eligible: strategy.moves.filter(({ result }) => result.status === 'eligible').length,
+    of: strategy.moves.length,
+  };
+}
+
+/** Who the routes of the recommended strategy concern, for the document checklists' links. */
+export function checklistLinks(
+  document: ReportDocument,
+): readonly { readonly routeId: string; readonly personId: string }[] {
+  const moves = recommendedOf(document)?.moves ?? [];
+  return document.nextSteps.checklists.flatMap((routeId) => {
+    const move = moves.find(({ result }) => result.routeId === routeId);
+    return move === undefined ? [] : [{ routeId, personId: move.result.principalId }];
+  });
+}
+
+/** What a request that is still open, or that ended, means for the screen. */
+export type RequestView =
+  | { readonly kind: 'writing' }
+  | { readonly kind: 'stalled' }
+  | { readonly kind: 'written'; readonly reportId: string }
+  | { readonly kind: 'failed'; readonly failure: ReportFailure | 'deleted' };
+
+export function requestView(state: FamilyReportRequestState): RequestView {
+  switch (state.state) {
+    case 'running':
+      return { kind: 'writing' };
+    case 'stalled':
+      return { kind: 'stalled' };
+    case 'finished':
+      return state.reportId === null
+        ? { kind: 'failed', failure: 'deleted' }
+        : { kind: 'written', reportId: state.reportId };
+    case 'failed':
+      return { kind: 'failed', failure: state.failure ?? 'failed' };
+  }
+}
+
+/** Why asking for a report was refused, as the screen words it. */
+export type StartRefusal =
+  'live' | 'cap' | 'daily' | 'unavailable' | 'notStarted' | 'noCase' | 'unreachable' | 'other';
+
+export function startRefusal(error: unknown): StartRefusal {
+  return failureOf<StartRefusal>(error, {
+    codes: {
+      report_live: 'live',
+      report_cap: 'cap',
+      report_unavailable: 'unavailable',
+      report_not_started: 'notStarted',
+      not_found: 'noCase',
+    },
+    statuses: { 429: 'daily' },
+  });
+}
