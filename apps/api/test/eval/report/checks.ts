@@ -90,7 +90,9 @@ export function stringsOf(value: unknown): string[] {
  * claim cannot hide a real one later in the sentence.
  */
 const claims = [
-  /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam|sera|serao)\s+(?:\p{L}+mente\s+|(?:bem|ja|muito|mais|tambem|agora|ainda|entao|sim)\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/gu,
+  /\b(?:sao|esta|estao|seria|seriam|fica|ficam|sera|serao)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/gu,
+  // "é" reads as the conjunction "e" once accents go, so only an adverb may follow it.
+  /\be\s+(?:\p{L}+mente\s+|(?:ja|bem|muito|mais|tambem|agora|ainda|entao|portanto|sempre|so|apenas|mesmo|logo|assim|hoje|tao|inclusive|todos|todas|ambos|ambas)\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/gu,
   /\b(?:se qualifica|se qualificam|qualifica-se|qualificam-se|se enquadra|se enquadram)\b/gu,
   /\b(?:requisitos?|exigencias?|condicoes|criterios?)\s+(?:sao|foram|estao|esta|e|foi)\s+(?:\p{L}+\s+)?(?:cumprid|atendid|preenchid|satisfeit)/gu,
   /\b(?:atende|atendem|cumpre|cumprem|preenche|preenchem|satisfaz|satisfazem)\s+(?:a\s+|ao\s+|aos\s+|o\s+|os\s+|as\s+|todos os\s+|todas as\s+)?(?:requisitos?|exigencias?|condicao|condicoes|criterios?)\b/gu,
