@@ -33,8 +33,11 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   await page.getByRole('radio', { name: /^Painel/ }).check();
   await page.getByRole('button', { name: 'Escrever o relatório' }).click();
 
+  // A refused or failed report ends the wait at once, with the message the screen gave.
   const report = page.getByRole('article', { name: 'Relatório da família' });
-  await expect(report).toBeVisible({ timeout: 90_000 });
+  const refused = page.getByRole('alert');
+  await expect(report.or(refused).first()).toBeVisible({ timeout: 90_000 });
+  expect(await refused.allTextContents()).toEqual([]);
   await expect(
     report.getByText('foram escritos pelo Arca com IA', { exact: false }).first(),
   ).toBeVisible();
