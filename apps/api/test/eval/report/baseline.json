@@ -1,0 +1,6 @@
+{
+  "model": "claude-opus-5-5",
+  "promptVersion": "report-3",
+  "costPerReportUsd": 0.28,
+  "cacheShare": 0.572
+}
