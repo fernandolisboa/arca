@@ -50,7 +50,8 @@ function setup() {
     origin,
     auth: {
       handle: () => Promise.resolve(Response.json({})),
-      signedIn: () => Promise.resolve({ accountId: caller, sessionId: randomUUID() }),
+      signedIn: () =>
+        Promise.resolve(caller === '' ? null : { accountId: caller, sessionId: randomUUID() }),
       refresh: () =>
         Promise.resolve({
           session: {
@@ -74,11 +75,16 @@ function setup() {
     cases,
     accountConfirmed: () => Promise.resolve(true),
   });
-  const call = async (account: string, method: 'GET' | 'PUT' | 'DELETE', body?: unknown) => {
+  const call = async (
+    account: string,
+    method: 'GET' | 'PUT' | 'DELETE',
+    body?: unknown,
+    from = origin,
+  ) => {
     caller = account;
     return app.request('/v1/case/brief', {
       method,
-      headers: { origin, cookie: 'session=1', 'content-type': 'application/json' },
+      headers: { origin: from, cookie: 'session=1', 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   };
@@ -185,6 +191,18 @@ describe('the family brief (ADR-0043)', () => {
       expect((await call(alice, 'PUT', { text })).status).toBe(400);
     }
     expect((await call(alice, 'PUT', { text: story, extra: 1 })).status).toBe(400);
+  });
+
+  it('refuses a signed-out caller and a write from another origin', async () => {
+    const { cases, call, brief } = setup();
+    for (const [method, body] of [['GET'], ['PUT', { text: story }], ['DELETE', {}]] as const) {
+      expect((await call('', method, body)).status).toBe(401);
+    }
+    const { alice } = await family(cases);
+    const elsewhere = 'https://elsewhere.test';
+    expect((await call(alice, 'PUT', { text: story }, elsewhere)).status).toBe(403);
+    expect((await call(alice, 'DELETE', {}, elsewhere)).status).toBe(403);
+    expect(await brief(alice)).toEqual({ brief: null });
   });
 
   it('goes with the member when they leave the case', async () => {
