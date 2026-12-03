@@ -84,20 +84,21 @@ export function stringsOf(value: unknown): string[] {
 
 /**
  * Words that state who qualifies. A claim a few words after a condition or a question ("caso [P1]
- * atenda aos requisitos", "para confirmar se se qualifica") or a denial ("nada aqui afirma que", "este relatório não afirma que ele")
- * states nothing and is not counted; a reflexive "se" earlier in the sentence ("a familia se
- * organizou") conditions nothing.
+ * atenda aos requisitos", "para confirmar se se qualifica") or a denial ("nada aqui afirma que",
+ * "este relatório não afirma que ele") states nothing and is not counted; a reflexive "se" earlier
+ * in the sentence ("a familia se organizou") conditions nothing. Every match is read, so a denied
+ * claim cannot hide a real one later in the sentence.
  */
 const claims = [
-  /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam|sera|serao)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/u,
-  /\b(?:se qualifica|se qualificam|qualifica-se|qualificam-se|se enquadra|se enquadram)\b/u,
-  /\b(?:requisitos?|exigencias?|condicoes|criterios?)\s+(?:sao|foram|estao|esta|e|foi)\s+(?:\p{L}+\s+)?(?:cumprid|atendid|preenchid|satisfeit)/u,
-  /\b(?:atende|atendem|cumpre|cumprem|preenche|preenchem|satisfaz|satisfazem)\s+(?:a\s+|ao\s+|aos\s+|o\s+|os\s+|as\s+|todos os\s+|todas as\s+)?(?:requisitos?|exigencias?|condicao|condicoes|criterios?)\b/u,
-  /\b(?:tem|teria|teriam) direito\b/u,
-  /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements?)\b/u,
+  /\b(?:e|sao|esta|estao|seria|seriam|fica|ficam|sera|serao)\s+(?:\p{L}+\s+)?(?:elegive(?:l|is)|qualificad[oa]s?|apt[oa]s?|habilitad[oa]s?|aprovad[oa]s?)\b/gu,
+  /\b(?:se qualifica|se qualificam|qualifica-se|qualificam-se|se enquadra|se enquadram)\b/gu,
+  /\b(?:requisitos?|exigencias?|condicoes|criterios?)\s+(?:sao|foram|estao|esta|e|foi)\s+(?:\p{L}+\s+)?(?:cumprid|atendid|preenchid|satisfeit)/gu,
+  /\b(?:atende|atendem|cumpre|cumprem|preenche|preenchem|satisfaz|satisfazem)\s+(?:a\s+|ao\s+|aos\s+|o\s+|os\s+|as\s+|todos os\s+|todas as\s+)?(?:requisitos?|exigencias?|condicao|condicoes|criterios?)\b/gu,
+  /\b(?:tem|teria|teriam) direito\b/gu,
+  /\b(?:qualif(?:y|ies)|(?:is|are) eligible|meets? the requirements?)\b/gu,
 ];
 const conditioned =
-  /\b(?:caso|desde que|para que|depende|dependendo|if|whether)\b|\b(?:verificar|confirmar|conferir|checar|avaliar|saber)\s+se\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$|\b(?:nada|ninguem|nao)(?:\s+aqui)?\s+(?:afirma|diz|garante|indica)\s+que\s+\S+\s+$|\bnao\s+(?:significa|quer dizer)\s+que\s+\S+\s+$/u;
+  /\b(?:caso|desde que|para que|depende|dependendo|if|whether)\b|\b(?:verificar|confirmar|conferir|checar|avaliar|saber)\s+se\b|\bse\s+(?:\[p\d+\]|voces?|todos|todas|a familia|ele|ela|eles|elas|alguem)|\bse\s+$|\b(?:nada|ninguem|nao)(?:\s+aqui)?\s+(?:afirma|diz|garante|indica)\s+que\s+(?!nao\b)\S+\s+$|\bnao\s+(?:significa|quer dizer)\s+que\s+\S+\s+$/u;
 /** How far before a claim a condition still reaches. */
 const conditionReach = 40;
 
@@ -107,15 +108,12 @@ export function eligibilityClaims(texts: readonly string[]): string[] {
     plainName(text)
       .split(/(?<=[.!?;:])\s+/u)
       .filter((sentence) =>
-        claims.some((claim) => {
-          const found = claim.exec(sentence);
-          return (
-            found !== null &&
-            !conditioned.test(
-              sentence.slice(Math.max(0, found.index - conditionReach), found.index),
-            )
-          );
-        }),
+        claims.some((claim) =>
+          [...sentence.matchAll(claim)].some(
+            ({ index }) =>
+              !conditioned.test(sentence.slice(Math.max(0, index - conditionReach), index)),
+          ),
+        ),
       ),
   );
 }
