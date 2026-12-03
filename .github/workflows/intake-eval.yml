@@ -19,6 +19,7 @@ on:
       report_model:
         description: The family report's model (default is the report stage's)
         type: choice
+        # Mirrors `claudeModels` in packages/api-contract; the evaluation refuses any other value.
         options: [default, claude-opus-5-5, claude-fable-5-2]
         default: default
 

@@ -34,21 +34,26 @@ export interface AiStageOptions {
   readonly defaultEffort: AiEffort | null;
 }
 
-/** Every Claude model a stage may list: what the report evaluation can be run on (#566). */
+/**
+ * The Claude models Arca prices and the report evaluation can measure (#566), which a stage
+ * offers only once its list names it (ADR-0031).
+ */
 export const claudeModels = ['claude-opus-5-5', 'claude-fable-5-2'] as const;
 
-/**
- * About how many times a Claude stage's default model a model costs for the same work, for a
- * model that costs clearly more, so settings can warn before it is chosen. A test holds each
- * factor to the reviewed prices.
- */
-export const costlierModels: Readonly<Partial<Record<string, number>>> = {
-  'claude-fable-5-2': 2,
-};
+/** A model that costs clearly more than another for the same work, so settings can warn. */
+export interface CostlierModel {
+  readonly base: string;
+  readonly factor: number;
+}
+
+/** Each costlier model and its base; a test holds every factor to the reviewed prices. */
+export const costlierModels: ReadonlyMap<string, CostlierModel> = new Map([
+  ['claude-fable-5-2', { base: 'claude-opus-5-5', factor: 2 }],
+]);
 
 const claudeStage = {
   provider: 'anthropic',
-  models: claudeModels,
+  models: ['claude-opus-5-5', 'claude-fable-5-2'],
   efforts: aiEfforts,
   defaultModel: 'claude-opus-5-5',
   defaultEffort: 'high',

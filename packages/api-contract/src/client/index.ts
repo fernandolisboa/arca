@@ -164,6 +164,7 @@ export type {
   AiSettings,
   AiStage,
   AiStageState,
+  CostlierModel,
   CorrectionFileType,
   CorrectionSource,
   FileCorrectionRequest,

@@ -1,7 +1,6 @@
 import {
   aiKeyPatterns,
   aiStageOptions,
-  costlierModels,
   removeAiKeyAction,
   routes,
   setAiKeyAction,
@@ -23,6 +22,7 @@ import { TextField } from '../forms/text-field.js';
 import { passkeys } from '../platform.js';
 import { commonFailure, reach } from '../requests.js';
 import { stepUpFor } from '../step-up.js';
+import { costWarning } from './cost-warning.js';
 import { stageChanges, type StageChoice } from './stage-changes.js';
 
 const keyTones = {
@@ -309,7 +309,7 @@ function StageRow({
   const { t } = useTranslation();
   const options = aiStageOptions[stage];
   const title = t(`settings.ai.stages.${stage}.name`);
-  const factor = costlierModels[choice.model];
+  const costlier = costWarning(stage, choice.model);
   return (
     <section
       aria-label={title}
@@ -324,14 +324,7 @@ function StageRow({
       </div>
       <SelectField
         label={t('settings.ai.model')}
-        {...(factor === undefined
-          ? {}
-          : {
-              hint: t(`settings.ai.costlier.${stage === 'report' ? 'report' : 'work'}`, {
-                factor,
-                base: options.defaultModel,
-              }),
-            })}
+        {...(costlier === undefined ? {} : { hint: t('settings.ai.costlier', { ...costlier }) })}
         value={choice.model}
         onChange={(model) => {
           onChange({ ...choice, model });

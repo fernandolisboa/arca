@@ -8,12 +8,12 @@ describe("an update request's model prices (ADR-0031)", () => {
     expect(offered.filter((model) => !updateModelPrices.has(model))).toEqual([]);
   });
 
-  it('holds each cost warning to the input and output prices against the default model', () => {
-    const base = updateModelPrices.get(aiStageOptions.research.defaultModel)?.prices;
-    for (const [model, factor] of Object.entries(costlierModels)) {
+  it('holds each cost warning to the input and output prices against its base', () => {
+    for (const [model, { base, factor }] of costlierModels) {
       const prices = updateModelPrices.get(model)?.prices;
-      expect(prices?.input).toBe((base?.input ?? Number.NaN) * (factor ?? Number.NaN));
-      expect(prices?.output).toBe((base?.output ?? Number.NaN) * (factor ?? Number.NaN));
+      const basePrices = updateModelPrices.get(base)?.prices;
+      expect(prices?.input).toBe((basePrices?.input ?? Number.NaN) * factor);
+      expect(prices?.output).toBe((basePrices?.output ?? Number.NaN) * factor);
     }
   });
 });

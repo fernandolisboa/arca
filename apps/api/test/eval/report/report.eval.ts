@@ -1,11 +1,11 @@
 /**
  * The family report evaluation (#566): every case through the path the report writer takes, the
  * masking, the input, the Claude adapter with its one retry, the reply check and the frozen
- * document, on the `report` stage's default effort and its default model, or the Claude model
- * `ARCA_EVAL_REPORT_MODEL` names, to measure one before the stage offers it. A run passes when every case's reply
- * survives the check with few items dropped, each wish case moves someone through one of its
- * expected routes, no text repeats a planted word, a name or a masked number or states who
- * qualifies or an amount in words, and every call after the first reads from the prompt cache.
+ * document, at the `report` stage's default effort, on its default model or on the Claude model
+ * `ARCA_EVAL_REPORT_MODEL` names, to measure one before the stage offers it. A run passes when
+ * every case's reply survives the check with few items dropped, each wish case moves someone
+ * through one of its expected routes, no text repeats a planted word, a name or a masked number
+ * or states who qualifies or an amount in words, and every call after the first reads from the prompt cache.
  * Each report is printed in full, as its author would read it.
  */
 import { appendFileSync, readFileSync } from 'node:fs';
