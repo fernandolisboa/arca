@@ -34,9 +34,21 @@ export interface AiStageOptions {
   readonly defaultEffort: AiEffort | null;
 }
 
+/** Every Claude model a stage may list: what the report evaluation can be run on (#566). */
+export const claudeModels = ['claude-opus-5-5', 'claude-fable-5-2'] as const;
+
+/**
+ * About how many times a Claude stage's default model a model costs for the same work, for a
+ * model that costs clearly more, so settings can warn before it is chosen. A test holds each
+ * factor to the reviewed prices.
+ */
+export const costlierModels: Readonly<Partial<Record<string, number>>> = {
+  'claude-fable-5-2': 2,
+};
+
 const claudeStage = {
   provider: 'anthropic',
-  models: ['claude-opus-5-5', 'claude-fable-5-2'],
+  models: claudeModels,
   efforts: aiEfforts,
   defaultModel: 'claude-opus-5-5',
   defaultEffort: 'high',

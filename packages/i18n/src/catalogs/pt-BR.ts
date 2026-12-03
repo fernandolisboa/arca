@@ -197,6 +197,10 @@ export const ptBR = {
       },
       default: 'Padrão',
       model: 'Modelo',
+      costlier: {
+        report: 'Cada relatório sai por cerca de {factor}x o preço no {base}.',
+        work: 'Custa cerca de {factor}x o preço do {base} para o mesmo trabalho.',
+      },
       effort: 'Esforço',
       noEffort: 'Não se aplica',
       saveStages: 'Salvar mudanças',

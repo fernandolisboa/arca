@@ -1,6 +1,7 @@
 import {
   aiKeyPatterns,
   aiStageOptions,
+  costlierModels,
   removeAiKeyAction,
   routes,
   setAiKeyAction,
@@ -308,6 +309,7 @@ function StageRow({
   const { t } = useTranslation();
   const options = aiStageOptions[stage];
   const title = t(`settings.ai.stages.${stage}.name`);
+  const factor = costlierModels[choice.model];
   return (
     <section
       aria-label={title}
@@ -322,6 +324,14 @@ function StageRow({
       </div>
       <SelectField
         label={t('settings.ai.model')}
+        {...(factor === undefined
+          ? {}
+          : {
+              hint: t(`settings.ai.costlier.${stage === 'report' ? 'report' : 'work'}`, {
+                factor,
+                base: options.defaultModel,
+              }),
+            })}
         value={choice.model}
         onChange={(model) => {
           onChange({ ...choice, model });

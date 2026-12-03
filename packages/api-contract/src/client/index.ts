@@ -70,6 +70,7 @@ export {
   countrySetKey,
   aiKeyPatterns,
   aiStageOptions,
+  costlierModels,
   aiStages,
   removeAiKeyAction,
   setAiKeyAction,
