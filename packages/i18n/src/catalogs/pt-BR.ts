@@ -2002,6 +2002,9 @@ export const ptBR = {
       requestTitle: '{title}, versão {number}',
       filedAt: 'Pedido em {date}',
       noNote: 'A pessoa não escreveu nada.',
+      byReport: 'Pedido pelo relatório',
+      reportReason:
+        'Motivo escrito pelo Arca no relatório de um participante, a partir do relato da família. É só uma suspeita: confira nos sites oficiais.',
       ownerFiles: 'Há um arquivo anexado. Só quem está na lista de donos pode baixar.',
       run: '{run, select, running {A atualização está em andamento.} finished {A atualização terminou. Abra a regra para revisar a proposta.} failed {A atualização parou sem proposta. Você pode recusar o pedido explicando o motivo.} other {A atualização parou no meio. Você pode recusar o pedido explicando o motivo.}}',
       release: 'Liberar',
@@ -2787,6 +2790,7 @@ export const ptBR = {
       familyBrief: 'O relato da família que você escreveu',
       familyReports: 'Os relatórios da família que você pediu',
       reportRequests: 'Seus pedidos de relatório da família',
+      reportRuleRequests: 'Pedidos de atualização de regra feitos pelos seus relatórios',
     },
   },
   /** The country picker: a search over the countries, each with its flag. */

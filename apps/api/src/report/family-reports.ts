@@ -15,6 +15,7 @@ import {
   type ReportStyle,
   type RouteCatalog,
   checkReply,
+  concernUpdated,
   maxReportsPerAuthor,
   moveFingerprintSchema,
   readReportDocument,
@@ -35,6 +36,7 @@ import { evaluationContext } from '../case/evaluations.js';
 import { readBrief } from '../case/brief.js';
 import { readPlan, snapshotMoves } from '../case/plan.js';
 import { type CaseRows, lockCase, memberCase, readCase } from '../case/view.js';
+import { type RuleRequests, flaggedRouteUpdates } from './rule-requests.js';
 import { type Strategist, StrategistError, type StrategistReply } from './strategist.js';
 
 /** A request with no end this long after it was asked for no longer blocks a new one. */
@@ -82,6 +84,8 @@ export interface FamilyReportsDependencies {
   /** Starts the workflow with the request's identifier only. */
   readonly run: (requestId: string) => Promise<void>;
   readonly logger: Logger;
+  /** Milliseconds since the epoch, for how a flagged route's update request stands. */
+  readonly now: () => number;
 }
 
 const route = 'case:family-reports';
@@ -147,6 +151,7 @@ export function createFamilyReports({
   evaluation,
   run,
   logger,
+  now,
 }: FamilyReportsDependencies): FamilyReportsService {
   /**
    * Whether each stored report is out of date for its author today: a move's version or status
@@ -262,7 +267,21 @@ export function createFamilyReports({
             FROM cases.family_report WHERE id = ${reportId}`);
         const [report] = found;
         if (report === undefined) return null;
-        return listed(report, (await freshness(tx, accountId, rows))(report));
+        const shown = listed(report, (await freshness(tx, accountId, rows))(report));
+        const [states, { catalog }] = await Promise.all([evaluation.states(), evaluation.rules()]);
+        const versions = new Map(
+          shown.document.ruleConcerns.map(({ routeId, version }) => [routeId, version]),
+        );
+        const updated = (routeId: string) => {
+          const version = versions.get(routeId);
+          return (
+            version !== undefined && concernUpdated(catalog.identities(routeId), version, states)
+          );
+        };
+        return {
+          ...shown,
+          ruleUpdates: await flaggedRouteUpdates(tx, report.id, now(), updated),
+        };
       }),
 
     async delete(accountId, reportId) {
@@ -311,6 +330,8 @@ export interface ReportWriterDependencies {
   readonly recognitionTracks: ReportDocumentArguments['recognitionTracks'];
   /** The countries with a departure checklist. */
   readonly departureCountries: readonly string[];
+  /** Files the update requests of a stored report's rule concerns (#583). */
+  readonly ruleRequests: Pick<RuleRequests, 'file'>;
   readonly logger: Logger;
   /** Monotonic milliseconds, for the model call's latency. */
   readonly now: () => number;
@@ -339,7 +360,7 @@ export class ReportFailed extends Error {
   }
 }
 
-const writerRoute = 'workflow:write-report';
+export const writerRoute = 'workflow:write-report';
 
 /**
  * The model's reply that passed the check, asked for again once when one does not; every call
@@ -552,6 +573,15 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
         actorAccountId: accountId,
         details: outcome,
       });
+      // The report is stored: a filing that fails is kept as refused and never fails it.
+      await dependencies.ruleRequests
+        .file(accountId, outcome.reportId, document.ruleConcerns)
+        .catch(() => {
+          dependencies.logger.error({
+            route: writerRoute,
+            errorCode: 'report_rule_request_failed',
+          });
+        });
     } catch (error) {
       if (error instanceof ReportFailed) {
         await fail(accountId, requestId, error.failure, calls);

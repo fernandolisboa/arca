@@ -127,6 +127,7 @@ export type {
   FamilyReport,
   FamilyReports,
   FamilyReportListed,
+  FlaggedRouteUpdate,
   FamilyReportRequestState,
   ReportDocument,
   ReportFailure,

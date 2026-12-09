@@ -239,6 +239,7 @@ export {
   type ReportRequest,
   reportInput,
 } from './report/input.js';
+export { type ConcernRequest, concernRequests, concernUpdated } from './report/concerns.js';
 export {
   type CheckedReply,
   type CheckedStrategy,
@@ -640,10 +641,12 @@ export {
   registryNamesHost,
 } from './rule-update/first-list.js';
 export {
+  type MemberRequestEvent,
   type MemberRequestFacts,
   type MemberRequestState,
   type ReleasedRun,
   declinable,
+  memberRequestFacts,
   memberRequestPending,
   memberRequestState,
   memberRequestStates,

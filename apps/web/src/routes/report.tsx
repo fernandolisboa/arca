@@ -99,6 +99,7 @@ function WrittenReport({
     words,
     actions: {
       admin,
+      ruleUpdates: report.ruleUpdates,
       adopt: (strategy) => <AdoptStrategy strategy={strategy} words={words} />,
     },
   };

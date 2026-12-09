@@ -17,12 +17,13 @@ import { type Database, withIdentity } from '@arca/db';
 import {
   type CorrectionEvent,
   type DecisionStates,
+  type MemberRequestEvent,
   type MemberRequestFacts,
-  type ReleasedRun,
   type VersionView,
   correctionState,
   correctionTargets,
   declinable,
+  memberRequestFacts,
   memberRequestPending,
   memberRequestState,
   releasable,
@@ -32,6 +33,7 @@ import type { AccountNotice } from '../auth/account-notices.js';
 import type { AuditLog } from '../audit/log.js';
 import { type AdminBasis, type AdminRole, readAdminHistory } from './admins.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
+import { uuidArray } from '../sql-arrays.js';
 import { fitsFileType } from './correction-files.js';
 import { updateLiveMs } from './update/requests.js';
 import { type KnowledgeVersions, identitiesOf } from './versions.js';
@@ -55,6 +57,25 @@ export interface MemberRequestFound {
   readonly routeId: string;
   readonly facts: MemberRequestFacts;
 }
+
+/** Audits a member's update request, inside its filing transaction (ADR-0031). */
+export const recordUpdateFiled = (
+  audit: Pick<AuditLog, 'record'>,
+  accountId: string,
+  details: { requestId: string; routeId: string; number: number; reportId?: string },
+) =>
+  audit.record({
+    code: 'update_filed',
+    subjectAccountId: accountId,
+    actorAccountId: accountId,
+    details,
+  });
+
+/** Tells the owner-list admins that a member's update request waits for them. */
+export const noticeUpdateFiled = (
+  ownerList: readonly string[],
+  notify: AccountNotice<'update_requested'>,
+) => Promise.all(ownerList.map((ownerId) => notify(ownerId, 'update_requested')));
 
 /** An upload is presigned only this long after it started, so every grant ends before the cleanup. */
 export const correctionUploadWindowMinutes = 60;
@@ -146,10 +167,7 @@ function citesCopiedPages(view: VersionView, sources: FileCorrectionRequest['sou
 const uploadIdsOf = (sources: FileCorrectionRequest['sources']) =>
   sources.flatMap((source) => (source.kind === 'file' ? [source.uploadId] : []));
 
-/** A release or decline as `own_update_requests` and `member_update_requests` serve it. */
-type StoredMemberEvent =
-  | { kind: 'declined'; reason?: string }
-  | { kind: 'released'; requestedAt: string; ended: boolean; failed?: boolean };
+type StoredMemberEvent = MemberRequestEvent;
 
 /** A member's request as `own_update_requests` serves it to its author. */
 interface StoredOwnRequest extends Record<string, unknown> {
@@ -366,24 +384,8 @@ export function createCorrections({
     return id;
   };
 
-  /** Whether a release's run ended, failed or stalled, from what the listing stored of it. */
-  const factsOf = (events: readonly StoredMemberEvent[]): MemberRequestFacts => {
-    const released = events.find(
-      (event): event is Extract<StoredMemberEvent, { kind: 'released' }> =>
-        event.kind === 'released',
-    );
-    const declined = events.some((event) => event.kind === 'declined');
-    if (released === undefined) return { declined, run: null };
-    const stalled = () => now() - Date.parse(released.requestedAt) > updateLiveMs;
-    const run: ReleasedRun = released.ended
-      ? released.failed === true
-        ? 'failed'
-        : 'finished'
-      : stalled()
-        ? 'stalled'
-        : 'running';
-    return { declined, run };
-  };
+  const factsOf = (events: readonly StoredMemberEvent[]) =>
+    memberRequestFacts(events, now(), updateLiveMs);
 
   const memberRows = async (accountId: string, basis: AdminBasis, onlyId: string | null = null) => {
     const { basis: kind, grantId } = basisArguments(basis);
@@ -645,16 +647,15 @@ export function createCorrections({
             SELECT knowledge.attach_update_file(${filed}, ${links.length + index}, ${uploadId})`);
         }
         // Recorded before the filing commits, so a request no event records is never kept.
-        await audit.record({
-          code: 'update_filed',
-          subjectAccountId: accountId,
-          actorAccountId: accountId,
-          details: { requestId: filed, routeId, number: versionNumber },
+        await recordUpdateFiled(audit, accountId, {
+          requestId: filed,
+          routeId,
+          number: versionNumber,
         });
         return filed;
       });
       if (id === null) return 'live';
-      await Promise.all(role.ownerList.map((ownerId) => notify(ownerId, 'update_requested')));
+      await noticeUpdateFiled(role.ownerList, notify);
       return { id };
     },
 
@@ -687,12 +688,24 @@ export function createCorrections({
     memberUpdates: async (accountId) => {
       const basis = await basisOf(accountId);
       if (basis === undefined) return 'not_admin';
+      const rows = await memberRows(accountId, basis);
+      const { basis: kind, grantId } = basisArguments(basis);
+      const byReport = new Set(
+        await withIdentity(db(), { accountId }, async (tx) =>
+          (
+            await tx.execute<{ id: string }>(sql`
+                SELECT id FROM knowledge.report_filed_request_ids(
+                  ${uuidArray(rows.map(({ id }) => id))}, ${kind}, ${grantId}) AS filed(id)`)
+          ).rows.map(({ id }) => id),
+        ),
+      );
       return {
         canDownload: basis.basis === 'owner_list',
-        requests: (await memberRows(accountId, basis)).map((row) => {
+        requests: rows.map((row) => {
           const facts = factsOf(row.events);
           return {
             id: row.id,
+            origin: byReport.has(row.id) ? ('report' as const) : ('member' as const),
             routeId: row.route_id,
             versionNumber: row.version_number,
             createdAt: new Date(row.created_at).toISOString(),

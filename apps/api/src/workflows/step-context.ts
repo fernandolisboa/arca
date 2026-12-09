@@ -24,6 +24,7 @@ import {
   readJobsDatabasePassword,
   readOfflineRuleCheck,
   readOwnOrigin,
+  readRateLimitKey,
   readScriptedReport,
   readVapidPrivateKey,
 } from '../config.js';
@@ -39,7 +40,12 @@ import { createKnowledgeDecisions } from '../knowledge/decisions.js';
 import { officialDomainsView } from '../knowledge/official-domains.js';
 import { ownerList } from '../knowledge/owner-list.js';
 import { postgresRuleStore, sha256 } from '../knowledge/rule-store.js';
-import { createReportWriter, type ReportWriter } from '../report/family-reports.js';
+import { createReportWriter, type ReportWriter, writerRoute } from '../report/family-reports.js';
+import { createRuleRequests } from '../report/rule-requests.js';
+import { accountNotice } from '../auth/account-notices.js';
+import { accounts } from '../auth/auth.js';
+import { correctionRequestLimits } from '../auth/limits.js';
+import { rateLimiter } from '../auth/rate-limit.js';
 import { strategistFor } from '../report/environment.js';
 import { updateModelsFor } from '../knowledge/update/environment.js';
 import { type RuleUpdateStep, createRuleUpdate } from '../knowledge/update/run.js';
@@ -266,6 +272,33 @@ export const reportSteps = once((): Promise<ReportWriter> => {
     origin: readAuthOrigin(),
     logger: stepLogger,
   });
+  // Built on first use, so a missing key or delivery setting refuses a filing, never a report.
+  let limiter: ReturnType<typeof rateLimiter> | undefined;
+  const ruleRequests = createRuleRequests({
+    db: apiDatabase,
+    identities: async (routeId) => (await rules.engine()).catalog.identities(routeId),
+    states: () => decisions.states(),
+    confirmed: (accountId) => accounts.isConfirmed(authDatabase(), accountId),
+    allowed: async (accountId) => {
+      limiter ??= rateLimiter({ db: authDatabase(), key: readRateLimitKey() });
+      return (await limiter.hit(correctionRequestLimits.file, accountId)).allowed;
+    },
+    audit,
+    // On app_jobs, as retention notifies, so the step opens app_api only as the report's author.
+    notify: async (accountId, kind) =>
+      accountNotice<'update_requested'>({
+        notifier: createNotifier({
+          db: jobsDatabase(),
+          startDelivery: async (recipient, messageId) =>
+            deliverNow(await deliverySteps(), recipient, messageId, stepTelemetry.logger),
+        }),
+        logger: stepLogger,
+        label: 'CorrectionRequestNotice',
+      })(accountId, kind),
+    ownerList: ownerList[environment],
+    logger: stepLogger,
+    route: writerRoute,
+  });
   return Promise.resolve(
     createReportWriter({
       db: apiDatabase,
@@ -282,6 +315,7 @@ export const reportSteps = once((): Promise<ReportWriter> => {
       occupationLabel: (code) => occupationLabels[code],
       recognitionTracks,
       departureCountries: departureChecklists.map(({ country }) => country),
+      ruleRequests,
       logger: stepLogger,
       now: () => performance.now(),
     }),

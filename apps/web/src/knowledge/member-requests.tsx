@@ -97,17 +97,27 @@ function MemberRequestEntry({
               })}
             </p>
           </div>
-          <StatusChip
-            tone={memberStateTones[request.state]}
-            label={t('results.update.state', { state: request.state })}
-          />
+          <div className="flex flex-wrap gap-2">
+            {request.origin === 'report' && (
+              <StatusChip tone="unknown" label={t('knowledge.memberRequests.byReport')} />
+            )}
+            <StatusChip
+              tone={memberStateTones[request.state]}
+              label={t('results.update.state', { state: request.state })}
+            />
+          </div>
         </div>
         {request.erased ? (
           <p className="text-small text-muted">{t('knowledge.corrections.erased')}</p>
         ) : request.note === null ? (
           <p className="text-small text-muted">{t('knowledge.memberRequests.noNote')}</p>
         ) : (
-          <MarkedText text={request.note} />
+          <div className="flex flex-col gap-1">
+            {request.origin === 'report' && (
+              <p className="text-small text-muted">{t('knowledge.memberRequests.reportReason')}</p>
+            )}
+            <MarkedText text={request.note} />
+          </div>
         )}
         <SourceList
           request={

@@ -139,6 +139,10 @@ export const reports = {
     item: 'Ponto que pode ter mudado: {title}',
     reason: 'Leitura do Arca, ainda sem confirmação:',
     chip: 'Suspeita de regra desatualizada',
+    request:
+      '{state, select, updated {A regra já foi atualizada depois deste relatório.} received {O Arca pediu para atualizar esta regra. Falta quem administra liberar.} released {Atualização liberada. O Arca está conferindo os sites oficiais de novo.} finished {A pesquisa terminou. Agora a proposta espera quem administra revisar.} other {Quem administra recusou a atualização. Se ainda achar que mudou, use “Pedir atualização” na rota.}}',
+    outcome:
+      '{outcome, select, filed {O Arca pediu para atualizar esta regra.} linked {O Arca pediu para atualizar esta regra.} running {Quando o relatório foi escrito, esta regra já estava sendo atualizada.} current {A regra já foi atualizada depois deste relatório.} other {Não deu para pedir a atualização. Use “Pedir atualização” na rota.}}',
   },
   setAsideTitle: 'Deixados de lado',
   setAsideLead: 'Rotas que o Arca olhou e não recomendou, cada uma com o motivo.',

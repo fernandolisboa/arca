@@ -822,6 +822,59 @@ export const reportRequest = cases.table(
 );
 
 /**
+ * What a family report did about each flagged route (#583): filed a member's update request,
+ * linked one already waiting or running, found an update running with no member's request, found
+ * a newer active version, or was refused. Only the report's author reads it; deleting the report
+ * deletes it, never the request.
+ */
+export const reportRuleRequestOutcomes = [
+  'filed',
+  'linked',
+  'running',
+  'current',
+  'refused',
+] as const;
+
+export const reportRuleRequest = cases.table(
+  'report_rule_request',
+  {
+    reportId: uuid('report_id')
+      .notNull()
+      .references((): AnyPgColumn => familyReport.id, { onDelete: 'cascade' }),
+    accountId: uuid('account_id').notNull(),
+    routeId: text('route_id').notNull(),
+    outcome: text('outcome').notNull(),
+    /** The member's update request in `knowledge`, an identifier only; null when none was filed or linked. */
+    requestId: uuid('request_id'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.reportId, table.routeId] }),
+    index('report_rule_request_account_idx').on(table.accountId),
+    check(
+      'report_rule_request_route_id_format',
+      sql`${table.routeId} ~ '^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$'`,
+    ),
+    check('report_rule_request_outcome', inList(table.outcome, reportRuleRequestOutcomes)),
+    check(
+      'report_rule_request_request',
+      sql`(${table.outcome} IN ('filed', 'linked')) = (${table.requestId} IS NOT NULL)`,
+    ),
+    pgPolicy('report_rule_request_select_own', {
+      for: 'select',
+      to: 'app_api',
+      using: isIdentity(table.accountId),
+    }),
+    pgPolicy('report_rule_request_insert_own', {
+      for: 'insert',
+      to: 'app_api',
+      withCheck: sql`${isIdentity(table.accountId)} AND EXISTS (SELECT 1 FROM ${familyReport} WHERE ${familyReport.id} = ${table.reportId} AND ${isIdentity(familyReport.accountId)})`,
+    }),
+    ...erasedByJobs('report_rule_request', table.accountId),
+  ],
+);
+
+/**
  * One move of the family plan (ADR-0040): in a stage, a member of the case applies for a route as
  * principal. Every member of the case reads and writes the plan, which holds no facts about
  * anyone; a write replaces the whole plan. Deleting the principal deletes the move.

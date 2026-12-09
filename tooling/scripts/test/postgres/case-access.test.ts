@@ -38,6 +38,7 @@ const tables = [
   'plan_move_dependent',
   'relationship',
   'report_request',
+  'report_rule_request',
   'rule_report',
   'share',
 ] as const;
@@ -334,6 +335,13 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'relationship UPDATE': ['details'],
       'report_request INSERT': ['account_id', 'case_id', 'style', 'locale'],
       'report_request UPDATE': ['ended_at', 'failure', 'report_id'],
+      'report_rule_request INSERT': [
+        'report_id',
+        'account_id',
+        'route_id',
+        'outcome',
+        'request_id',
+      ],
       'rule_report INSERT': [
         'case_id',
         'reporter_account_id',
@@ -347,7 +355,7 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
     });
   });
 
-  it('lets app_jobs read and delete only members, people, rule reports, comparison preferences, family briefs, family reports and report requests, and the other roles nothing', async () => {
+  it('lets app_jobs read and delete only members, people, rule reports, comparison preferences, family briefs, family reports, report requests and their rule requests, and the other roles nothing', async () => {
     const access = await withClient(adminTarget(database), async (client) => {
       const result = await client.query<{ role: string; table: string; privilege: string }>(
         `SELECT r.role, c.relname AS table, p.privilege
@@ -379,6 +387,8 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'app_jobs person SELECT',
       'app_jobs report_request DELETE',
       'app_jobs report_request SELECT',
+      'app_jobs report_rule_request DELETE',
+      'app_jobs report_rule_request SELECT',
       'app_jobs rule_report DELETE',
       'app_jobs rule_report SELECT',
       'cases_definer asset DELETE',
@@ -1523,6 +1533,70 @@ describe('family reports (#564)', () => {
       expect(await rowsOf(table, alice)).toBe(0);
       expect(await rowsOf(table, bruno)).toBe(1);
     }
+  });
+
+  it('keeps a report’s rule requests for its author alone, on their own report, unchangeable, and gone with the report', async () => {
+    const { alice, bruno, diana } = await seedReports();
+    const reportOf = async (account: string) =>
+      (
+        await withClient(adminTarget(database), (client) =>
+          client.query<{ id: string }>('SELECT id FROM cases.family_report WHERE account_id = $1', [
+            account,
+          ]),
+        )
+      ).rows[0]?.id ?? '';
+    const [aliceReport, brunoReport] = [await reportOf(alice), await reportOf(bruno)];
+    const link = (reportId: string, account: string): [string, unknown[]] => [
+      `INSERT INTO cases.report_rule_request (report_id, account_id, route_id, outcome, request_id)
+       VALUES ($1, $2, 'qm-sample', 'filed', $3)`,
+      [reportId, account, randomUUID()],
+    ];
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await client.query(...link(aliceReport, alice));
+        expect(await refused(client, ...link(brunoReport, alice))).toBe(insufficientPrivilege);
+        expect(await refused(client, ...link(brunoReport, bruno))).toBe(insufficientPrivilege);
+        expect(
+          await refused(client, `UPDATE cases.report_rule_request SET outcome = 'refused'`),
+        ).toBe(insufficientPrivilege);
+        expect(await refused(client, 'DELETE FROM cases.report_rule_request')).toBe(
+          insufficientPrivilege,
+        );
+      },
+      { commit: true },
+    );
+    const visible = (account: string | undefined) =>
+      as('app_api', account, (client) =>
+        ids(client, 'SELECT account_id::text AS id FROM cases.report_rule_request'),
+      );
+    expect(await visible(alice)).toEqual([alice]);
+    expect(await visible(bruno)).toEqual([]);
+    expect(await visible(diana)).toEqual([]);
+    expect(await visible(undefined)).toEqual([]);
+    await as(
+      'app_jobs',
+      bruno,
+      async (client) => {
+        await client.query('DELETE FROM cases.report_rule_request');
+      },
+      { commit: true },
+    );
+    expect(
+      await countAsAdmin('FROM cases.report_rule_request WHERE account_id = $1', [alice]),
+    ).toBe(1);
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await client.query('DELETE FROM cases.family_report WHERE id = $1', [aliceReport]);
+      },
+      { commit: true },
+    );
+    expect(
+      await countAsAdmin('FROM cases.report_rule_request WHERE account_id = $1', [alice]),
+    ).toBe(0);
   });
 
   it('takes a member’s reports and requests when they leave, and keeps the others’', async () => {

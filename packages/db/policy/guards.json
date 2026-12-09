@@ -137,7 +137,10 @@
     "knowledge.member_request_ids",
     "knowledge.own_update_requests",
     "knowledge.release_update_request",
-    "knowledge.decline_update_request"
+    "knowledge.decline_update_request",
+    "knowledge.file_report_update_request",
+    "knowledge.update_request_states",
+    "knowledge.report_filed_request_ids"
   ],
   "migrationExtensions": [],
   "deferrableConstraints": []

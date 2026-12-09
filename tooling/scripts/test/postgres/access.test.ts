@@ -287,6 +287,8 @@ const correctionTables = {
     'request_kind',
     'note',
     'author_account_id',
+    'origin',
+    'report_id',
     'created_at',
     'content_erased_at',
   ],
@@ -370,6 +372,9 @@ const correctionFunctions = [
   'knowledge.decline_update_request(uuid, text, text, uuid)',
   'knowledge.member_request_open(uuid)',
   'knowledge.member_request_events(uuid)',
+  'knowledge.file_report_update_request(text, integer, text, uuid)',
+  'knowledge.update_request_states(uuid[])',
+  'knowledge.report_filed_request_ids(uuid[], text, uuid)',
 ];
 
 /** Every privilege a role holds on the correction request tables, and the functions it may run. */
@@ -449,6 +454,9 @@ describe('the correction request access matrix (ADR-0029)', () => {
         'knowledge.own_update_requests',
         'knowledge.release_update_request',
         'knowledge.decline_update_request',
+        'knowledge.file_report_update_request',
+        'knowledge.update_request_states',
+        'knowledge.report_filed_request_ids',
       ],
     });
   });

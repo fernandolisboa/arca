@@ -408,6 +408,8 @@ export const getOwnUpdateRequests = {
 
 export const MemberUpdateRequest = z.strictObject({
   id: z.uuid(),
+  /** `report` when a family report filed it for its rule concern: the note is then Arca's reason. */
+  origin: z.enum(['member', 'report']),
   routeId: routeIdSchema,
   versionNumber: z.int().min(1),
   createdAt: z.iso.datetime(),

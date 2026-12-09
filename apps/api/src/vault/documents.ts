@@ -15,6 +15,7 @@ import { withIdentity, type Database, type Transaction } from '@arca/db';
 import { sql, type SQL } from 'drizzle-orm';
 import type { AuditLog } from '../audit/log.js';
 import { ciphertextType, type ObjectStorage } from '../storage/object-storage.js';
+import { uuidArray } from '../sql-arrays.js';
 
 export type DocumentCreated =
   CreateDocumentResponse | 'no_vault' | 'over_quota' | 'unknown_country';
@@ -126,14 +127,6 @@ const listOf = (values: readonly string[]): SQL =>
     values.map((value) => sql`${value}`),
     sql`, `,
   )})`;
-
-const uuidArray = (values: readonly string[]): SQL =>
-  values.length === 0
-    ? sql`'{}'::uuid[]`
-    : sql`ARRAY[${sql.join(
-        values.map((value) => sql`${value}::uuid`),
-        sql`, `,
-      )}]`;
 
 /** Locks the account's own confirmed documents; false when any of them is not one. */
 export async function lockOwnDocuments(

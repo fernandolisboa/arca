@@ -58,6 +58,13 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   await expect(
     report.getByText('Uma reforma de 2025 pode ter mudado esta regra.').first(),
   ).toBeVisible();
+  // Writing the report asked for the flagged rule's update (#583), as "Pedir atualização" does, and
+  // the report shows that the request waits on an admin.
+  await expect(
+    report
+      .getByText('O Arca pediu para atualizar esta regra. Falta quem administra liberar.')
+      .first(),
+  ).toBeVisible();
 
   // The reader switches the style without writing a new report, and each style passes its checks
   // in a light and a dark theme.
