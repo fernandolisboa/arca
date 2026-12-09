@@ -636,6 +636,7 @@ const app = createApp({
       },
       run: startReport,
       logger,
+      now: () => Date.now(),
     }),
     writes: reportsWritten,
   },

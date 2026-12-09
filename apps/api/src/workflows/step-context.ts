@@ -24,6 +24,7 @@ import {
   readJobsDatabasePassword,
   readOfflineRuleCheck,
   readOwnOrigin,
+  readRateLimitKey,
   readScriptedReport,
   readVapidPrivateKey,
 } from '../config.js';
@@ -40,6 +41,11 @@ import { officialDomainsView } from '../knowledge/official-domains.js';
 import { ownerList } from '../knowledge/owner-list.js';
 import { postgresRuleStore, sha256 } from '../knowledge/rule-store.js';
 import { createReportWriter, type ReportWriter } from '../report/family-reports.js';
+import { createRuleRequests } from '../report/rule-requests.js';
+import { accountNotice } from '../auth/account-notices.js';
+import { accounts } from '../auth/auth.js';
+import { correctionRequestLimits } from '../auth/limits.js';
+import { rateLimiter } from '../auth/rate-limit.js';
 import { strategistFor } from '../report/environment.js';
 import { updateModelsFor } from '../knowledge/update/environment.js';
 import { type RuleUpdateStep, createRuleUpdate } from '../knowledge/update/run.js';
@@ -238,7 +244,7 @@ const occupationLabels: Readonly<Record<string, string>> =
  * the decisions on the app_api pool under the requester's identity, never a role that bypasses
  * row-level security. A deployment with no strategist fails each request as unavailable.
  */
-export const reportSteps = once((): Promise<ReportWriter> => {
+export const reportSteps = once(async (): Promise<ReportWriter> => {
   const environment = readDeploymentEnvironment();
   const settings = settingsReader();
   const anthropicKey = async () => {
@@ -266,24 +272,45 @@ export const reportSteps = once((): Promise<ReportWriter> => {
     origin: readAuthOrigin(),
     logger: stepLogger,
   });
-  return Promise.resolve(
-    createReportWriter({
-      db: apiDatabase,
-      jobsDb: jobsDatabase,
-      audit,
-      evaluation: {
-        rules: rules.engine,
-        states: () => decisions.states(),
-        today: () => todayInSaoPaulo(),
-        engineCommit: readEngineCommit(),
-        texts: createRuleTexts(shippedRuleTexts, sha256),
-      },
-      strategist,
-      occupationLabel: (code) => occupationLabels[code],
-      recognitionTracks,
-      departureCountries: departureChecklists.map(({ country }) => country),
+  const delivery = await deliverySteps();
+  const limiter = rateLimiter({ db: authDatabase(), key: readRateLimitKey() });
+  const ruleRequests = createRuleRequests({
+    db: apiDatabase,
+    identities: async (routeId) => (await rules.engine()).catalog.identities(routeId),
+    states: () => decisions.states(),
+    confirmed: (accountId) => accounts.isConfirmed(authDatabase(), accountId),
+    allowed: async (accountId) =>
+      (await limiter.hit(correctionRequestLimits.file, accountId)).allowed,
+    audit,
+    notify: accountNotice<'update_requested'>({
+      notifier: createNotifier({
+        db: apiDatabase(),
+        startDelivery: (accountId, messageId) =>
+          deliverNow(delivery, accountId, messageId, stepTelemetry.logger),
+      }),
       logger: stepLogger,
-      now: () => performance.now(),
+      label: 'CorrectionRequestNotice',
     }),
-  );
+    ownerList: ownerList[environment],
+    logger: stepLogger,
+  });
+  return createReportWriter({
+    db: apiDatabase,
+    jobsDb: jobsDatabase,
+    audit,
+    evaluation: {
+      rules: rules.engine,
+      states: () => decisions.states(),
+      today: () => todayInSaoPaulo(),
+      engineCommit: readEngineCommit(),
+      texts: createRuleTexts(shippedRuleTexts, sha256),
+    },
+    strategist,
+    occupationLabel: (code) => occupationLabels[code],
+    recognitionTracks,
+    departureCountries: departureChecklists.map(({ country }) => country),
+    ruleRequests,
+    logger: stepLogger,
+    now: () => performance.now(),
+  });
 });

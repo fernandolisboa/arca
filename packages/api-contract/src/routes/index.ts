@@ -920,6 +920,8 @@ export const auditEventDetails = {
     requestId: z.uuid(),
     routeId: routeIdSchema,
     number: z.int().min(1),
+    /** The family report that filed it for a rule concern (#583); its reason stays out. */
+    reportId: z.uuid().optional(),
   }),
   /** An admin released a member's update request, which started this update request. */
   update_released: z.strictObject({ requestId: z.uuid(), updateRequestId: z.uuid() }),

@@ -32,6 +32,7 @@ import type { AccountNotice } from '../auth/account-notices.js';
 import type { AuditLog } from '../audit/log.js';
 import { type AdminBasis, type AdminRole, readAdminHistory } from './admins.js';
 import type { ObjectStorage } from '../storage/object-storage.js';
+import { uuidArray } from '../sql-arrays.js';
 import { fitsFileType } from './correction-files.js';
 import { updateLiveMs } from './update/requests.js';
 import { type KnowledgeVersions, identitiesOf } from './versions.js';
@@ -147,9 +148,30 @@ const uploadIdsOf = (sources: FileCorrectionRequest['sources']) =>
   sources.flatMap((source) => (source.kind === 'file' ? [source.uploadId] : []));
 
 /** A release or decline as `own_update_requests` and `member_update_requests` serve it. */
-type StoredMemberEvent =
+export type StoredMemberEvent =
   | { kind: 'declined'; reason?: string }
   | { kind: 'released'; requestedAt: string; ended: boolean; failed?: boolean };
+
+/** Whether a release's run ended, failed or stalled at `now`, from what a listing stored of it. */
+export function memberRequestFacts(
+  events: readonly StoredMemberEvent[],
+  now: number,
+): MemberRequestFacts {
+  const released = events.find(
+    (event): event is Extract<StoredMemberEvent, { kind: 'released' }> => event.kind === 'released',
+  );
+  const declined = events.some((event) => event.kind === 'declined');
+  if (released === undefined) return { declined, run: null };
+  const stalled = () => now - Date.parse(released.requestedAt) > updateLiveMs;
+  const run: ReleasedRun = released.ended
+    ? released.failed === true
+      ? 'failed'
+      : 'finished'
+    : stalled()
+      ? 'stalled'
+      : 'running';
+  return { declined, run };
+}
 
 /** A member's request as `own_update_requests` serves it to its author. */
 interface StoredOwnRequest extends Record<string, unknown> {
@@ -366,24 +388,7 @@ export function createCorrections({
     return id;
   };
 
-  /** Whether a release's run ended, failed or stalled, from what the listing stored of it. */
-  const factsOf = (events: readonly StoredMemberEvent[]): MemberRequestFacts => {
-    const released = events.find(
-      (event): event is Extract<StoredMemberEvent, { kind: 'released' }> =>
-        event.kind === 'released',
-    );
-    const declined = events.some((event) => event.kind === 'declined');
-    if (released === undefined) return { declined, run: null };
-    const stalled = () => now() - Date.parse(released.requestedAt) > updateLiveMs;
-    const run: ReleasedRun = released.ended
-      ? released.failed === true
-        ? 'failed'
-        : 'finished'
-      : stalled()
-        ? 'stalled'
-        : 'running';
-    return { declined, run };
-  };
+  const factsOf = (events: readonly StoredMemberEvent[]) => memberRequestFacts(events, now());
 
   const memberRows = async (accountId: string, basis: AdminBasis, onlyId: string | null = null) => {
     const { basis: kind, grantId } = basisArguments(basis);
@@ -687,12 +692,24 @@ export function createCorrections({
     memberUpdates: async (accountId) => {
       const basis = await basisOf(accountId);
       if (basis === undefined) return 'not_admin';
+      const rows = await memberRows(accountId, basis);
+      const { basis: kind, grantId } = basisArguments(basis);
+      const byReport = new Set(
+        await withIdentity(db(), { accountId }, async (tx) =>
+          (
+            await tx.execute<{ id: string }>(sql`
+                SELECT id FROM knowledge.report_filed_request_ids(
+                  ${uuidArray(rows.map(({ id }) => id))}, ${kind}, ${grantId}) AS filed(id)`)
+          ).rows.map(({ id }) => id),
+        ),
+      );
       return {
         canDownload: basis.basis === 'owner_list',
-        requests: (await memberRows(accountId, basis)).map((row) => {
+        requests: rows.map((row) => {
           const facts = factsOf(row.events);
           return {
             id: row.id,
+            origin: byReport.has(row.id) ? ('report' as const) : ('member' as const),
             routeId: row.route_id,
             versionNumber: row.version_number,
             createdAt: new Date(row.created_at).toISOString(),

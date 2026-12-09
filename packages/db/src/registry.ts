@@ -496,6 +496,14 @@ export const registry: Registry = {
       label: 'dataExport.tables.familyBrief',
     },
     {
+      table: 'cases.report_rule_request',
+      strategy: 'delete',
+      owner: ownedByAccount('account_id'),
+      pool: 'app_jobs',
+      export: ['route_id', 'outcome', 'created_at'],
+      label: 'dataExport.tables.reportRuleRequests',
+    },
+    {
       table: 'cases.family_report',
       strategy: 'delete',
       owner: ownedByAccount('account_id'),

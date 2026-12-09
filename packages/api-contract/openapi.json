@@ -47430,6 +47430,48 @@
                         "ruleConcerns"
                       ],
                       "additionalProperties": false
+                    },
+                    "ruleUpdates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "routeId": {
+                            "type": "string",
+                            "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "filed",
+                              "linked",
+                              "running",
+                              "current",
+                              "refused"
+                            ]
+                          },
+                          "state": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "received",
+                              "released",
+                              "finished",
+                              "declined",
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "routeId",
+                          "outcome",
+                          "state"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 5
                     }
                   },
                   "required": [
@@ -47437,7 +47479,8 @@
                     "writtenAt",
                     "style",
                     "outOfDate",
-                    "document"
+                    "document",
+                    "ruleUpdates"
                   ]
                 }
               }
@@ -54419,6 +54462,13 @@
                             "type": "string",
                             "format": "uuid"
                           },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "member",
+                              "report"
+                            ]
+                          },
                           "routeId": {
                             "type": "string",
                             "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
@@ -54572,6 +54622,7 @@
                         },
                         "required": [
                           "id",
+                          "origin",
                           "routeId",
                           "versionNumber",
                           "createdAt",

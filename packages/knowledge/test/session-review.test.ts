@@ -59,7 +59,13 @@ describe('migrations that touch the rule rows (ADR-0032)', () => {
   const touchesRules = /session_review|\bknowledge\b|\bdo\s*(\$|'|language\b)/iu;
   /** Later migrations of the `knowledge` schema that store no version or decision, by name. */
   // Family reports (#564): the report stage's check and the report usage table; no rule row.
-  const reviewedApart: readonly string[] = ['family_reports', 'family_reports_grants'];
+  // A report's rule requests (#583): the request's origin and its definer functions; no rule row.
+  const reviewedApart: readonly string[] = [
+    'family_reports',
+    'family_reports_grants',
+    'report_rule_requests',
+    'report_rule_requests_grants',
+  ];
 
   it('are the generated migrations of the listed reviews, or named here', async () => {
     const known = new Set([...sessionReviews.map(({ migration }) => migration), ...reviewedApart]);

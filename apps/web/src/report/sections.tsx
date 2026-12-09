@@ -1,4 +1,4 @@
-import type { ReportDocument } from '@arca/api-contract/client';
+import type { FlaggedRouteUpdate, ReportDocument } from '@arca/api-contract/client';
 import { Disclosure, StatusChip, cardClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import { Fragment, type ReactNode } from 'react';
@@ -38,6 +38,8 @@ export interface ReportActions {
   readonly adopt: (strategy: Strategy) => ReactNode;
   /** Whether the viewer may ask for research of a new route. */
   readonly admin: boolean;
+  /** What the report did about each flagged route's update, and how that request stands. */
+  readonly ruleUpdates: readonly FlaggedRouteUpdate[];
 }
 
 export const sectionIds = {
@@ -148,7 +150,31 @@ export function RouteConcerns({
           </p>
         </div>
       ))}
+      <ConcernUpdate
+        update={scope.actions?.ruleUpdates.find((each) => each.routeId === routeId)}
+        words={words}
+      />
     </div>
+  );
+}
+
+/** Where the flagged route's update stands, for the report's author only; hidden in print. */
+function ConcernUpdate({
+  update,
+  words,
+}: {
+  readonly update: FlaggedRouteUpdate | undefined;
+  readonly words: KnowledgeWords;
+}) {
+  if (update === undefined) return null;
+  const { t } = words;
+  const asked = update.outcome === 'filed' || update.outcome === 'linked';
+  return (
+    <p className="font-medium break-words print:hidden">
+      {asked && update.state !== null
+        ? t('reports.concern.request', { state: update.state })
+        : t('reports.concern.outcome', { outcome: update.outcome })}
+    </p>
   );
 }
 

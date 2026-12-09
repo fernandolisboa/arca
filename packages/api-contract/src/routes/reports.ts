@@ -2,7 +2,10 @@ import {
   type ReportDocument,
   type ReportStyle,
   maxReportsPerAuthor,
+  maxRuleConcerns,
+  memberRequestStates,
   reportDocumentSchema,
+  routeIdSchema,
   reportStyleSchema,
   reportStyles,
 } from '@arca/domain';
@@ -77,9 +80,23 @@ export const FamilyReports = z.object({
 });
 export type FamilyReports = z.infer<typeof FamilyReports>;
 
+/**
+ * What the report did about one flagged route's update (#583): filed a member's request, linked
+ * one already waiting or running, found an update running that no member asked for, found the
+ * rule already updated, or was refused. `state` is the filed or linked request's, read today.
+ */
+export const FlaggedRouteUpdate = z.strictObject({
+  routeId: routeIdSchema,
+  outcome: z.enum(['filed', 'linked', 'running', 'current', 'refused']),
+  state: z.enum(memberRequestStates).nullable(),
+});
+export type FlaggedRouteUpdate = z.infer<typeof FlaggedRouteUpdate>;
+
 export const FamilyReport = FamilyReportListed.omit({ title: true }).extend({
   /** The report as it was written, never recomputed. */
   document: reportDocumentSchema,
+  /** The update of each route the report flagged, shown to its author only. */
+  ruleUpdates: z.array(FlaggedRouteUpdate).max(maxRuleConcerns),
 });
 export type FamilyReport = z.infer<typeof FamilyReport>;
 export type { ReportDocument, ReportStyle };

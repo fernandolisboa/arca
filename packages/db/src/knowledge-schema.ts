@@ -436,6 +436,9 @@ export const correctionItemKinds = [
 /** A correction request of ADR-0029, or a member's update request of ADR-0031 stored with them. */
 export const correctionRequestKinds = ['correction', 'update'] as const;
 
+/** Who filed a member's update request: the member, or a family report that raised a rule concern. */
+export const updateRequestOrigins = ['member', 'report'] as const;
+
 const inList = (column: unknown, values: readonly string[]) =>
   sql`${column} IN (${sql.raw(values.map((value) => `'${value}'`).join(', '))})`;
 
@@ -477,6 +480,12 @@ export const correctionRequest = knowledge.table(
     /** Null once the retention step erased the request's contents, or on an update request with none. */
     note: text('note'),
     authorAccountId: uuid('author_account_id').notNull(),
+    /**
+     * `report` for a member's update request a family report filed for its rule concern (#583),
+     * with that report's ID, an identifier only: the report itself stays in `cases`.
+     */
+    origin: text('origin', { enum: updateRequestOrigins }).notNull().default('member'),
+    reportId: uuid('report_id'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .default(sql`clock_timestamp()`),
@@ -484,6 +493,12 @@ export const correctionRequest = knowledge.table(
   },
   (table) => [
     check('correction_request_route_id_format', routeIdFormat(table.routeId)),
+    check('correction_request_origin', inList(table.origin, updateRequestOrigins)),
+    check(
+      'correction_request_report_origin',
+      sql`CASE WHEN ${table.origin} = 'report' THEN ${table.reportId} IS NOT NULL AND ${table.requestKind} = 'update'
+        ELSE ${table.reportId} IS NULL END`,
+    ),
     check('correction_request_version_number_positive', sql`${table.versionNumber} > 0`),
     check('correction_request_item_kind', inList(table.itemKind, correctionItemKinds)),
     check(

@@ -1,0 +1,536 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "09f727d7-e9ae-49bb-bf52-40b18d47f95c",
+  "prevIds": [
+    "d8a5f31b-9ca7-4448-8a9a-2d5463d39495"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_rule_request"
+      ],
+      "writes": [
+        "s|tbl|cases.report_rule_request",
+        "n|tbl|cases.report_rule_request",
+        "e|tbl|cases.report_rule_request",
+        "n|rel|cases.report_rule_request",
+        "n|type|cases.report_rule_request",
+        "n|rel|cases.report_rule_request_pkey"
+      ],
+      "reads": [
+        "n|sch|cases"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "knowledge",
+        "correction_request",
+        "origin"
+      ],
+      "writes": [
+        "s|col|knowledge.correction_request.origin",
+        "n|col|knowledge.correction_request.origin",
+        "e|col|knowledge.correction_request.origin"
+      ],
+      "reads": [
+        "n|tbl|knowledge.correction_request",
+        "n|sch|knowledge"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "knowledge",
+        "correction_request",
+        "report_id"
+      ],
+      "writes": [
+        "s|col|knowledge.correction_request.report_id",
+        "n|col|knowledge.correction_request.report_id",
+        "e|col|knowledge.correction_request.report_id"
+      ],
+      "reads": [
+        "n|tbl|knowledge.correction_request",
+        "n|sch|knowledge"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "cases",
+        "report_rule_request",
+        "report_rule_request_account_idx"
+      ],
+      "writes": [
+        "s|idx|cases.report_rule_request_account_idx",
+        "n|idx|cases.report_rule_request_account_idx",
+        "e|idx|cases.report_rule_request_account_idx",
+        "n|rel|cases.report_rule_request_account_idx"
+      ],
+      "reads": [
+        "n|tbl|cases.report_rule_request",
+        "n|sch|cases",
+        "n|col|cases.report_rule_request.account_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_rule_request"
+      ],
+      "writes": [
+        "s|fk|cases.report_rule_request.report_rule_request_report_id_family_report_id_fkey",
+        "n|fk|cases.report_rule_request.report_rule_request_report_id_family_report_id_fkey",
+        "e|fk|cases.report_rule_request.report_rule_request_report_id_family_report_id_fkey",
+        "n|con|cases.report_rule_request.report_rule_request_report_id_family_report_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.report_rule_request",
+        "n|sch|cases",
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|col|cases.report_rule_request.report_id",
+        "n|col|cases.family_report.id",
+        "e|uniqueness|cases.family_report.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "knowledge",
+        "correction_request"
+      ],
+      "writes": [
+        "s|ck|knowledge.correction_request.correction_request_origin",
+        "n|ck|knowledge.correction_request.correction_request_origin",
+        "e|ck|knowledge.correction_request.correction_request_origin",
+        "n|con|knowledge.correction_request.correction_request_origin"
+      ],
+      "reads": [
+        "n|tbl|knowledge.correction_request",
+        "n|sch|knowledge",
+        "n|col|knowledge.correction_request.origin"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "knowledge",
+        "correction_request"
+      ],
+      "writes": [
+        "s|ck|knowledge.correction_request.correction_request_report_origin",
+        "n|ck|knowledge.correction_request.correction_request_report_origin",
+        "e|ck|knowledge.correction_request.correction_request_report_origin",
+        "n|con|knowledge.correction_request.correction_request_report_origin"
+      ],
+      "reads": [
+        "n|tbl|knowledge.correction_request",
+        "n|sch|knowledge",
+        "n|col|knowledge.correction_request.origin",
+        "n|col|knowledge.correction_request.report_id",
+        "n|col|knowledge.correction_request.request_kind"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_rule_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_rule_request.report_rule_request_select_own",
+        "n|pol|cases.report_rule_request.report_rule_request_select_own",
+        "e|pol|cases.report_rule_request.report_rule_request_select_own"
+      ],
+      "reads": [
+        "n|tbl|cases.report_rule_request",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_rule_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_rule_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_rule_request.report_rule_request_insert_own",
+        "n|pol|cases.report_rule_request.report_rule_request_insert_own",
+        "e|pol|cases.report_rule_request.report_rule_request_insert_own"
+      ],
+      "reads": [
+        "n|tbl|cases.report_rule_request",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_rule_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_rule_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_rule_request.report_rule_request_select_own_by_jobs",
+        "n|pol|cases.report_rule_request.report_rule_request_select_own_by_jobs",
+        "e|pol|cases.report_rule_request.report_rule_request_select_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_rule_request",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_rule_request"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_rule_request"
+      ],
+      "writes": [
+        "s|pol|cases.report_rule_request.report_rule_request_delete_own_by_jobs",
+        "n|pol|cases.report_rule_request.report_rule_request_delete_own_by_jobs",
+        "e|pol|cases.report_rule_request.report_rule_request_delete_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_rule_request",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_rule_request"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "name": "report_rule_request",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "route_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "outcome",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "request_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "correction_request",
+        "name": "origin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'member'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "correction_request",
+        "name": "report_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_account_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_report_id_family_report_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "report_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "family_report",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_pkey",
+        "columns": [
+          "report_id",
+          "route_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_route_id_format",
+        "value": "\"route_id\" ~ '^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_outcome",
+        "value": "\"outcome\" IN ('filed', 'linked', 'running', 'current', 'refused')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_request",
+        "value": "(\"outcome\" IN ('filed', 'linked')) = (\"request_id\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "correction_request",
+        "name": "correction_request_origin",
+        "value": "\"origin\" IN ('member', 'report')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "knowledge",
+        "table": "correction_request",
+        "name": "correction_request_report_origin",
+        "value": "CASE WHEN \"origin\" = 'report' THEN \"report_id\" IS NOT NULL AND \"request_kind\" = 'update'\n        ELSE \"report_id\" IS NULL END",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_select_own",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"report_rule_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_insert_own",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "app_api"
+        ],
+        "using": null,
+        "withCheck": "\"cases\".\"report_rule_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid AND EXISTS (SELECT 1 FROM \"cases\".\"family_report\" WHERE \"cases\".\"family_report\".\"id\" = \"cases\".\"report_rule_request\".\"report_id\" AND \"cases\".\"family_report\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_select_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_rule_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_rule_request",
+        "name": "report_rule_request_delete_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_rule_request\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

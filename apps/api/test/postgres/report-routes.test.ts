@@ -14,6 +14,7 @@ import { auditLog } from '../../src/audit/log.js';
 import { type CaseFiles, createCaseFiles } from '../../src/case/case-files.js';
 import { comparisonCatalog } from '@arca/knowledge';
 import { createFamilyReports, createReportWriter } from '../../src/report/family-reports.js';
+import { createRuleRequests } from '../../src/report/rule-requests.js';
 import { scriptedStrategist } from '../../src/report/scripted-strategist.js';
 import { type Strategist, StrategistError } from '../../src/report/strategist.js';
 import { noLimits } from '../limits.js';
@@ -35,16 +36,25 @@ const activeStates = (): Map<string, DecisionState> =>
     ),
   );
 
+const owner = randomUUID();
+
 function setup({
   strategist = scriptedStrategist,
   refused,
   now = () => 0,
+  filing = 'allowed',
+  newerActive = false,
 }: {
   readonly strategist?: Strategist;
   readonly refused?: string;
   readonly now?: () => number;
+  /** Whether a report's update request passes "Pedir atualização"'s confirmation and limit. */
+  readonly filing?: 'allowed' | 'limited' | 'unconfirmed';
+  /** Whether each route has an active version newer than the one a report evaluates. */
+  readonly newerActive?: boolean;
 } = {}) {
   const logged: unknown[] = [];
+  const notified: string[] = [];
   const limited: string[] = [];
   const started: string[] = [];
   const logger: Logger = {
@@ -68,6 +78,40 @@ function setup({
     studyFields: ['0912'],
     evaluation: { ...evaluation, comparisons: comparisonCatalog },
   });
+  const newer = (routeId: string) => {
+    const identities = routeCatalog.identities(routeId);
+    const newest = identities.reduce((top, each) => Math.max(top, each.number), 0);
+    const next = identities.find(({ number }) => number === newest);
+    return next === undefined ? [] : [{ ...next, number: newest + 1, hash: 'newer' }];
+  };
+  const ruleRequests = createRuleRequests({
+    db: () => testDatabase.apiDb,
+    identities: (routeId) =>
+      Promise.resolve([
+        ...routeCatalog.identities(routeId),
+        ...(newerActive ? newer(routeId) : []),
+      ]),
+    states: () =>
+      Promise.resolve(
+        newerActive
+          ? new Map([
+              ...states,
+              ...routeIds.flatMap((routeId) =>
+                newer(routeId).map((each) => [identityKey(each), 'active' as const] as const),
+              ),
+            ])
+          : states,
+      ),
+    confirmed: () => Promise.resolve(filing !== 'unconfirmed'),
+    allowed: () => Promise.resolve(filing !== 'limited'),
+    audit: auditLog(testDatabase.auditDb),
+    notify: (accountId, kind) => {
+      notified.push(`${accountId}:${kind}`);
+      return Promise.resolve();
+    },
+    ownerList: [owner],
+    logger,
+  });
   const writer = createReportWriter({
     db: () => testDatabase.apiDb,
     jobsDb: () => testDatabase.jobsDb,
@@ -77,6 +121,7 @@ function setup({
     occupationLabel: () => undefined,
     recognitionTracks: [],
     departureCountries: ['BR'],
+    ruleRequests,
     logger,
     now,
   });
@@ -121,6 +166,7 @@ function setup({
           return Promise.resolve();
         },
         logger,
+        now: () => Date.now(),
       }),
       writes: true,
     },
@@ -153,7 +199,7 @@ function setup({
       await call(account, 'GET', `/case/reports/request?requestId=${requestId}`),
     );
   };
-  return { cases, call, ok, start, written, writer, started, states, logged, limited };
+  return { cases, call, ok, start, written, writer, started, states, logged, limited, notified };
 }
 
 beforeAll(async () => {
@@ -453,6 +499,7 @@ describe('the family report (#564)', () => {
           },
           run: () => Promise.reject(new Error('never started')),
           logger: { info: () => undefined, error: () => undefined },
+          now: () => Date.now(),
         }),
         writes: false,
       },
@@ -483,6 +530,7 @@ describe('the family report (#564)', () => {
       },
       run: () => Promise.reject(new Error('never started')),
       logger: { info: () => undefined, error: () => undefined },
+      now: () => Date.now(),
     });
     expect(await service.start(alice, { style: 'dossier', locale: 'pt-BR' })).toBe('not_started');
     expect(await service.start(alice, { style: 'dossier', locale: 'pt-BR' })).toBe('not_started');
@@ -500,5 +548,152 @@ describe('the family report (#564)', () => {
     expect(await cases.leave(alice)).toBe('left');
     expect(await count(`FROM cases.family_report WHERE account_id = $1`, [alice])).toBe(0);
     expect(await count(`FROM cases.report_request WHERE account_id = $1`, [alice])).toBe(0);
+  });
+});
+
+describe("a report's rule concerns file members' update requests (#583)", () => {
+  const changed = `${story} Ouvi dizer que a lei mudou.`;
+
+  /** Alice's report on a brief that says a rule changed, and what it filed for its flagged route. */
+  async function flagged(context: ReturnType<typeof setup>) {
+    const { cases, call, ok, written } = context;
+    const { alice } = await family(cases);
+    await cases.writeBrief(alice, changed);
+    const { reportId } = await written(alice);
+    const report = await ok<FamilyReport>(
+      await call(alice, 'GET', `/case/report?reportId=${String(reportId)}`),
+    );
+    const [concern] = report.document.ruleConcerns;
+    if (concern === undefined) throw new Error('The scripted writer raises a concern');
+    return { alice, reportId: String(reportId), report, concern };
+  }
+
+  const requestsOf = (routeId: string) =>
+    testDatabase.asAdmin(async (client) => {
+      const { rows } = await client.query<{
+        id: string;
+        author_account_id: string;
+        version_number: number;
+        origin: string;
+        report_id: string | null;
+        note: string | null;
+      }>(
+        `SELECT id, author_account_id, version_number, origin, report_id, note
+           FROM knowledge.correction_request WHERE route_id = $1 AND request_kind = 'update'
+          ORDER BY created_at`,
+        [routeId],
+      );
+      return rows;
+    });
+
+  const clearRequests = () =>
+    testDatabase.asAdmin((client) =>
+      client.query(`DELETE FROM knowledge.correction_request WHERE request_kind = 'update'`),
+    );
+
+  it('files one request with origin report, its reason as the note, and shows it waiting', async () => {
+    await clearRequests();
+    const context = setup();
+    const { alice, reportId, report, concern } = await flagged(context);
+    const filed = await requestsOf(concern.routeId);
+    expect(filed).toEqual([
+      expect.objectContaining({
+        author_account_id: alice,
+        version_number: concern.version,
+        origin: 'report',
+        report_id: reportId,
+        note: concern.reason,
+      }),
+    ]);
+    expect(report.ruleUpdates).toEqual([
+      { routeId: concern.routeId, outcome: 'filed', state: 'received' },
+    ]);
+    expect(context.notified).toEqual([`${owner}:update_requested`]);
+    const audited = await testDatabase.asAdmin(async (client) => {
+      const { rows } = await client.query<{ details: Record<string, unknown> }>(
+        `SELECT details FROM audit.event WHERE code = 'update_filed' AND subject_account_id = $1`,
+        [alice],
+      );
+      return rows.map(({ details }) => details);
+    });
+    expect(audited).toEqual([
+      { requestId: filed[0]?.id, routeId: concern.routeId, number: concern.version, reportId },
+    ]);
+    // Nothing of the case is stored on the request: no name, no brief.
+    expect(JSON.stringify(filed)).not.toMatch(/Quintela|negócio|123\.456/u);
+  });
+
+  it('links the waiting request on a second report instead of filing another', async () => {
+    await clearRequests();
+    const context = setup();
+    const { alice, concern } = await flagged(context);
+    const [first] = await requestsOf(concern.routeId);
+    const { reportId } = await context.written(alice);
+    const second = await context.ok<FamilyReport>(
+      await context.call(alice, 'GET', `/case/report?reportId=${String(reportId)}`),
+    );
+    expect(second.ruleUpdates).toEqual([
+      { routeId: concern.routeId, outcome: 'linked', state: 'received' },
+    ]);
+    expect(await requestsOf(concern.routeId)).toHaveLength(1);
+    const linked = await count(
+      `FROM cases.report_rule_request WHERE report_id = $1 AND request_id = $2`,
+      [reportId, first?.id],
+    );
+    expect(linked).toBe(1);
+    expect(context.notified).toHaveLength(1);
+  });
+
+  it('files nothing when a newer version of the route is already active', async () => {
+    await clearRequests();
+    const { concern, report } = await flagged(setup({ newerActive: true }));
+    expect(report.ruleUpdates).toEqual([
+      { routeId: concern.routeId, outcome: 'current', state: null },
+    ]);
+    expect(await requestsOf(concern.routeId)).toEqual([]);
+  });
+
+  it.each(['limited', 'unconfirmed'] as const)(
+    'keeps the report when the filing is refused (%s)',
+    async (filing) => {
+      await clearRequests();
+      const context = setup({ filing });
+      const { concern, report } = await flagged(context);
+      expect(report.ruleUpdates).toEqual([
+        { routeId: concern.routeId, outcome: 'refused', state: null },
+      ]);
+      expect(await requestsOf(concern.routeId)).toEqual([]);
+      expect(context.notified).toEqual([]);
+    },
+  );
+
+  it('keeps the request when the report is deleted, and shows the link to its author only', async () => {
+    await clearRequests();
+    const context = setup();
+    const { alice, reportId, concern } = await flagged(context);
+    const bruno = (
+      await testDatabase.asAdmin((client) =>
+        client.query<{ account_id: string }>(
+          `SELECT account_id FROM cases.member WHERE account_id <> $1
+             AND case_id = (SELECT case_id FROM cases.family_report WHERE id = $2)`,
+          [alice, reportId],
+        ),
+      )
+    ).rows[0]?.account_id;
+    const seen = await testDatabase.asAdmin(async (client) => {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE app_api');
+      await client.query(`SELECT set_config('app.account_id', $1, true)`, [bruno]);
+      const { rows } = await client.query<Record<string, unknown>>(
+        `SELECT * FROM cases.report_rule_request`,
+      );
+      await client.query('ROLLBACK');
+      return rows;
+    });
+    expect(seen).toEqual([]);
+    const deleted = await context.call(alice, 'DELETE', '/case/report', { reportId });
+    expect(deleted.status).toBe(200);
+    expect(await count(`FROM cases.report_rule_request WHERE report_id = $1`, [reportId])).toBe(0);
+    expect(await requestsOf(concern.routeId)).toHaveLength(1);
   });
 });
