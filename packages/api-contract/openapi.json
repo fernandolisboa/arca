@@ -45193,6 +45193,9 @@
                           },
                           "outOfDate": {
                             "type": "boolean"
+                          },
+                          "ruleUpdated": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -45200,7 +45203,8 @@
                           "writtenAt",
                           "title",
                           "style",
-                          "outOfDate"
+                          "outOfDate",
+                          "ruleUpdated"
                         ]
                       },
                       "maxItems": 30
@@ -45455,6 +45459,9 @@
                       ]
                     },
                     "outOfDate": {
+                      "type": "boolean"
+                    },
+                    "ruleUpdated": {
                       "type": "boolean"
                     },
                     "document": {
@@ -47480,6 +47487,7 @@
                     "writtenAt",
                     "style",
                     "outOfDate",
+                    "ruleUpdated",
                     "document",
                     "ruleUpdates"
                   ]

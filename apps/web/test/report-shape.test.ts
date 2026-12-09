@@ -137,6 +137,16 @@ describe('the report screens’ links', () => {
     [{ write: true }, { write: true }],
     [{ write: 'true' }, { write: true }],
     [{ write: 'yes' }, {}],
+    [
+      { request: '0d6f3c4e-1b2a-4c5d-8e9f-0a1b2c3d4e5f' },
+      { request: '0d6f3c4e-1b2a-4c5d-8e9f-0a1b2c3d4e5f' },
+    ],
+    [{ request: 'not-a-request' }, {}],
+    [{ request: 7 }, {}],
+    [
+      { write: true, request: '0d6f3c4e-1b2a-4c5d-8e9f-0a1b2c3d4e5f' },
+      { write: true, request: '0d6f3c4e-1b2a-4c5d-8e9f-0a1b2c3d4e5f' },
+    ],
     [{}, {}],
   ])('reads the list link %o', (search, read) => {
     expect(reportsListSearch(search)).toEqual(read);

@@ -1,7 +1,7 @@
 import { ApiError, type FamilyReport, type ReportStyle } from '@arca/api-contract/client';
-import { Button, buttonClass } from '@arca/ui';
+import { Button } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { familyReportQuery } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
@@ -12,6 +12,7 @@ import { usePrintInLight } from '../report/print.js';
 import { ReportView } from '../report/report-view.js';
 import type { ReportScope } from '../report/sections.js';
 import { reportRouteSearch } from '../report/links.js';
+import { RewriteReport } from '../report/rewrite.js';
 import { ReportSessionGate } from '../report/session-gate.js';
 
 /** The Journey's opening band reaches the shell's edges, past its main padding. */
@@ -93,6 +94,7 @@ function WrittenReport({
   readonly back: ReactNode;
 }) {
   const { t } = words;
+  const navigate = useNavigate();
   const [style, setStyle] = useState<ReportStyle>(report.style);
   const scope: ReportScope = {
     document: report.document,
@@ -128,14 +130,16 @@ function WrittenReport({
               role="status"
               className="flex flex-wrap items-center gap-3 rounded-card bg-warn-bg p-3 text-small text-warn-ink"
             >
-              <p className="flex-1">{t('reports.outOfDate')}</p>
-              <Link
-                to="/reports"
-                search={{ write: true }}
-                className={`${buttonClass('secondary')} print:hidden`}
-              >
-                {t('reports.writeNew')}
-              </Link>
+              <p className="flex-1">
+                {t(report.ruleUpdated ? 'reports.ruleUpdatedNotice' : 'reports.outOfDate')}
+              </p>
+              <RewriteReport
+                style={report.style}
+                words={words}
+                onStarted={(requestId) => {
+                  void navigate({ to: '/reports', search: { request: requestId } });
+                }}
+              />
             </div>
           ) : undefined
         }

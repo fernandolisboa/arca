@@ -3,7 +3,6 @@ import {
   type FamilyReportListed,
   type FamilyReports,
   type ReportStyle,
-  reportLocales,
   reportStyles,
   routes,
 } from '@arca/api-contract/client';
@@ -24,7 +23,8 @@ import { Page } from '../page.js';
 import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
-import { requestView, startRefusal } from '../report/shape.js';
+import { RewriteReport, StartRefusalAlert, useStartReport } from '../report/rewrite.js';
+import { requestView } from '../report/shape.js';
 import { useDateFormat } from '../use-date-format.js';
 
 export const Route = createFileRoute('/reports')({
@@ -80,8 +80,11 @@ function ReportsBoard({
 }) {
   const { t } = words;
   const search = Route.useSearch();
+  const navigate = useNavigate();
   const [asking, setAsking] = useState(search.write === true);
-  const [requestId, setRequestId] = useState<string | null>(reports.live?.requestId ?? null);
+  const [requestId, setRequestId] = useState<string | null>(
+    search.request ?? reports.live?.requestId ?? null,
+  );
   const atCap = reports.reports.length >= reports.cap;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
@@ -89,7 +92,12 @@ function ReportsBoard({
         {reports.reports.length === 0 ? (
           <EmptyReports words={words} />
         ) : (
-          <ReportList reports={reports.reports} words={words} />
+          <ReportList
+            reports={reports.reports}
+            words={words}
+            writing={requestId !== null}
+            onStarted={setRequestId}
+          />
         )}
         <p className="text-small text-muted">
           {t('reports.kept', { n: reports.reports.length, cap: reports.cap })}
@@ -105,6 +113,7 @@ function ReportsBoard({
             words={words}
             onDone={() => {
               setRequestId(null);
+              void navigate({ to: '/reports', search: {}, replace: true });
             }}
           />
         ) : asking ? (
@@ -151,9 +160,14 @@ function EmptyReports({ words }: { readonly words: KnowledgeWords }) {
 function ReportList({
   reports,
   words,
+  writing,
+  onStarted,
 }: {
   readonly reports: readonly FamilyReportListed[];
   readonly words: KnowledgeWords;
+  /** A report is being written, so none is offered to be written again. */
+  readonly writing: boolean;
+  readonly onStarted: (requestId: string) => void;
 }) {
   const { t } = words;
   const dates = useDateFormat();
@@ -203,8 +217,13 @@ function ReportList({
                 <td className="p-3">
                   <Freshness report={report} words={words} />
                 </td>
-                <td className="p-3 text-right">
-                  <DeleteReport report={report} words={words} />
+                <td className="p-3">
+                  <div className="flex flex-wrap items-start justify-end gap-3">
+                    {report.outOfDate && !writing && (
+                      <RewriteReport style={report.style} words={words} onStarted={onStarted} />
+                    )}
+                    <DeleteReport report={report} words={words} />
+                  </div>
                 </td>
               </tr>
             ))}
@@ -228,6 +247,9 @@ function ReportList({
               <Freshness report={report} words={words} />
               <DeleteReport report={report} words={words} />
             </div>
+            {report.outOfDate && !writing && (
+              <RewriteReport style={report.style} words={words} onStarted={onStarted} />
+            )}
           </li>
         ))}
       </ul>
@@ -243,10 +265,15 @@ function Freshness({
   readonly words: KnowledgeWords;
 }) {
   return (
-    <StatusChip
-      tone={report.outOfDate ? 'warn' : 'ok'}
-      label={words.t(report.outOfDate ? 'reports.stateOld' : 'reports.stateFresh')}
-    />
+    <div className="flex flex-col items-start gap-1">
+      <StatusChip
+        tone={report.outOfDate ? 'warn' : 'ok'}
+        label={words.t(report.outOfDate ? 'reports.stateOld' : 'reports.stateFresh')}
+      />
+      {report.ruleUpdated && (
+        <p className="text-small text-muted">{words.t('reports.ruleUpdated')}</p>
+      )}
+    </div>
   );
 }
 
@@ -316,11 +343,6 @@ function DeleteReport({
   );
 }
 
-/** The report's language: the screen's, when reports are written in it. */
-function reportLocale(language: string): (typeof reportLocales)[number] {
-  return reportLocales.find((locale) => locale === language) ?? reportLocales[0];
-}
-
 function NewReport({
   words,
   atCap,
@@ -333,18 +355,9 @@ function NewReport({
   readonly onCancel: () => void;
 }) {
   const { t } = words;
-  const queryClient = useQueryClient();
   const brief = useQuery(familyBriefQuery);
   const [style, setStyle] = useState<ReportStyle>('dossier');
-  const start = useMutation({
-    mutationFn: () =>
-      reach(api.call(routes.startFamilyReport, { style, locale: reportLocale(words.language) })),
-    onSuccess: ({ requestId }) => {
-      void queryClient.invalidateQueries({ queryKey: familyReportsQuery.queryKey });
-      onStarted(requestId);
-    },
-  });
-  const refusal = start.error === null ? undefined : startRefusal(start.error);
+  const { start, pending, refusal } = useStartReport(words, onStarted);
   return (
     <div className="flex flex-col gap-4">
       <h3 className="font-display text-lead">{t('reports.newTitle')}</h3>
@@ -372,19 +385,15 @@ function NewReport({
         </p>
       ) : (
         <Button
-          disabled={start.isPending}
+          disabled={pending}
           onClick={() => {
-            start.mutate();
+            start(style);
           }}
         >
           {t('reports.write')}
         </Button>
       )}
-      {refusal !== undefined && (
-        <p role="alert" className="text-small text-danger-ink">
-          {t(`reports.refusal.${refusal}`)}
-        </p>
-      )}
+      <StartRefusalAlert refusal={refusal} words={words} />
       <button type="button" className={`${textLinkClass} self-start`} onClick={onCancel}>
         {t('reports.cancel')}
       </button>
@@ -411,7 +420,8 @@ function Writing({
   useEffect(() => {
     if (writtenId === undefined) return;
     void queryClient.invalidateQueries({ queryKey: familyReportsQuery.queryKey });
-    void navigate({ to: '/report', search: { id: writtenId } });
+    // Replaced, so Back from the new report returns past the wait instead of into it again.
+    void navigate({ to: '/report', search: { id: writtenId }, replace: true });
   }, [writtenId, navigate, queryClient]);
   if (request.isError) {
     return (

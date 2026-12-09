@@ -46,6 +46,8 @@ export const reports = {
   styleLabel: 'Estilo de leitura',
   write: 'Escrever o relatório',
   writeNew: 'Pedir um relatório novo',
+  rewrite: 'Escrever de novo',
+  ruleUpdated: 'A regra que o Arca apontou foi atualizada.',
   cancel: 'Cancelar',
   close: 'Fechar',
   refusal: {
@@ -74,7 +76,9 @@ export const reports = {
   untitled: 'Relatório da família',
   print: 'Imprimir ou salvar PDF',
   outOfDate:
-    'Desde este relatório, alguma regra, resposta ou o relato mudou. Ele continua como foi escrito; para ver com os dados de hoje, peça um novo.',
+    'Desde este relatório, alguma regra, resposta ou o relato mudou. Ele continua como foi escrito; para ver com os dados de hoje, escreva de novo.',
+  ruleUpdatedNotice:
+    'A regra que o Arca apontou foi atualizada. Este relatório continua como foi escrito: escreva de novo para usar a regra nova.',
   notice:
     'Situação, taxas, prazos e quem cada rota leva vêm das regras conferidas, cada uma com a fonte oficial e a data em que foi lida. Os títulos, os resumos, a escolha da recomendada, o que entendemos de vocês, os argumentos e as pistas foram escritos pelo Arca com IA e podem ter erros.',
   contents: 'Neste relatório',

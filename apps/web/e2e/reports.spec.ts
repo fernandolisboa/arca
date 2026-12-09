@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { family, signedIn } from './case-accounts.js';
 import { horizontalOverflow } from './layouts.js';
-import { resetRateLimits } from './postgres/accounts.js';
+import { concernsBeforeUpdate, resetRateLimits } from './postgres/accounts.js';
 import { watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
 
@@ -141,9 +141,52 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
     reopened.getByText('Pronto: a estratégia está no plano da família.').first(),
   ).toBeVisible();
 
+  // A newer version of the flagged route is active now (#584): the list and the report say the
+  // rule Arca pointed at was updated, and "Escrever de novo" writes a new report in its style.
+  const reportId = new URL(page.url()).searchParams.get('id') ?? '';
+  await concernsBeforeUpdate(reportId);
   await page.goto(`${databaseServer.origin}/reports`);
-  await page.getByRole('button', { name: 'Excluir o relatório Ana vai primeiro' }).first().click();
-  await page.getByRole('button', { name: 'Excluir', exact: true }).first().click();
+  await expect(
+    page.getByText('A regra que o Arca apontou foi atualizada.').filter({ visible: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Escrever de novo' }).filter({ visible: true }),
+  ).toBeVisible();
+  await page.goto(`${databaseServer.origin}/report?id=${reportId}`);
+  const updated = page.getByRole('article', { name: 'Relatório da família' });
+  await expect(
+    page.getByText('A regra que o Arca apontou foi atualizada. Este relatório continua', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Escrever de novo' }).click();
+  // It follows the writing on the list, then opens the new report.
+  await page.waitForURL(
+    (url) => url.pathname === '/report' && url.searchParams.get('id') !== reportId,
+    { timeout: 90_000 },
+  );
+  await expect(updated).toBeVisible();
+  // Written in the stored style, the Painel, not the one the reader last switched to.
+  await expect(updated.getByRole('region', { name: 'Quem vai em cada etapa' })).toBeVisible();
+
+  await page.goto(`${databaseServer.origin}/reports`);
+  for (let left = 2; left > 0; left -= 1) {
+    await page
+      .getByRole('button', { name: 'Excluir o relatório Ana vai primeiro' })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await page
+      .getByRole('button', { name: 'Excluir', exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await expect(
+      page
+        .getByRole('button', { name: 'Excluir o relatório Ana vai primeiro' })
+        .filter({ visible: true }),
+    ).toHaveCount(left - 1);
+  }
   await expect(page.getByText('Nenhum relatório ainda')).toBeVisible();
   expect(problems).toEqual([]);
 });

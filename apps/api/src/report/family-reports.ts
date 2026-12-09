@@ -15,7 +15,6 @@ import {
   type ReportStyle,
   type RouteCatalog,
   checkReply,
-  concernUpdated,
   maxReportsPerAuthor,
   moveFingerprintSchema,
   readReportDocument,
@@ -24,6 +23,7 @@ import {
   reportInput,
   reportOutOfDate,
   reportStyleSchema,
+  updatedConcernRoutes,
 } from '@arca/domain';
 import type { RuleTexts } from '@arca/knowledge';
 import type { Logger } from '@arca/telemetry';
@@ -114,6 +114,12 @@ const sameTime = (a: Date | string | null, b: Date | string | null) =>
 
 const fingerprintsSchema = z.array(moveFingerprintSchema);
 
+/** A stored report as its author's screens show it today, with the flagged routes updated since. */
+interface Judged {
+  readonly shown: Omit<FamilyReport, 'ruleUpdates'>;
+  readonly updated: ReadonlySet<string>;
+}
+
 function requestState(row: StoredRequest): FamilyReportRequestState {
   const ended = row.ended_at !== null;
   return {
@@ -154,9 +160,10 @@ export function createFamilyReports({
   now,
 }: FamilyReportsDependencies): FamilyReportsService {
   /**
-   * Whether each stored report is out of date for its author today: a move's version or status
-   * changed, someone left, or the brief changed after it was written. Nothing is recomputed in the
-   * report itself.
+   * How each stored report stands for its author today: which routes it flagged have a newer active
+   * version, and whether it is out of date, because a move's version or status changed, someone
+   * left, the brief changed after it was written, or a flagged rule was updated. Nothing is
+   * recomputed in the report itself.
    */
   const freshness = async (tx: Transaction, accountId: string, rows: CaseRows) => {
     const [states, { catalog }] = await Promise.all([evaluation.states(), evaluation.rules()]);
@@ -169,19 +176,28 @@ export function createFamilyReports({
       snapshotIdOf: (id: string) => personIds.get(id),
     };
     const brief = await briefSavedAt(tx, accountId);
-    return (report: StoredReport) =>
-      !sameTime(report.brief_updated_at, brief) ||
-      reportOutOfDate(fingerprintsSchema.parse(report.fingerprints), todays);
-  };
-
-  const listed = (report: StoredReport, outOfDate: boolean) => {
-    const document = readReportDocument(report.document);
-    return {
-      reportId: report.id,
-      writtenAt: iso(report.written_at),
-      style: reportStyleSchema.parse(report.style),
-      outOfDate,
-      document,
+    return (report: StoredReport): Judged => {
+      const document = readReportDocument(report.document);
+      const updated = updatedConcernRoutes(
+        document.ruleConcerns,
+        (routeId) => catalog.identities(routeId),
+        states,
+      );
+      const outOfDate =
+        updated.size > 0 ||
+        !sameTime(report.brief_updated_at, brief) ||
+        reportOutOfDate(fingerprintsSchema.parse(report.fingerprints), todays);
+      return {
+        shown: {
+          reportId: report.id,
+          writtenAt: iso(report.written_at),
+          style: reportStyleSchema.parse(report.style),
+          outOfDate,
+          ruleUpdated: updated.size > 0,
+          document,
+        },
+        updated,
+      };
     };
   };
 
@@ -241,7 +257,7 @@ export function createFamilyReports({
           SELECT id, written_at, style, document, fingerprints, brief_updated_at
             FROM cases.family_report WHERE account_id = ${accountId}
            ORDER BY written_at DESC, id`);
-        const outOfDate = await freshness(tx, accountId, rows);
+        const judge = await freshness(tx, accountId, rows);
         const { rows: live } = await tx.execute<StoredRequest>(sql`
           SELECT ${requestColumns} FROM cases.report_request
            WHERE account_id = ${accountId} AND ended_at IS NULL
@@ -249,7 +265,7 @@ export function createFamilyReports({
            ORDER BY requested_at DESC LIMIT 1`);
         return {
           reports: reports.map((report): FamilyReportListed => {
-            const { document, ...shown } = listed(report, outOfDate(report));
+            const { document, ...shown } = judge(report).shown;
             const recommended = document.strategies.find((strategy) => strategy.recommended);
             return { ...shown, title: recommended?.title ?? '' };
           }),
@@ -267,20 +283,12 @@ export function createFamilyReports({
             FROM cases.family_report WHERE id = ${reportId}`);
         const [report] = found;
         if (report === undefined) return null;
-        const shown = listed(report, (await freshness(tx, accountId, rows))(report));
-        const [states, { catalog }] = await Promise.all([evaluation.states(), evaluation.rules()]);
-        const versions = new Map(
-          shown.document.ruleConcerns.map(({ routeId, version }) => [routeId, version]),
-        );
-        const updated = (routeId: string) => {
-          const version = versions.get(routeId);
-          return (
-            version !== undefined && concernUpdated(catalog.identities(routeId), version, states)
-          );
-        };
+        const { shown, updated } = (await freshness(tx, accountId, rows))(report);
         return {
           ...shown,
-          ruleUpdates: await flaggedRouteUpdates(tx, report.id, now(), updated),
+          ruleUpdates: await flaggedRouteUpdates(tx, report.id, now(), (routeId) =>
+            updated.has(routeId),
+          ),
         };
       }),
 
