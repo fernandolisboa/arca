@@ -62,7 +62,7 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   // the report shows that the request waits on an admin.
   await expect(
     report
-      .getByText('O Arca pediu a atualização desta regra. O pedido espera quem administra.')
+      .getByText('O Arca pediu para atualizar esta regra. Falta quem administra liberar.')
       .first(),
   ).toBeVisible();
 

@@ -15,6 +15,7 @@ import {
   type ReportStyle,
   type RouteCatalog,
   checkReply,
+  concernUpdated,
   maxReportsPerAuthor,
   moveFingerprintSchema,
   readReportDocument,
@@ -266,9 +267,20 @@ export function createFamilyReports({
             FROM cases.family_report WHERE id = ${reportId}`);
         const [report] = found;
         if (report === undefined) return null;
+        const shown = listed(report, (await freshness(tx, accountId, rows))(report));
+        const [states, { catalog }] = await Promise.all([evaluation.states(), evaluation.rules()]);
+        const versions = new Map(
+          shown.document.ruleConcerns.map(({ routeId, version }) => [routeId, version]),
+        );
+        const updated = (routeId: string) => {
+          const version = versions.get(routeId);
+          return (
+            version !== undefined && concernUpdated(catalog.identities(routeId), version, states)
+          );
+        };
         return {
-          ...listed(report, (await freshness(tx, accountId, rows))(report)),
-          ruleUpdates: await flaggedRouteUpdates(tx, report.id, now()),
+          ...shown,
+          ruleUpdates: await flaggedRouteUpdates(tx, report.id, now(), updated),
         };
       }),
 
@@ -348,7 +360,7 @@ export class ReportFailed extends Error {
   }
 }
 
-const writerRoute = 'workflow:write-report';
+export const writerRoute = 'workflow:write-report';
 
 /**
  * The model's reply that passed the check, asked for again once when one does not; every call

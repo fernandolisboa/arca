@@ -14,7 +14,9 @@ GRANT SELECT ("report_id", "account_id", "route_id"), DELETE ON "cases"."report_
 -- under the lock file_update_request takes. Answers `linked` with a member's request of the route
 -- that is open, or released into an update that still runs; `running` with no ID while an update
 -- of the route runs that no member asked for; otherwise `filed` with the new request, whose origin
--- is `report` and which names the report by ID only.
+-- is `report` and which names the report by ID only. Its caller checks the account's confirmation
+-- and limit, as for file_update_request, and keeps the outcome on the author's own report in the
+-- same transaction, whose policy rolls back a filing naming anyone else's report.
 CREATE FUNCTION "knowledge"."file_report_update_request"(route_arg text, version_arg integer, note_arg text, report_arg uuid)
   RETURNS TABLE (id uuid, outcome text)
   LANGUAGE plpgsql SECURITY DEFINER
@@ -61,22 +63,26 @@ CREATE FUNCTION "knowledge"."file_report_update_request"(route_arg text, version
   END
   $$;
 --> statement-breakpoint
--- How the named members' update requests stand, for a report's author: their releases and
--- declines with what a release started, without a decline's reason, which only the request's own
--- author reads. Nothing a member wrote, and no author.
+-- How the named members' update requests stand, for a report's author: only each release's or
+-- decline's kind and whether a release's update ended or failed. No reason, note, author or ID of
+-- the update a release started. At most five, a report's most concerns.
 CREATE FUNCTION "knowledge"."update_request_states"(ids uuid[])
   RETURNS TABLE (id uuid, events jsonb)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = pg_catalog, pg_temp
   AS $$
     SELECT r.id,
-           (SELECT coalesce(pg_catalog.jsonb_agg(e.value - 'reason' ORDER BY e.ordinality), '[]'::jsonb)
+           (SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
+                     'kind', e.value -> 'kind', 'requestedAt', e.value -> 'requestedAt',
+                     'ended', e.value -> 'ended', 'failed', e.value -> 'failed'))
+                     ORDER BY e.ordinality), '[]'::jsonb)
               FROM pg_catalog.jsonb_array_elements("knowledge"."member_request_events"(r.id))
                    WITH ORDINALITY AS e(value, ordinality))
       FROM "knowledge"."correction_request" r
      WHERE r.id = ANY (ids) AND r.request_kind = 'update'
        AND nullif(pg_catalog.current_setting('app.account_id', true), '') IS NOT NULL
-     LIMIT 10
+     ORDER BY r.id
+     LIMIT 5
   $$;
 --> statement-breakpoint
 -- Which of the given members' update requests a family report filed, for an admin's list.

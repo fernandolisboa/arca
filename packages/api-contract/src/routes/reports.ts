@@ -88,7 +88,8 @@ export type FamilyReports = z.infer<typeof FamilyReports>;
 export const FlaggedRouteUpdate = z.strictObject({
   routeId: routeIdSchema,
   outcome: z.enum(['filed', 'linked', 'running', 'current', 'refused']),
-  state: z.enum(memberRequestStates).nullable(),
+  /** `updated` once the route has an active version newer than the report's, whatever the request's. */
+  state: z.enum([...memberRequestStates, 'updated']).nullable(),
 });
 export type FlaggedRouteUpdate = z.infer<typeof FlaggedRouteUpdate>;
 

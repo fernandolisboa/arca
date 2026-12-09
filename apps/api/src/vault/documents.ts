@@ -128,7 +128,6 @@ const listOf = (values: readonly string[]): SQL =>
     sql`, `,
   )})`;
 
-
 /** Locks the account's own confirmed documents; false when any of them is not one. */
 export async function lockOwnDocuments(
   tx: Transaction,

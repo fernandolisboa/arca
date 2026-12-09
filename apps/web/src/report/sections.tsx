@@ -171,7 +171,7 @@ function ConcernUpdate({
   const asked = update.outcome === 'filed' || update.outcome === 'linked';
   return (
     <p className="font-medium break-words print:hidden">
-      {asked && update.state !== null
+      {update.state === 'updated' || (asked && update.state !== null)
         ? t('reports.concern.request', { state: update.state })
         : t('reports.concern.outcome', { outcome: update.outcome })}
     </p>

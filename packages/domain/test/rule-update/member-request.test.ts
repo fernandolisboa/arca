@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type MemberRequestFacts,
   declinable,
+  memberRequestFacts,
   memberRequestPending,
   memberRequestState,
   releasable,
@@ -25,4 +26,35 @@ describe("a member's update request (ADR-0031, #462)", () => {
       expect(memberRequestPending(facts)).toBe(waits);
     },
   );
+});
+
+describe('memberRequestFacts', () => {
+  const at = Date.parse('2026-12-09T10:00:00Z');
+  const hour = 3_600_000;
+  const released = (ended: boolean, failed?: boolean) => ({
+    kind: 'released' as const,
+    requestedAt: '2026-12-09T09:30:00Z',
+    ended,
+    ...(failed === undefined ? {} : { failed }),
+  });
+  it.each([
+    { name: 'nothing yet', events: [], facts: { declined: false, run: null } },
+    {
+      name: 'declined',
+      events: [{ kind: 'declined' as const }],
+      facts: { declined: true, run: null },
+    },
+    { name: 'running', events: [released(false)], facts: { declined: false, run: 'running' } },
+    { name: 'finished', events: [released(true)], facts: { declined: false, run: 'finished' } },
+    { name: 'failed', events: [released(true, true)], facts: { declined: false, run: 'failed' } },
+  ])('$name', ({ events, facts }) => {
+    expect(memberRequestFacts(events, at, hour)).toEqual(facts);
+  });
+
+  it('reads a release with no end past the live window as stalled', () => {
+    expect(memberRequestFacts([released(false)], at + hour, hour)).toEqual({
+      declined: false,
+      run: 'stalled',
+    });
+  });
 });

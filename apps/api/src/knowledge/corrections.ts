@@ -17,12 +17,13 @@ import { type Database, withIdentity } from '@arca/db';
 import {
   type CorrectionEvent,
   type DecisionStates,
+  type MemberRequestEvent,
   type MemberRequestFacts,
-  type ReleasedRun,
   type VersionView,
   correctionState,
   correctionTargets,
   declinable,
+  memberRequestFacts,
   memberRequestPending,
   memberRequestState,
   releasable,
@@ -56,6 +57,25 @@ export interface MemberRequestFound {
   readonly routeId: string;
   readonly facts: MemberRequestFacts;
 }
+
+/** Audits a member's update request, inside its filing transaction (ADR-0031). */
+export const recordUpdateFiled = (
+  audit: Pick<AuditLog, 'record'>,
+  accountId: string,
+  details: { requestId: string; routeId: string; number: number; reportId?: string },
+) =>
+  audit.record({
+    code: 'update_filed',
+    subjectAccountId: accountId,
+    actorAccountId: accountId,
+    details,
+  });
+
+/** Tells the owner-list admins that a member's update request waits for them. */
+export const noticeUpdateFiled = (
+  ownerList: readonly string[],
+  notify: AccountNotice<'update_requested'>,
+) => Promise.all(ownerList.map((ownerId) => notify(ownerId, 'update_requested')));
 
 /** An upload is presigned only this long after it started, so every grant ends before the cleanup. */
 export const correctionUploadWindowMinutes = 60;
@@ -147,31 +167,7 @@ function citesCopiedPages(view: VersionView, sources: FileCorrectionRequest['sou
 const uploadIdsOf = (sources: FileCorrectionRequest['sources']) =>
   sources.flatMap((source) => (source.kind === 'file' ? [source.uploadId] : []));
 
-/** A release or decline as `own_update_requests` and `member_update_requests` serve it. */
-export type StoredMemberEvent =
-  | { kind: 'declined'; reason?: string }
-  | { kind: 'released'; requestedAt: string; ended: boolean; failed?: boolean };
-
-/** Whether a release's run ended, failed or stalled at `now`, from what a listing stored of it. */
-export function memberRequestFacts(
-  events: readonly StoredMemberEvent[],
-  now: number,
-): MemberRequestFacts {
-  const released = events.find(
-    (event): event is Extract<StoredMemberEvent, { kind: 'released' }> => event.kind === 'released',
-  );
-  const declined = events.some((event) => event.kind === 'declined');
-  if (released === undefined) return { declined, run: null };
-  const stalled = () => now - Date.parse(released.requestedAt) > updateLiveMs;
-  const run: ReleasedRun = released.ended
-    ? released.failed === true
-      ? 'failed'
-      : 'finished'
-    : stalled()
-      ? 'stalled'
-      : 'running';
-  return { declined, run };
-}
+type StoredMemberEvent = MemberRequestEvent;
 
 /** A member's request as `own_update_requests` serves it to its author. */
 interface StoredOwnRequest extends Record<string, unknown> {
@@ -388,7 +384,8 @@ export function createCorrections({
     return id;
   };
 
-  const factsOf = (events: readonly StoredMemberEvent[]) => memberRequestFacts(events, now());
+  const factsOf = (events: readonly StoredMemberEvent[]) =>
+    memberRequestFacts(events, now(), updateLiveMs);
 
   const memberRows = async (accountId: string, basis: AdminBasis, onlyId: string | null = null) => {
     const { basis: kind, grantId } = basisArguments(basis);
@@ -650,16 +647,15 @@ export function createCorrections({
             SELECT knowledge.attach_update_file(${filed}, ${links.length + index}, ${uploadId})`);
         }
         // Recorded before the filing commits, so a request no event records is never kept.
-        await audit.record({
-          code: 'update_filed',
-          subjectAccountId: accountId,
-          actorAccountId: accountId,
-          details: { requestId: filed, routeId, number: versionNumber },
+        await recordUpdateFiled(audit, accountId, {
+          requestId: filed,
+          routeId,
+          number: versionNumber,
         });
         return filed;
       });
       if (id === null) return 'live';
-      await Promise.all(role.ownerList.map((ownerId) => notify(ownerId, 'update_requested')));
+      await noticeUpdateFiled(role.ownerList, notify);
       return { id };
     },
 

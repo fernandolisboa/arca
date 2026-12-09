@@ -4,7 +4,13 @@ import type {
   FamilyReportRequestState,
   FamilyReports,
 } from '@arca/api-contract/routes';
-import { type DecisionState, identityKey, parseCalendarDate } from '@arca/domain';
+import {
+  type DecisionState,
+  type RouteCatalog,
+  type VersionIdentity,
+  identityKey,
+  parseCalendarDate,
+} from '@arca/domain';
 import { routeCatalog, routeIds } from '@arca/knowledge/bundled';
 import type { Logger } from '@arca/telemetry';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -62,8 +68,17 @@ function setup({
     error: (entry) => logged.push(entry),
   };
   const states = activeStates();
+  /** Versions a test adds to the catalog, effective only in the future. */
+  const added: VersionIdentity[] = [];
+  const catalog: RouteCatalog = {
+    identities: (routeId) => [
+      ...routeCatalog.identities(routeId),
+      ...added.filter((each) => each.routeId === routeId),
+    ],
+    activeEntry: (identity, decided) => routeCatalog.activeEntry(identity, decided),
+  };
   const evaluation = {
-    rules: () => Promise.resolve({ catalog: routeCatalog, routeIds }),
+    rules: () => Promise.resolve({ catalog, routeIds }),
     states: () => Promise.resolve(states),
     today: () => parseCalendarDate('2026-12-03'),
     engineCommit: 'test',
@@ -111,6 +126,7 @@ function setup({
     },
     ownerList: [owner],
     logger,
+    route: 'workflow:write-report',
   });
   const writer = createReportWriter({
     db: () => testDatabase.apiDb,
@@ -199,7 +215,20 @@ function setup({
       await call(account, 'GET', `/case/reports/request?requestId=${requestId}`),
     );
   };
-  return { cases, call, ok, start, written, writer, started, states, logged, limited, notified };
+  return {
+    cases,
+    call,
+    ok,
+    start,
+    written,
+    writer,
+    started,
+    states,
+    added,
+    logged,
+    limited,
+    notified,
+  };
 }
 
 beforeAll(async () => {
@@ -609,6 +638,26 @@ describe("a report's rule concerns file members' update requests (#583)", () => 
       { routeId: concern.routeId, outcome: 'filed', state: 'received' },
     ]);
     expect(context.notified).toEqual([`${owner}:update_requested`]);
+    // Once the flagged route's version is no longer the newest active one, the report says so.
+    const rule = routeCatalog
+      .identities(concern.routeId)
+      .find(({ number }) => number === concern.version);
+    if (rule === undefined) throw new Error('The concern names a catalog version');
+    const newer = {
+      ...rule,
+      number: 1 + Math.max(...routeCatalog.identities(concern.routeId).map(({ number }) => number)),
+      effectiveFrom: parseCalendarDate('2099-01-01'),
+      hash: 'newer',
+    };
+    context.added.push(newer);
+    context.states.set(identityKey(newer), 'active');
+    expect(
+      (
+        await context.ok<FamilyReport>(
+          await context.call(alice, 'GET', `/case/report?reportId=${reportId}`),
+        )
+      ).ruleUpdates,
+    ).toEqual([{ routeId: concern.routeId, outcome: 'filed', state: 'updated' }]);
     const audited = await testDatabase.asAdmin(async (client) => {
       const { rows } = await client.query<{ details: Record<string, unknown> }>(
         `SELECT details FROM audit.event WHERE code = 'update_filed' AND subject_account_id = $1`,

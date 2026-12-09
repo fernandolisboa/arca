@@ -641,10 +641,12 @@ export {
   registryNamesHost,
 } from './rule-update/first-list.js';
 export {
+  type MemberRequestEvent,
   type MemberRequestFacts,
   type MemberRequestState,
   type ReleasedRun,
   declinable,
+  memberRequestFacts,
   memberRequestPending,
   memberRequestState,
   memberRequestStates,

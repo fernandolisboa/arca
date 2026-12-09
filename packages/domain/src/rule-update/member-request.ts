@@ -17,6 +17,35 @@ export interface MemberRequestFacts {
   readonly run: ReleasedRun | null;
 }
 
+/** A release or decline as the database lists a member's request's events. */
+export type MemberRequestEvent =
+  | { readonly kind: 'declined'; readonly reason?: string }
+  | {
+      readonly kind: 'released';
+      readonly requestedAt: string;
+      readonly ended: boolean;
+      readonly failed?: boolean;
+    };
+
+/**
+ * The facts of a member's request at `now`: whether it was declined, and how the run its release
+ * started stands, stalled once it has no end `liveMs` after it was asked for.
+ */
+export function memberRequestFacts(
+  events: readonly MemberRequestEvent[],
+  now: number,
+  liveMs: number,
+): MemberRequestFacts {
+  const released = events.find(
+    (event): event is Extract<MemberRequestEvent, { kind: 'released' }> =>
+      event.kind === 'released',
+  );
+  const declined = events.some((event) => event.kind === 'declined');
+  if (released === undefined) return { declined, run: null };
+  if (released.ended) return { declined, run: released.failed === true ? 'failed' : 'finished' };
+  return { declined, run: now - Date.parse(released.requestedAt) > liveMs ? 'stalled' : 'running' };
+}
+
 export function memberRequestState({ declined, run }: MemberRequestFacts): MemberRequestState {
   if (declined) return 'declined';
   if (run === null) return 'received';
