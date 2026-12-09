@@ -1,0 +1,1 @@
+CREATE POLICY "family_report_select_by_definer" ON "cases"."family_report" AS PERMISSIVE FOR SELECT TO "cases_definer" USING (true);

@@ -2636,6 +2636,10 @@ export const ptBR = {
         subject: 'A chave da sessão de correção mudou',
         body: 'Em {when} (horário de Brasília), alguém da lista de donos criou ou revogou a chave da sessão de correção do Arca. Se não foi você nem alguém que você conhece, entre no Arca e confira os dispositivos.',
       },
+      rule_updated: {
+        subject: 'A regra que o Arca apontou foi atualizada',
+        body: 'Num relatório seu, o Arca desconfiou que a regra de {visa} ({country}) tinha mudado. Em {when} (horário de Brasília), quem administra o Arca aprovou a versão nova dessa regra. Abra a lista de relatórios e toque em “Escrever de novo” para ter um relatório com a regra atualizada.',
+      },
       update_requested: {
         subject: 'Novo pedido de atualização de regra',
         body: 'Em {when} (horário de Brasília), alguém da família pediu no Arca a atualização de uma regra. O pedido espera você: entre no Arca, leia o que a pessoa mandou e libere ou recuse.',
@@ -2699,6 +2703,10 @@ export const ptBR = {
     corrector_key_changed: {
       title: 'A chave da sessão de correção mudou',
       body: 'Se não foi você, confira os dispositivos.',
+    },
+    rule_updated: {
+      title: 'A regra que o Arca apontou foi atualizada',
+      body: 'Abra seus relatórios no Arca e escreva de novo para usar a regra nova.',
     },
     update_requested: {
       title: 'Novo pedido de atualização de regra',

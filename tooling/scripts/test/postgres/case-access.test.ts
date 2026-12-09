@@ -400,6 +400,7 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'cases_definer case_file DELETE',
       'cases_definer case_file INSERT',
       'cases_definer case_file SELECT',
+      'cases_definer family_report SELECT',
       'cases_definer member INSERT',
       'cases_definer member SELECT',
       'cases_definer person INSERT',
@@ -448,6 +449,7 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       { name: 'is_member', ...definer, callers: ['app_api'] },
       { name: 'join_case', ...definer, callers: ['app_api'] },
       { name: 'open_rule_reports', ...definer, callers: ['app_api'] },
+      { name: 'rule_concern_authors', ...definer, callers: ['app_api'] },
       { name: 'set_owner', ...definer, callers: ['app_api'] },
     ]);
   });

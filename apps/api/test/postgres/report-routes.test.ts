@@ -13,6 +13,7 @@ import {
 } from '@arca/domain';
 import { routeCatalog, routeIds } from '@arca/knowledge/bundled';
 import type { Logger } from '@arca/telemetry';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import type { RateLimitOutcome } from '../../src/auth/rate-limit.js';
@@ -21,6 +22,8 @@ import { type CaseFiles, createCaseFiles } from '../../src/case/case-files.js';
 import { comparisonCatalog } from '@arca/knowledge';
 import { createFamilyReports, createReportWriter } from '../../src/report/family-reports.js';
 import { createRuleRequests } from '../../src/report/rule-requests.js';
+import { ruleUpdatedNotices } from '../../src/report/rule-updated.js';
+import type { Notification } from '../../src/notification/notification.js';
 import { scriptedStrategist } from '../../src/report/scripted-strategist.js';
 import { type Strategist, StrategistError } from '../../src/report/strategist.js';
 import { noLimits } from '../limits.js';
@@ -778,5 +781,61 @@ describe("a report's rule concerns file members' update requests (#583)", () => 
     expect(deleted.status).toBe(200);
     expect(await count(`FROM cases.report_rule_request WHERE report_id = $1`, [reportId])).toBe(0);
     expect(await requestsOf(concern.routeId)).toHaveLength(1);
+  });
+
+  it('emails each author of a report that flagged the route once when an admin activates a newer version (#585)', async () => {
+    await clearRequests();
+    const context = setup();
+    const { alice, concern } = await flagged(context);
+    // A second report of Alice's on the same route still sends her one email.
+    await context.written(alice);
+    const { alice: dora } = await flagged(context);
+    // An author whose report raised no concern hears nothing.
+    const { alice: caio } = await family(context.cases);
+    await context.written(caio);
+    const rule = routeCatalog
+      .identities(concern.routeId)
+      .find(({ number }) => number === concern.version);
+    if (rule === undefined) throw new Error('The concern names a catalog version');
+    const sent: { accountId: string; notification: Notification }[] = [];
+    const logged: unknown[] = [];
+    const notices = ruleUpdatedNotices({
+      db: () => testDatabase.apiDb,
+      catalog: () =>
+        Promise.resolve({ activeEntry: () => routeCatalog.activeEntry(rule, activeStates()) }),
+      states: () => Promise.resolve(activeStates()),
+      notifier: {
+        notify: (accountId, notification) => {
+          sent.push({ accountId, notification });
+          return Promise.resolve();
+        },
+      },
+      logger: { info: (entry) => logged.push(entry), error: (entry) => logged.push(entry) },
+    });
+    const admin = await account();
+    // The version the reports evaluated is not newer: nobody is told.
+    await notices(admin, rule);
+    expect(sent).toEqual([]);
+    await notices(admin, { ...rule, number: concern.version + 1, hash: 'newer-585' });
+    // Earlier tests' reports flag the route too; each author is told once.
+    const told = sent.map(({ accountId }) => accountId);
+    expect(new Set(told).size).toBe(told.length);
+    expect(told).toEqual(expect.arrayContaining([alice, dora]));
+    const entry = routeCatalog.activeEntry(rule, activeStates());
+    for (const { notification } of sent) {
+      expect(notification).toEqual({
+        kind: 'rule_updated',
+        route: { country: entry?.version.country, title: entry?.version.title },
+      });
+    }
+    expect(sent.map(({ accountId }) => accountId)).not.toContain(caio);
+    expect(logged).toEqual([]);
+  });
+
+  it('answers no author to a call without an identity (#585)', async () => {
+    const { rows } = await testDatabase.apiDb.execute<{ id: string }>(
+      sql`SELECT id FROM cases.rule_concern_authors('pt-d7', 999) AS author(id)`,
+    );
+    expect(rows).toEqual([]);
   });
 });

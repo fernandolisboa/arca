@@ -100,6 +100,7 @@ import {
 import { stdoutLogger } from './logger.js';
 import { createNotificationChannels } from './notification/channels.js';
 import { createNotifier } from './notification/notifier.js';
+import { ruleUpdatedNotices } from './report/rule-updated.js';
 import { configuredVapidKeys } from './notification/vapid.js';
 import { monitorRequests, sendToSentry, startMonitoring, tunnelFor } from './monitoring.js';
 import { enforceRetention } from './workflows/enforce-retention.js';
@@ -174,6 +175,18 @@ function knowledgeDecisions(): KnowledgeDecisions {
     role,
     origin: readAuthOrigin(),
     logger,
+    routeActivated: ruleUpdatedNotices({
+      db: () => connected().db,
+      catalog: async () => (await rules.engine()).catalog,
+      states: () => knowledgeDecisions().states(),
+      texts: createRuleTexts(shippedRuleTexts, sha256),
+      // Recorded on the app_api pool, under each author's identity.
+      notifier: {
+        notify: (accountId, notification) =>
+          createNotifier({ db: connected().db, startDelivery }).notify(accountId, notification),
+      },
+      logger,
+    }),
   });
   return knowledgeInstance;
 }
