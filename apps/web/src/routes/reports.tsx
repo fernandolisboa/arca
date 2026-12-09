@@ -23,8 +23,8 @@ import { Page } from '../page.js';
 import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
-import { RewriteReport, reportLocale } from '../report/rewrite.js';
-import { requestView, startRefusal } from '../report/shape.js';
+import { RewriteReport, StartRefusalAlert, useStartReport } from '../report/rewrite.js';
+import { requestView } from '../report/shape.js';
 import { useDateFormat } from '../use-date-format.js';
 
 export const Route = createFileRoute('/reports')({
@@ -80,6 +80,7 @@ function ReportsBoard({
 }) {
   const { t } = words;
   const search = Route.useSearch();
+  const navigate = useNavigate();
   const [asking, setAsking] = useState(search.write === true);
   const [requestId, setRequestId] = useState<string | null>(
     search.request ?? reports.live?.requestId ?? null,
@@ -112,6 +113,7 @@ function ReportsBoard({
             words={words}
             onDone={() => {
               setRequestId(null);
+              void navigate({ to: '/reports', search: {}, replace: true });
             }}
           />
         ) : asking ? (
@@ -353,18 +355,9 @@ function NewReport({
   readonly onCancel: () => void;
 }) {
   const { t } = words;
-  const queryClient = useQueryClient();
   const brief = useQuery(familyBriefQuery);
   const [style, setStyle] = useState<ReportStyle>('dossier');
-  const start = useMutation({
-    mutationFn: () =>
-      reach(api.call(routes.startFamilyReport, { style, locale: reportLocale(words.language) })),
-    onSuccess: ({ requestId }) => {
-      void queryClient.invalidateQueries({ queryKey: familyReportsQuery.queryKey });
-      onStarted(requestId);
-    },
-  });
-  const refusal = start.error === null ? undefined : startRefusal(start.error);
+  const { start, pending, refusal } = useStartReport(words, onStarted);
   return (
     <div className="flex flex-col gap-4">
       <h3 className="font-display text-lead">{t('reports.newTitle')}</h3>
@@ -392,19 +385,15 @@ function NewReport({
         </p>
       ) : (
         <Button
-          disabled={start.isPending}
+          disabled={pending}
           onClick={() => {
-            start.mutate();
+            start(style);
           }}
         >
           {t('reports.write')}
         </Button>
       )}
-      {refusal !== undefined && (
-        <p role="alert" className="text-small text-danger-ink">
-          {t(`reports.refusal.${refusal}`)}
-        </p>
-      )}
+      <StartRefusalAlert refusal={refusal} words={words} />
       <button type="button" className={`${textLinkClass} self-start`} onClick={onCancel}>
         {t('reports.cancel')}
       </button>
@@ -431,7 +420,8 @@ function Writing({
   useEffect(() => {
     if (writtenId === undefined) return;
     void queryClient.invalidateQueries({ queryKey: familyReportsQuery.queryKey });
-    void navigate({ to: '/report', search: { id: writtenId } });
+    // Replaced, so Back from the new report returns past the wait instead of into it again.
+    void navigate({ to: '/report', search: { id: writtenId }, replace: true });
   }, [writtenId, navigate, queryClient]);
   if (request.isError) {
     return (

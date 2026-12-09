@@ -345,7 +345,8 @@ export async function channelKinds(userId: string): Promise<string[]> {
 /**
  * Makes a stored report's rule concerns name the version before the newest active one of a route
  * that has one, as if that newer version had been activated since the report was written (#584).
- * The stored rules stay as they are, so specs running alongside see no change. Returns the route.
+ * The stored rules stay as they are, so specs running alongside see no change. The scripted writer
+ * raises one concern, so every concern of the report is moved to that route. Returns the route.
  */
 export async function concernsBeforeUpdate(reportId: string): Promise<string> {
   return asAdmin(async (client) => {

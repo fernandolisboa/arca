@@ -257,7 +257,7 @@ export function createFamilyReports({
           SELECT id, written_at, style, document, fingerprints, brief_updated_at
             FROM cases.family_report WHERE account_id = ${accountId}
            ORDER BY written_at DESC, id`);
-        const outOfDate = await freshness(tx, accountId, rows);
+        const judge = await freshness(tx, accountId, rows);
         const { rows: live } = await tx.execute<StoredRequest>(sql`
           SELECT ${requestColumns} FROM cases.report_request
            WHERE account_id = ${accountId} AND ended_at IS NULL
@@ -265,7 +265,7 @@ export function createFamilyReports({
            ORDER BY requested_at DESC LIMIT 1`);
         return {
           reports: reports.map((report): FamilyReportListed => {
-            const { document, ...shown } = outOfDate(report).shown;
+            const { document, ...shown } = judge(report).shown;
             const recommended = document.strategies.find((strategy) => strategy.recommended);
             return { ...shown, title: recommended?.title ?? '' };
           }),
