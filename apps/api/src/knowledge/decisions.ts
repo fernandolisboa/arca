@@ -98,6 +98,10 @@ export interface KnowledgeDecisionSettings {
   /** The environment's own origin, which ADR-0022 decisions are re-verified against. */
   readonly origin: string;
   readonly logger: Logger;
+  /**
+   * Runs after an admin's activation makes a route version active, with the admin's account. A session review's versions are stored by a deploy and never pass here (ADR-0032).
+   */
+  readonly routeActivated?: (accountId: string, identity: VersionIdentity) => Promise<void>;
 }
 
 const routeActions = { activate: 'activateVersion', reject: 'rejectVersion' } as const;
@@ -278,6 +282,7 @@ export function createKnowledgeDecisions({
   role,
   origin,
   logger,
+  routeActivated,
 }: KnowledgeDecisionSettings): KnowledgeDecisions {
   const rpId = new URL(origin).hostname;
   /**
@@ -601,6 +606,16 @@ export function createKnowledgeDecisions({
             logger.error({ errorName: 'RuleReportsNotClosed' });
           },
         );
+      }
+      // Only an activation that makes the version active tells the reports' authors (#585).
+      if (
+        kind === 'activate' &&
+        decided.subject === 'route' &&
+        current.get(decidedKey(decided)) !== 'active'
+      ) {
+        await routeActivated?.(accountId, decided.identity).catch(() => {
+          logger.error({ errorName: 'RuleUpdatedNotice:Failed' });
+        });
       }
       return { decided: decisionId };
     },

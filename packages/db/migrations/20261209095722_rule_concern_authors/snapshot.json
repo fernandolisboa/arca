@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "74eca5f8-a37f-4653-8795-dcd60a9da861",
+  "prevIds": [
+    "dd836935-1009-48bf-b9f1-0cf7e9fa5e16"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|pol|cases.family_report.family_report_select_by_definer",
+        "n|pol|cases.family_report.family_report_select_by_definer",
+        "e|pol|cases.family_report.family_report_select_by_definer"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|role|cases_definer",
+        "e|rls|cases.family_report"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_select_by_definer",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "cases_definer"
+        ],
+        "using": "true",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

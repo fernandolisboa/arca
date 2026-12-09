@@ -32,6 +32,8 @@ let testDatabase: AuthTestDatabase;
 let stepUp: ReturnType<typeof createStepUp>;
 let admin: Person;
 let errors: string[];
+/** The route versions an admin activated, as the hook after an activation saw them (#585). */
+let activated: string[];
 
 const version: VersionIdentity = {
   routeId: 'qm-sample',
@@ -79,6 +81,10 @@ function decisions(
         errors.push(String(errorName));
       },
     },
+    routeActivated: (accountId, { routeId, number }) => {
+      activated.push(`${accountId}:${routeId}/${String(number)}`);
+      return Promise.resolve();
+    },
   });
 }
 
@@ -100,6 +106,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   errors = [];
+  activated = [];
   casesHashes = new Map([
     [version.hash, 'd'.repeat(64)],
     ['b'.repeat(64), 'e'.repeat(64)],
@@ -181,6 +188,7 @@ describe('knowledge decisions by a signed-in admin (spec 0007, R7; ADR-0031)', (
     await decisionStepUp(stepUp, admin, action);
     const outcome = await service.decide(admin.signedIn, 'activate', request, action.nonce);
     expect(outcome).toHaveProperty('decided');
+    expect(activated).toEqual([`${admin.signedIn.accountId}:qm-sample/1`]);
     expect(await service.states()).toEqual(new Map([[identityKey, 'active']]));
     expect(await decisions().states()).toEqual(new Map([[identityKey, 'active']]));
     const [row, ...others] = await rows();
@@ -306,9 +314,17 @@ describe('knowledge decisions by a signed-in admin (spec 0007, R7; ADR-0031)', (
     expect(await rows()).toEqual([]);
   });
 
+  it("tells the reports' authors only when an activation makes the version active (#585)", async () => {
+    expect(await decide('activate')).toHaveProperty('decided');
+    expect(await decide('activate')).toHaveProperty('decided');
+    expect(activated).toEqual([`${admin.signedIn.accountId}:qm-sample/1`]);
+  });
+
   it('rejects at once and for good', async () => {
     await decide('activate');
     expect(await decide('reject')).toHaveProperty('decided');
+    // Only the activation tells the reports' authors (#585).
+    expect(activated).toHaveLength(1);
     expect(await decisions().states()).toEqual(new Map([[identityKey, 'rejected']]));
     expect(await decide('activate')).toEqual({ refused: 'already_rejected' });
     expect((await decisionEvents(admin.signedIn.accountId)).map(({ code }) => code)).toEqual([
@@ -328,6 +344,7 @@ describe('knowledge decisions by a signed-in admin (spec 0007, R7; ADR-0031)', (
     });
     expect(await rows()).toEqual([]);
     expect(await decisionEvents(admin.signedIn.accountId)).toEqual([]);
+    expect(activated).toEqual([]);
   });
 
   it('keeps counting a decision after its author leaves the owner list, a rejection included', async () => {

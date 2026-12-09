@@ -11,6 +11,7 @@ const notifications: Notification[] = noticeKinds.flatMap((kind): Notification[]
   if (kind === 'account_erased') return [];
   if (kind === 'new_sign_in') return [{ kind, device: { browser: 'firefox', os: 'linux' } }];
   if (kind === 'inactivity_warning') return [{ kind, dueAt }];
+  if (kind === 'rule_updated') return [{ kind, route: { country: 'US', title: 'EB-5 Investor' } }];
   return [{ kind }];
 });
 
@@ -21,6 +22,12 @@ describe('stored notification messages (spec 0005, R7)', () => {
     // Through JSON, as the jsonb column returns it.
     const read = { ...stored, details: JSON.parse(JSON.stringify(stored.details)) as unknown };
     expect(noticeOf(read, to, at)).toEqual({ ...n, to, at });
+  });
+
+  it('refuses to store a rule update whose title is not one printable line', () => {
+    expect(() =>
+      storedMessage({ kind: 'rule_updated', route: { country: 'US', title: 'EB-5\u202e' } }),
+    ).toThrow();
   });
 
   it('keeps only enum values and times in the details', () => {
@@ -40,6 +47,15 @@ describe('stored notification messages (spec 0005, R7)', () => {
     { code: 'new_sign_in', details: { browser: 'firefox', os: 'linux', model: 'x' } },
     { code: 'new_sign_in', details: { browser: 'netscape', os: 'linux' } },
     { code: 'inactivity_warning', details: { dueAt: 'soon' } },
+    { code: 'rule_updated', details: { country: 'US' } },
+    { code: 'rule_updated', details: { country: 'us', title: 'EB-5' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'EB-5', reason: 'mudou' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'EB-5\nBcc: someone' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'x'.repeat(301) } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 – https://arca-filx.app/x' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 em arca-filx.app/entrar' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 www.example' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 suporte@example' } },
   ])('refuses $code with details outside its closed list', (message) => {
     expect(() => noticeOf(message, to, at)).toThrow();
   });

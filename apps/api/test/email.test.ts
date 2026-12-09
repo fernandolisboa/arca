@@ -27,6 +27,9 @@ function notice(kind: (typeof noticeKinds)[number]): Notice {
   if (kind === 'inactivity_warning') {
     return { kind, to: 'owner@example.com', at, dueAt: new Date('2027-01-03T15:30:00Z') };
   }
+  if (kind === 'rule_updated') {
+    return { kind, to: 'owner@example.com', at, route: { country: 'PT', title: 'Visto D7' } };
+  }
   return { kind, to: 'owner@example.com', at };
 }
 
@@ -39,9 +42,23 @@ describe('security notices (spec 0003, R7 and R8)', () => {
     expect(message.to).toBe('owner@example.com');
     expect(message.subject).not.toBe('');
     expect(message.text).toContain('4 de novembro de 2026 às 12:30 (horário de Brasília)');
-    expect(message.text.match(/https?:\/\/\S+/g)).toEqual([`${origin}/`]);
+    const links = message.text.match(/https?:\/\/\S+/g) ?? [];
+    expect(links).toHaveLength(1);
+    expect([`${origin}/`, `${origin}/reports`]).toContain(links[0]);
     // Nothing personal beyond the address it goes to, which the text never repeats.
     expect(message.text).not.toContain('owner@example.com');
+  });
+
+  it('names only the country and the visa title in the rule-updated notice (#585)', async () => {
+    const message = noticeMessage(await createI18n(), origin, notice('rule_updated'));
+    expect(message.subject).toBe('A regra que o Arca apontou foi atualizada');
+    expect(message.text).toContain('a regra de Visto D7 (Portugal) tinha mudado');
+    expect(message.text).toContain('“Escrever de novo”');
+  });
+
+  it("keeps Arca's own link the only one in the rule-updated notice", async () => {
+    const message = noticeMessage(await createI18n(), origin, notice('rule_updated'));
+    expect(message.text.match(/https?:\/\/\S+/g)).toEqual([`${origin}/reports`]);
   });
 
   it('names only the device families in the new-sign-in notice', async () => {

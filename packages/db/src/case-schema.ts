@@ -752,6 +752,8 @@ export const familyReport = cases.table(
       using: isIdentity(table.accountId),
     }),
     ...erasedByJobs('family_report', table.accountId),
+    // Only for rule_concern_authors, which names an author, never a report, to the deciding admin.
+    ...byDefiner('family_report', ['select']),
   ],
 );
 

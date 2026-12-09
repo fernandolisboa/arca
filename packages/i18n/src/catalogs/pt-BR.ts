@@ -2551,8 +2551,9 @@ export const ptBR = {
     os: '{os, select, ios {iOS} ipados {iPadOS} android {Android} chromeos {ChromeOS} windows {Windows} macos {macOS} linux {Linux} other {não identificado}}',
   },
   /**
-   * Security notices by email (spec 0003, R7 and R8): generic text and one link, nothing personal
-   * beyond the address it goes to. `when` is already formatted in Brasília time.
+   * Notices by email (spec 0003, R7 and R8; ADR-0044): generic text and one link, nothing personal
+   * beyond the address it goes to, but the catalog route a rule update names. `when` is already
+   * formatted in Brasília time.
    */
   email: {
     link: 'Abrir o Arca: {url}',
@@ -2636,6 +2637,10 @@ export const ptBR = {
         subject: 'A chave da sessão de correção mudou',
         body: 'Em {when} (horário de Brasília), alguém da lista de donos criou ou revogou a chave da sessão de correção do Arca. Se não foi você nem alguém que você conhece, entre no Arca e confira os dispositivos.',
       },
+      rule_updated: {
+        subject: 'A regra que o Arca apontou foi atualizada',
+        body: 'Num relatório seu, o Arca desconfiou que a regra de {visa} ({country}) tinha mudado. Em {when} (horário de Brasília), quem administra o Arca aprovou a versão nova dessa regra. Abra a lista de relatórios e toque em “Escrever de novo” para ter um relatório com a regra atualizada.',
+      },
       update_requested: {
         subject: 'Novo pedido de atualização de regra',
         body: 'Em {when} (horário de Brasília), alguém da família pediu no Arca a atualização de uma regra. O pedido espera você: entre no Arca, leia o que a pessoa mandou e libere ou recuse.',
@@ -2655,7 +2660,7 @@ export const ptBR = {
     },
   },
   /**
-   * Security notices on a device (spec 0005, R7): the push carries only the code, and the service
+   * Notices on a device (spec 0005, R7; ADR-0044): the push carries only the code, and the service
    * worker shows this text, so nothing here may depend on details.
    */
   push: {
@@ -2699,6 +2704,10 @@ export const ptBR = {
     corrector_key_changed: {
       title: 'A chave da sessão de correção mudou',
       body: 'Se não foi você, confira os dispositivos.',
+    },
+    rule_updated: {
+      title: 'A regra que o Arca apontou foi atualizada',
+      body: 'Abra seus relatórios no Arca e escreva de novo para usar a regra nova.',
     },
     update_requested: {
       title: 'Novo pedido de atualização de regra',

@@ -23,12 +23,13 @@ export const noticeKinds = [
   'update_requested',
   'corrector_key_changed',
   'ai_key_changed',
+  'rule_updated',
 ] as const;
 export type NoticeKind = (typeof noticeKinds)[number];
 
 /**
  * The new-sign-in notice names the device families, and nothing more about it; the inactivity
- * warning carries its erasure time.
+ * warning carries its erasure time; the rule-updated notice names a catalog route.
  */
 export type Notice =
   | {
@@ -44,16 +45,36 @@ export type Notice =
       /** When the account is erased unless someone signs in. */
       readonly dueAt: Date;
     }
+  | {
+      readonly kind: 'rule_updated';
+      readonly to: string;
+      readonly at: Date;
+      readonly route: RuleUpdatedRoute;
+    }
   | { readonly kind: PlainNoticeKind; readonly to: string; readonly at: Date };
 
+/** A route as the public catalog shows it: its destination's country code and its visa title. */
+export interface RuleUpdatedRoute {
+  readonly country: string;
+  readonly title: string;
+}
+
 /** The notices that carry nothing but their time. */
-export type PlainNoticeKind = Exclude<NoticeKind, 'new_sign_in' | 'inactivity_warning'>;
+export type PlainNoticeKind = Exclude<
+  NoticeKind,
+  'new_sign_in' | 'inactivity_warning' | 'rule_updated'
+>;
 
 const brasilia = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'long',
   timeStyle: 'short',
   timeZone: 'America/Sao_Paulo',
 });
+
+const countryNames = new Intl.DisplayNames(['pt-BR'], { type: 'region', fallback: 'code' });
+
+/** Where each notice's one link points: the Relatórios list for a rule update, else the app. */
+const linkPath = (kind: NoticeKind) => (kind === 'rule_updated' ? '/reports' : '/');
 
 /** Generic text and one link to the app; no personal data beyond the recipient (spec 0003, R8). */
 export function noticeMessage(i18n: I18n, origin: string, notice: Notice): EmailMessage {
@@ -68,13 +89,21 @@ export function noticeMessage(i18n: I18n, origin: string, notice: Notice): Email
     when: brasilia.format(notice.at),
     ...device,
     ...(notice.kind === 'inactivity_warning' ? { dueAt: brasilia.format(notice.dueAt) } : {}),
+    ...(notice.kind === 'rule_updated'
+      ? {
+          country: countryNames.of(notice.route.country) ?? notice.route.country,
+          visa: notice.route.title,
+        }
+      : {}),
   });
   return {
     to: notice.to,
     subject: i18n.t(`email.notice.${notice.kind}.subject`),
-    text: [body, i18n.t('email.link', { url: `${origin}/` }), i18n.t('email.signature')].join(
-      '\n\n',
-    ),
+    text: [
+      body,
+      i18n.t('email.link', { url: `${origin}${linkPath(notice.kind)}` }),
+      i18n.t('email.signature'),
+    ].join('\n\n'),
   };
 }
 
