@@ -99,8 +99,7 @@ export interface KnowledgeDecisionSettings {
   readonly origin: string;
   readonly logger: Logger;
   /**
-   * Runs after an admin's activation of a route version, with the admin's account; it handles its
-   * own failures. A session review's versions are stored by a deploy and never pass here (ADR-0032).
+   * Runs after an admin's activation makes a route version active, with the admin's account. A session review's versions are stored by a deploy and never pass here (ADR-0032).
    */
   readonly routeActivated?: (accountId: string, identity: VersionIdentity) => Promise<void>;
 }
@@ -595,9 +594,6 @@ export function createKnowledgeDecisions({
         if (error instanceof NotAdmin) return { refused: 'not_admin' };
         throw error;
       }
-      if (kind === 'activate' && decided.subject === 'route') {
-        await routeActivated?.(accountId, decided.identity);
-      }
       // Activating a correction answers the reports of the version it corrects (R8).
       // The decision stands either way; an admin can still close the reports by hand.
       if (
@@ -610,6 +606,16 @@ export function createKnowledgeDecisions({
             logger.error({ errorName: 'RuleReportsNotClosed' });
           },
         );
+      }
+      // Only an activation that makes the version active tells the reports' authors (#585).
+      if (
+        kind === 'activate' &&
+        decided.subject === 'route' &&
+        current.get(decidedKey(decided)) !== 'active'
+      ) {
+        await routeActivated?.(accountId, decided.identity).catch(() => {
+          logger.error({ errorName: 'RuleUpdatedNotice:Failed' });
+        });
       }
       return { decided: decisionId };
     },

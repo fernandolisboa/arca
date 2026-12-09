@@ -314,6 +314,12 @@ describe('knowledge decisions by a signed-in admin (spec 0007, R7; ADR-0031)', (
     expect(await rows()).toEqual([]);
   });
 
+  it("tells the reports' authors only when an activation makes the version active (#585)", async () => {
+    expect(await decide('activate')).toHaveProperty('decided');
+    expect(await decide('activate')).toHaveProperty('decided');
+    expect(activated).toEqual([`${admin.signedIn.accountId}:qm-sample/1`]);
+  });
+
   it('rejects at once and for good', async () => {
     await decide('activate');
     expect(await decide('reject')).toHaveProperty('decided');
@@ -338,6 +344,7 @@ describe('knowledge decisions by a signed-in admin (spec 0007, R7; ADR-0031)', (
     });
     expect(await rows()).toEqual([]);
     expect(await decisionEvents(admin.signedIn.accountId)).toEqual([]);
+    expect(activated).toEqual([]);
   });
 
   it('keeps counting a decision after its author leaves the owner list, a rejection included', async () => {

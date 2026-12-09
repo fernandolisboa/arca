@@ -42,8 +42,9 @@ describe('security notices (spec 0003, R7 and R8)', () => {
     expect(message.to).toBe('owner@example.com');
     expect(message.subject).not.toBe('');
     expect(message.text).toContain('4 de novembro de 2026 às 12:30 (horário de Brasília)');
-    const path = kind === 'rule_updated' ? '/reports' : '/';
-    expect(message.text.match(/https?:\/\/\S+/g)).toEqual([`${origin}${path}`]);
+    const links = message.text.match(/https?:\/\/\S+/g) ?? [];
+    expect(links).toHaveLength(1);
+    expect([`${origin}/`, `${origin}/reports`]).toContain(links[0]);
     // Nothing personal beyond the address it goes to, which the text never repeats.
     expect(message.text).not.toContain('owner@example.com');
   });
@@ -53,6 +54,11 @@ describe('security notices (spec 0003, R7 and R8)', () => {
     expect(message.subject).toBe('A regra que o Arca apontou foi atualizada');
     expect(message.text).toContain('a regra de Visto D7 (Portugal) tinha mudado');
     expect(message.text).toContain('“Escrever de novo”');
+  });
+
+  it("keeps Arca's own link the only one in the rule-updated notice", async () => {
+    const message = noticeMessage(await createI18n(), origin, notice('rule_updated'));
+    expect(message.text.match(/https?:\/\/\S+/g)).toEqual([`${origin}/reports`]);
   });
 
   it('names only the device families in the new-sign-in notice', async () => {

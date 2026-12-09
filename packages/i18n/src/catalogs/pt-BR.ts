@@ -2551,8 +2551,9 @@ export const ptBR = {
     os: '{os, select, ios {iOS} ipados {iPadOS} android {Android} chromeos {ChromeOS} windows {Windows} macos {macOS} linux {Linux} other {não identificado}}',
   },
   /**
-   * Security notices by email (spec 0003, R7 and R8): generic text and one link, nothing personal
-   * beyond the address it goes to. `when` is already formatted in Brasília time.
+   * Notices by email (spec 0003, R7 and R8; ADR-0044): generic text and one link, nothing personal
+   * beyond the address it goes to, but the catalog route a rule update names. `when` is already
+   * formatted in Brasília time.
    */
   email: {
     link: 'Abrir o Arca: {url}',
@@ -2659,7 +2660,7 @@ export const ptBR = {
     },
   },
   /**
-   * Security notices on a device (spec 0005, R7): the push carries only the code, and the service
+   * Notices on a device (spec 0005, R7; ADR-0044): the push carries only the code, and the service
    * worker shows this text, so nothing here may depend on details.
    */
   push: {

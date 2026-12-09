@@ -99,7 +99,7 @@ import {
 } from './email/environment.js';
 import { stdoutLogger } from './logger.js';
 import { createNotificationChannels } from './notification/channels.js';
-import { createNotifier } from './notification/notifier.js';
+import { createNotifier, type Notifier } from './notification/notifier.js';
 import { ruleUpdatedNotices } from './report/rule-updated.js';
 import { configuredVapidKeys } from './notification/vapid.js';
 import { monitorRequests, sendToSentry, startMonitoring, tunnelFor } from './monitoring.js';
@@ -154,6 +154,12 @@ const rules = postgresRuleStore(() => connected().db, logger);
 /** Who is an admin (ADR-0027): the owner list, then the role's history on the app_api pool. */
 const role = adminRole(() => connected().db, ownerList[environment]);
 
+/** The pt-BR titles and texts of the stored rules (ADR-0037). */
+const ruleTexts = createRuleTexts(shippedRuleTexts, sha256);
+
+/** Notifications recorded on the app_api pool, under the notified account's identity. */
+const apiNotifier = (): Notifier => createNotifier({ db: connected().db, startDelivery });
+
 let knowledgeInstance: KnowledgeDecisions | undefined;
 
 /**
@@ -179,11 +185,9 @@ function knowledgeDecisions(): KnowledgeDecisions {
       db: () => connected().db,
       catalog: async () => (await rules.engine()).catalog,
       states: () => knowledgeDecisions().states(),
-      texts: createRuleTexts(shippedRuleTexts, sha256),
-      // Recorded on the app_api pool, under each author's identity.
+      texts: ruleTexts,
       notifier: {
-        notify: (accountId, notification) =>
-          createNotifier({ db: connected().db, startDelivery }).notify(accountId, notification),
+        notify: (accountId, notification) => apiNotifier().notify(accountId, notification),
       },
       logger,
     }),
@@ -234,8 +238,7 @@ function authParts(): Promise<AuthParts> {
     const origin = readAuthOrigin();
     const email = emailSenderFor(emailRoute, environment, authConnection);
     const i18n = await createI18n();
-    // Notifications are recorded on the app_api pool, under the notified account's identity.
-    const notifier = createNotifier({ db: connected().db, startDelivery });
+    const notifier = apiNotifier();
     const db = authConnection();
     const enrollmentCode = ownerCode(readEnrollmentCodeHash(environment));
     const hooks = registrationHooks({ db, audit, ownerCode: enrollmentCode });
@@ -612,7 +615,7 @@ const app = createApp({
         ? {}
         : { suggestions: comparisonRatingSuggestions(suggestedRatings) }),
       ...(regionRatings === null ? {} : { regions: regionSuggestions(regionRatings) }),
-      texts: createRuleTexts(shippedRuleTexts, sha256),
+      texts: ruleTexts,
       guides: documentGuides,
       states: () => knowledgeDecisions().states(),
       today: () => todayInSaoPaulo(),
@@ -645,7 +648,7 @@ const app = createApp({
         states: () => knowledgeDecisions().states(),
         today: () => todayInSaoPaulo(),
         engineCommit: readEngineCommit(),
-        texts: createRuleTexts(shippedRuleTexts, sha256),
+        texts: ruleTexts,
       },
       run: startReport,
       logger,

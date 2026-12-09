@@ -110,7 +110,7 @@ export const message = notification.table(
     code: text('code').notNull(),
     /** The entity the message is about, when it has one. */
     entityId: uuid('entity_id'),
-    /** Enum values and times only, by a closed per-code list in the API. */
+    /** Enum values, times and catalog text only, by a closed per-code list in the API. */
     details: jsonb('details').notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

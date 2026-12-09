@@ -52,6 +52,10 @@ describe('stored notification messages (spec 0005, R7)', () => {
     { code: 'rule_updated', details: { country: 'US', title: 'EB-5', reason: 'mudou' } },
     { code: 'rule_updated', details: { country: 'US', title: 'EB-5\nBcc: someone' } },
     { code: 'rule_updated', details: { country: 'US', title: 'x'.repeat(301) } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 – https://arca-filx.app/x' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 em arca-filx.app/entrar' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 www.example' } },
+    { code: 'rule_updated', details: { country: 'US', title: 'D7 suporte@example' } },
   ])('refuses $code with details outside its closed list', (message) => {
     expect(() => noticeOf(message, to, at)).toThrow();
   });

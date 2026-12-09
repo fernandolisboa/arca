@@ -4,6 +4,7 @@ import {
   type RouteCatalog,
   type RouteTexts,
   type VersionIdentity,
+  stateOf,
   translatedTitle,
 } from '@arca/domain';
 import type { Logger } from '@arca/telemetry';
@@ -13,7 +14,7 @@ import type { Notifier } from '../notification/notifier.js';
 export interface RuleUpdatedNoticeDependencies {
   /** The app_api pool, under the deciding admin's identity. */
   readonly db: () => Database;
-  readonly catalog: () => Promise<Pick<RouteCatalog, 'activeEntry'>>;
+  readonly catalog: () => Promise<Pick<RouteCatalog, 'identities' | 'activeEntry'>>;
   readonly states: () => Promise<DecisionStates>;
   readonly texts?: RouteTexts;
   readonly notifier: Notifier;
@@ -33,7 +34,7 @@ export function ruleUpdatedNotices({
   notifier,
   logger,
 }: RuleUpdatedNoticeDependencies) {
-  const failed = (error: unknown) => {
+  const logFailure = (error: unknown) => {
     logger.error({
       errorName: `RuleUpdatedNotice:${error instanceof Error ? error.name : 'NonErrorThrown'}`,
     });
@@ -41,8 +42,17 @@ export function ruleUpdatedNotices({
 
   return async (adminId: string, identity: VersionIdentity): Promise<void> => {
     try {
-      const entry = (await catalog()).activeEntry(identity, await states());
-      if (entry === undefined) return;
+      const [rules, decided] = await Promise.all([catalog(), states()]);
+      const entry = rules.activeEntry(identity, decided);
+      if (entry === undefined) {
+        logger.error({ errorName: 'RuleUpdatedNotice:NotActive' });
+        return;
+      }
+      // An older version activated after a newer one updates nothing a report flagged.
+      const superseded = rules
+        .identities(identity.routeId)
+        .some((each) => each.number > identity.number && stateOf(each, decided) === 'active');
+      if (superseded) return;
       const { title } = translatedTitle(texts, identity.routeId)(entry.version.title);
       const route = { country: entry.version.country, title };
       const authors = await withIdentity(db(), { accountId: adminId }, async (tx) =>
@@ -55,9 +65,9 @@ export function ruleUpdatedNotices({
       const sent = await Promise.allSettled(
         authors.map((author) => notifier.notify(author, { kind: 'rule_updated', route })),
       );
-      for (const outcome of sent) if (outcome.status === 'rejected') failed(outcome.reason);
+      for (const outcome of sent) if (outcome.status === 'rejected') logFailure(outcome.reason);
     } catch (error) {
-      failed(error);
+      logFailure(error);
     }
   };
 }

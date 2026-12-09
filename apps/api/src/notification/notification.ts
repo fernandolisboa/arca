@@ -8,8 +8,9 @@ import {
 } from '../email/notices.js';
 
 /**
- * What an account is told (spec 0005, R7). Every security notice but the erasure notice, which
- * spec 0004 R9 sends by email directly because the account's channels are already erased.
+ * What an account is told (spec 0005, R7): every security notice but the erasure notice, which
+ * spec 0004 R9 sends by email directly because the account's channels are already erased, and the
+ * notice that a rule a report flagged was updated (ADR-0044).
  */
 export type Notification =
   | { readonly kind: 'new_sign_in'; readonly device: DeviceDescription }
@@ -28,12 +29,16 @@ export interface StoredMessage {
   readonly details: unknown;
 }
 
-/** One line of printable text: a catalog title, never anything that could break the email apart. */
+/**
+ * One line of printable text with nothing that reads as a link or an address: the email's only link
+ * stays Arca's own, whatever a proposed version's title says.
+ */
 const catalogTitle = z
   .string()
   .min(1)
   .max(300)
-  .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u);
+  .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+$/u)
+  .refine((title) => !/:\/\/|www\.|@|\S\.\p{L}{2,}/iu.test(title));
 
 /** A rule update's details: the country code and visa title, checked before they are stored. */
 const RuleUpdatedDetails = z.strictObject({

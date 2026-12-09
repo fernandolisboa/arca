@@ -799,11 +799,23 @@ describe("a report's rule concerns file members' update requests (#583)", () => 
     if (rule === undefined) throw new Error('The concern names a catalog version');
     const sent: { accountId: string; notification: Notification }[] = [];
     const logged: unknown[] = [];
+    const newer = { ...rule, number: concern.version + 1, hash: 'newer-585' };
+    const states = activeStates();
     const notices = ruleUpdatedNotices({
       db: () => testDatabase.apiDb,
       catalog: () =>
-        Promise.resolve({ activeEntry: () => routeCatalog.activeEntry(rule, activeStates()) }),
-      states: () => Promise.resolve(activeStates()),
+        Promise.resolve({
+          identities: (routeId: string) => [
+            ...routeCatalog.identities(routeId).filter(({ number }) => number <= concern.version),
+            ...(routeId === newer.routeId ? [newer] : []),
+          ],
+          // The newer version stands for the stored one, whose content it keeps.
+          activeEntry: (identity: VersionIdentity, decided: ReadonlyMap<string, DecisionState>) =>
+            decided.get(identityKey(identity)) === 'active'
+              ? routeCatalog.activeEntry(rule, activeStates())
+              : undefined,
+        }),
+      states: () => Promise.resolve(states),
       notifier: {
         notify: (accountId, notification) => {
           sent.push({ accountId, notification });
@@ -813,10 +825,14 @@ describe("a report's rule concerns file members' update requests (#583)", () => 
       logger: { info: (entry) => logged.push(entry), error: (entry) => logged.push(entry) },
     });
     const admin = await account();
-    // The version the reports evaluated is not newer: nobody is told.
+    // Not active yet: nobody is told.
+    await notices(admin, newer);
+    expect(sent).toEqual([]);
+    states.set(identityKey(newer), 'active');
+    // The version the reports evaluated, activated again while a newer one is active: nobody.
     await notices(admin, rule);
     expect(sent).toEqual([]);
-    await notices(admin, { ...rule, number: concern.version + 1, hash: 'newer-585' });
+    await notices(admin, newer);
     // Earlier tests' reports flag the route too; each author is told once.
     const told = sent.map(({ accountId }) => accountId);
     expect(new Set(told).size).toBe(told.length);
@@ -829,13 +845,22 @@ describe("a report's rule concerns file members' update requests (#583)", () => 
       });
     }
     expect(sent.map(({ accountId }) => accountId)).not.toContain(caio);
-    expect(logged).toEqual([]);
+    expect(logged).toEqual([{ errorName: 'RuleUpdatedNotice:NotActive' }]);
   });
 
   it('answers no author to a call without an identity (#585)', async () => {
-    const { rows } = await testDatabase.apiDb.execute<{ id: string }>(
-      sql`SELECT id FROM cases.rule_concern_authors('pt-d7', 999) AS author(id)`,
-    );
-    expect(rows).toEqual([]);
+    const context = setup();
+    const { alice, concern } = await flagged(context);
+    const authors = async (identity: boolean) =>
+      (
+        await testDatabase.apiDb.transaction(async (tx) => {
+          if (identity) await tx.execute(sql`SELECT set_config('app.account_id', ${alice}, true)`);
+          return tx.execute<{ id: string }>(
+            sql`SELECT id FROM cases.rule_concern_authors(${concern.routeId}, ${concern.version + 1}) AS author(id)`,
+          );
+        })
+      ).rows.map(({ id }) => id);
+    expect(await authors(true)).toContain(alice);
+    expect(await authors(false)).toEqual([]);
   });
 });

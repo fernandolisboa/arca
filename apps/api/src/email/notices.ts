@@ -29,8 +29,7 @@ export type NoticeKind = (typeof noticeKinds)[number];
 
 /**
  * The new-sign-in notice names the device families, and nothing more about it; the inactivity
- * warning carries its erasure time; the rule-updated notice names the route's country and visa title
- * from the public catalog (#585).
+ * warning carries its erasure time; the rule-updated notice names a catalog route.
  */
 export type Notice =
   | {
@@ -72,7 +71,7 @@ const brasilia = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',
 });
 
-const regions = new Intl.DisplayNames(['pt-BR'], { type: 'region', fallback: 'code' });
+const countryNames = new Intl.DisplayNames(['pt-BR'], { type: 'region', fallback: 'code' });
 
 /** Where each notice's one link points: the Relatórios list for a rule update, else the app. */
 const linkPath = (kind: NoticeKind) => (kind === 'rule_updated' ? '/reports' : '/');
@@ -92,7 +91,7 @@ export function noticeMessage(i18n: I18n, origin: string, notice: Notice): Email
     ...(notice.kind === 'inactivity_warning' ? { dueAt: brasilia.format(notice.dueAt) } : {}),
     ...(notice.kind === 'rule_updated'
       ? {
-          country: regions.of(notice.route.country) ?? notice.route.country,
+          country: countryNames.of(notice.route.country) ?? notice.route.country,
           visa: notice.route.title,
         }
       : {}),
