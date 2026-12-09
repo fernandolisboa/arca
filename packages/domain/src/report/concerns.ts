@@ -35,3 +35,16 @@ export function concernUpdated(
     (identity) => identity.number > version && stateOf(identity, states) === 'active',
   );
 }
+
+/** The routes a report flagged whose rule was updated since: each has a newer active version. */
+export function updatedConcernRoutes(
+  concerns: readonly ReportRuleConcern[],
+  identities: (routeId: string) => readonly VersionIdentity[],
+  states: DecisionStates,
+): ReadonlySet<string> {
+  return new Set(
+    concerns
+      .filter(({ routeId, version }) => concernUpdated(identities(routeId), version, states))
+      .map(({ routeId }) => routeId),
+  );
+}

@@ -66,8 +66,13 @@ export const FamilyReportListed = z.object({
   /** The recommended strategy's title. */
   title: z.string(),
   style: reportStyleSchema,
-  /** A move's version or status changed since, or the brief did: the report is never recomputed. */
+  /**
+   * A move's version or status changed since, the brief did, or a flagged rule was updated: the
+   * report is never recomputed.
+   */
   outOfDate: z.boolean(),
+  /** A route the report flagged has an active version newer than the one it used (#584). */
+  ruleUpdated: z.boolean(),
 });
 export type FamilyReportListed = z.infer<typeof FamilyReportListed>;
 

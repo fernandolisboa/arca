@@ -3,7 +3,6 @@ import {
   type FamilyReportListed,
   type FamilyReports,
   type ReportStyle,
-  reportLocales,
   reportStyles,
   routes,
 } from '@arca/api-contract/client';
@@ -24,6 +23,7 @@ import { Page } from '../page.js';
 import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
+import { RewriteReport, reportLocale } from '../report/rewrite.js';
 import { requestView, startRefusal } from '../report/shape.js';
 import { useDateFormat } from '../use-date-format.js';
 
@@ -81,7 +81,9 @@ function ReportsBoard({
   const { t } = words;
   const search = Route.useSearch();
   const [asking, setAsking] = useState(search.write === true);
-  const [requestId, setRequestId] = useState<string | null>(reports.live?.requestId ?? null);
+  const [requestId, setRequestId] = useState<string | null>(
+    search.request ?? reports.live?.requestId ?? null,
+  );
   const atCap = reports.reports.length >= reports.cap;
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
@@ -89,7 +91,12 @@ function ReportsBoard({
         {reports.reports.length === 0 ? (
           <EmptyReports words={words} />
         ) : (
-          <ReportList reports={reports.reports} words={words} />
+          <ReportList
+            reports={reports.reports}
+            words={words}
+            writing={requestId !== null}
+            onStarted={setRequestId}
+          />
         )}
         <p className="text-small text-muted">
           {t('reports.kept', { n: reports.reports.length, cap: reports.cap })}
@@ -151,9 +158,14 @@ function EmptyReports({ words }: { readonly words: KnowledgeWords }) {
 function ReportList({
   reports,
   words,
+  writing,
+  onStarted,
 }: {
   readonly reports: readonly FamilyReportListed[];
   readonly words: KnowledgeWords;
+  /** A report is being written, so none is offered to be written again. */
+  readonly writing: boolean;
+  readonly onStarted: (requestId: string) => void;
 }) {
   const { t } = words;
   const dates = useDateFormat();
@@ -203,8 +215,13 @@ function ReportList({
                 <td className="p-3">
                   <Freshness report={report} words={words} />
                 </td>
-                <td className="p-3 text-right">
-                  <DeleteReport report={report} words={words} />
+                <td className="p-3">
+                  <div className="flex flex-wrap items-start justify-end gap-3">
+                    {report.outOfDate && !writing && (
+                      <RewriteReport style={report.style} words={words} onStarted={onStarted} />
+                    )}
+                    <DeleteReport report={report} words={words} />
+                  </div>
                 </td>
               </tr>
             ))}
@@ -228,6 +245,9 @@ function ReportList({
               <Freshness report={report} words={words} />
               <DeleteReport report={report} words={words} />
             </div>
+            {report.outOfDate && !writing && (
+              <RewriteReport style={report.style} words={words} onStarted={onStarted} />
+            )}
           </li>
         ))}
       </ul>
@@ -243,10 +263,15 @@ function Freshness({
   readonly words: KnowledgeWords;
 }) {
   return (
-    <StatusChip
-      tone={report.outOfDate ? 'warn' : 'ok'}
-      label={words.t(report.outOfDate ? 'reports.stateOld' : 'reports.stateFresh')}
-    />
+    <div className="flex flex-col items-start gap-1">
+      <StatusChip
+        tone={report.outOfDate ? 'warn' : 'ok'}
+        label={words.t(report.outOfDate ? 'reports.stateOld' : 'reports.stateFresh')}
+      />
+      {report.ruleUpdated && (
+        <p className="text-small text-muted">{words.t('reports.ruleUpdated')}</p>
+      )}
+    </div>
   );
 }
 
@@ -314,11 +339,6 @@ function DeleteReport({
       )}
     </div>
   );
-}
-
-/** The report's language: the screen's, when reports are written in it. */
-function reportLocale(language: string): (typeof reportLocales)[number] {
-  return reportLocales.find((locale) => locale === language) ?? reportLocales[0];
 }
 
 function NewReport({

@@ -239,7 +239,12 @@ export {
   type ReportRequest,
   reportInput,
 } from './report/input.js';
-export { type ConcernRequest, concernRequests, concernUpdated } from './report/concerns.js';
+export {
+  type ConcernRequest,
+  concernRequests,
+  concernUpdated,
+  updatedConcernRoutes,
+} from './report/concerns.js';
 export {
   type CheckedReply,
   type CheckedStrategy,

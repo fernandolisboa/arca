@@ -341,3 +341,32 @@ export async function channelKinds(userId: string): Promise<string[]> {
   );
   return result.rows.map(({ kind }) => kind);
 }
+
+/**
+ * Makes a stored report's rule concerns name the version before the newest active one of a route
+ * that has one, as if that newer version had been activated since the report was written (#584).
+ * The stored rules stay as they are, so specs running alongside see no change. Returns the route.
+ */
+export async function concernsBeforeUpdate(reportId: string): Promise<string> {
+  return asAdmin(async (client) => {
+    const { rows } = await client.query<{ route_id: string }>(
+      `WITH newest AS (
+         SELECT route_id, max(version_number) AS number FROM knowledge.decision
+          WHERE kind = 'activate' AND subject_kind = 'route'
+          GROUP BY route_id HAVING max(version_number) > 1
+          ORDER BY route_id LIMIT 1)
+       UPDATE cases.family_report
+          SET document = jsonb_set(document, '{ruleConcerns}', (
+                SELECT jsonb_agg(concern || jsonb_build_object(
+                         'routeId', newest.route_id, 'version', newest.number - 1))
+                  FROM jsonb_array_elements(document->'ruleConcerns') AS concern))
+         FROM newest
+        WHERE id = $1 AND jsonb_array_length(document->'ruleConcerns') > 0
+        RETURNING newest.route_id`,
+      [reportId],
+    );
+    const [updated] = rows;
+    if (updated === undefined) throw new Error('The report holds no concern');
+    return updated.route_id;
+  });
+}

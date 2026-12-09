@@ -672,6 +672,40 @@ describe("a report's rule concerns file members' update requests (#583)", () => 
     expect(JSON.stringify(filed)).not.toMatch(/Quintela|negócio|123\.456/u);
   });
 
+  it('reads a report as out of date once a flagged rule has a newer active version (#584)', async () => {
+    await clearRequests();
+    const context = setup();
+    const { alice, reportId, report, concern } = await flagged(context);
+    expect(report).toMatchObject({ outOfDate: false, ruleUpdated: false });
+    const versions = routeCatalog.identities(concern.routeId);
+    const rule = versions.find(({ number }) => number === concern.version);
+    if (rule === undefined) throw new Error('The concern names a catalog version');
+    const newer = {
+      ...rule,
+      number: 1 + Math.max(...versions.map(({ number }) => number)),
+      effectiveFrom: parseCalendarDate('2099-01-01'),
+      hash: 'newer-584',
+    };
+    context.added.push(newer);
+    // Proposed, the newer version changes nothing.
+    context.states.set(identityKey(newer), 'proposed');
+    const proposed = await context.ok<FamilyReport>(
+      await context.call(alice, 'GET', `/case/report?reportId=${reportId}`),
+    );
+    expect(proposed).toMatchObject({ outOfDate: false, ruleUpdated: false });
+    context.states.set(identityKey(newer), 'active');
+    const updated = await context.ok<FamilyReport>(
+      await context.call(alice, 'GET', `/case/report?reportId=${reportId}`),
+    );
+    expect(updated).toMatchObject({ outOfDate: true, ruleUpdated: true });
+    const listed = await context.ok<FamilyReports>(
+      await context.call(alice, 'GET', '/case/reports'),
+    );
+    expect(
+      listed.reports.map(({ outOfDate, ruleUpdated }) => ({ outOfDate, ruleUpdated })),
+    ).toEqual([{ outOfDate: true, ruleUpdated: true }]);
+  });
+
   it('links the waiting request on a second report instead of filing another', async () => {
     await clearRequests();
     const context = setup();

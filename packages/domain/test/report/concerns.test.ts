@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { parseCalendarDate } from '../../src/calendar/calendar-date.js';
 import { type VersionIdentity, identityKey } from '../../src/rules/catalog.js';
-import { concernRequests, concernUpdated } from '../../src/report/concerns.js';
+import {
+  concernRequests,
+  concernUpdated,
+  updatedConcernRoutes,
+} from '../../src/report/concerns.js';
 import type { ReportRuleConcern } from '../../src/report/document.js';
 
 const concern = (routeId: string, version: number, reason: string): ReportRuleConcern => ({
@@ -57,5 +61,31 @@ describe('concernUpdated', () => {
     { name: 'only an older active version', active: [1], version: 2, updated: false },
   ])('$name: $updated', ({ active, version, updated }) => {
     expect(concernUpdated(versions, version, states(active))).toBe(updated);
+  });
+});
+
+describe('updatedConcernRoutes', () => {
+  const other = (number: number): VersionIdentity => ({ ...identity(number), routeId: 'qm-other' });
+  const catalog = new Map([
+    ['qm-sample', [identity(1), identity(2)]],
+    ['qm-other', [other(1), other(2)]],
+  ]);
+  const states = new Map(
+    [identity(1), identity(2), other(1)].map((each) => [identityKey(each), 'active' as const]),
+  );
+
+  it('names each flagged route with a newer active version, once', () => {
+    expect(
+      updatedConcernRoutes(
+        [
+          concern('qm-sample', 1, 'Reforma de 2025.'),
+          concern('qm-sample', 1, 'Prazo novo.'),
+          concern('qm-other', 1, 'Outra lei.'),
+          concern('qm-unknown', 1, 'Rota que saiu do catálogo.'),
+        ],
+        (routeId) => catalog.get(routeId) ?? [],
+        states,
+      ),
+    ).toEqual(new Set(['qm-sample']));
   });
 });
