@@ -290,15 +290,7 @@ export function withVisibleBusinesses(
 }
 
 /** The case as the viewer sees it: what they see, and what they may change (spec 0007, R3). */
-/**
- * The case as the viewer sees it. `initial` names the open proposals that count as an initial
- * answer (`effectiveCase`): they wait for no decision, so they are not counted as waiting.
- */
-export function caseView(
-  rows: CaseRows,
-  accountId: string,
-  initial: ReadonlySet<string> = new Set(),
-): CaseView {
+export function caseView(rows: CaseRows, accountId: string): CaseView {
   const kept = new Set(rows.people.filter((person) => person.keptByMe).map(({ id }) => id));
   const me = rows.people.find((person) => person.accountId === accountId);
   if (me === undefined) throw new Error("A member's own person is missing from their case");
@@ -347,9 +339,7 @@ export function caseView(
           : null,
         sharedWithMe: person.keptByMe ? [] : sharedWith(rows, accountId, person.id),
         proposalsWaiting: person.keptByMe
-          ? rows.proposals.filter(
-              (proposal) => proposal.personId === person.id && !initial.has(proposal.id),
-            ).length
+          ? rows.proposals.filter((proposal) => proposal.personId === person.id).length
           : 0,
       };
     }),

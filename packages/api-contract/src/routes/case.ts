@@ -81,8 +81,9 @@ export const CasePerson = z.object({
   /** What the keeper of a person the viewer does not keep shares with the viewer. */
   sharedWithMe: z.array(shareScopeSchema).max(shareScopes.length),
   /**
-   * For a person the viewer keeps, the other members' suggestions that wait for them to accept or
-   * decline (ADR-0045), initial answers left out; 0 for anyone else.
+   * For a person the viewer keeps, the other members' open answer proposals for them to review
+   * (ADR-0045): initial answers, confirmed by saving their step, and suggestions, accepted or
+   * declined; 0 for anyone else.
    */
   proposalsWaiting: z.number().int().min(0),
 });

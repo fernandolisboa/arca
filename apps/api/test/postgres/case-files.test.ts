@@ -1167,14 +1167,14 @@ describe('answers for another person (ADR-0045)', () => {
       if (id === undefined) throw new Error('no suggestion');
       return id;
     };
-    // An initial answer counts at once and waits for no decision.
+    // An initial answer counts at once, and waits for Bruno to confirm it.
     viewOf(
       await files.answerQuestions(alice, {
         personId: people.bruno,
         answers: [{ questionId: 'birthDate', answer: '1984-02' }],
       }),
     );
-    expect(await waiting(bruno)).toBe(0);
+    expect(await waiting(bruno)).toBe(1);
     viewOf(
       await files.answerQuestions(bruno, {
         personId: people.bruno,
@@ -1188,7 +1188,7 @@ describe('answers for another person (ADR-0045)', () => {
       answer: 'PT',
       suggestions: [{ id: anyId, by: people.alice, answer: 'US' }],
     });
-    expect(await waiting(bruno)).toBe(1);
+    expect(await waiting(bruno)).toBe(2);
     expect(await waiting(alice)).toBe(0);
     const first = await suggestionId();
     // Only the keeper decides, and only the author withdraws.
@@ -1201,7 +1201,7 @@ describe('answers for another person (ADR-0045)', () => {
       id: 'residenceCountry',
       answer: 'US',
     });
-    expect(await waiting(bruno)).toBe(0);
+    expect(await waiting(bruno)).toBe(1);
     expect((await questionOf(alice, people.bruno, 'residenceCountry'))?.proposal).toEqual({
       id: first,
       status: 'accepted',
@@ -1232,7 +1232,7 @@ describe('answers for another person (ADR-0045)', () => {
     await suggest('BR');
     const third = await suggestionId();
     viewOf(await files.withdrawProposal(alice, third));
-    expect(await waiting(bruno)).toBe(0);
+    expect(await waiting(bruno)).toBe(1);
     expect(
       (await proposals(people.bruno)).filter(
         ({ status, question_id }) => status === 'open' && question_id === 'residenceCountry',

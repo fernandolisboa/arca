@@ -89,7 +89,7 @@ test('answers a question for another member, who sees it as theirs to confirm', 
   await expect(
     brunoPage
       .getByRole('navigation', { name: 'Respostas de' })
-      .getByText('1 sugestão para revisar'),
+      .getByText('1 resposta para conferir'),
   ).toBeVisible();
   const suggested = brunoPage
     .getByRole('form', { name: 'Dados básicos' })

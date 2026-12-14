@@ -811,7 +811,7 @@ export const ptBR = {
       'Você está respondendo por {name}. Onde {name} ainda não respondeu, sua resposta já conta nos resultados. Onde já respondeu, ela vira uma sugestão, e {name} decide se aceita.',
     answeredBy: 'Respondida por {name}',
     answeredByYou: 'Respondida por você',
-    waiting: '{count, plural, one {# sugestão para revisar} other {# sugestões para revisar}}',
+    waiting: '{count, plural, one {# resposta para conferir} other {# respostas para conferir}}',
     suggestion: {
       from: 'Sugestão de {name}',
       legend: 'Sugestão de {name}: {question}',

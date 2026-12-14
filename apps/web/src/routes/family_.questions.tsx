@@ -470,7 +470,7 @@ function StepForm({
           return (
             <div
               key={asked.id}
-              className={`grid gap-x-10 gap-y-3 px-4 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'xl:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] xl:gap-x-8'}`}
+              className={`grid gap-x-10 gap-y-3 px-4 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] lg:gap-x-8'}`}
             >
               {/* The editor keeps the question and hint as its own label for screen readers. */}
               <div aria-hidden className="flex flex-col gap-1">
@@ -529,7 +529,7 @@ function StepForm({
                 )}
               </div>
               {asked.suggestions !== undefined && (
-                <div className="flex min-w-0 flex-col gap-3 md:col-start-2 xl:col-start-3 xl:row-start-1">
+                <div className="flex min-w-0 flex-col gap-3 md:col-start-2 lg:col-start-3 lg:row-start-1">
                   {asked.suggestions.map((suggestion) => {
                     const from = t('questions.suggestion.from', {
                       name: context.names.get(suggestion.by) ?? '',
