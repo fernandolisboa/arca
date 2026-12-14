@@ -24,6 +24,7 @@ import { createApp } from './app.js';
 import { auditLog, auditReader, type AuditLog } from './audit/log.js';
 import { createAuth, credentialStore } from './auth/auth.js';
 import { createCaseFiles } from './case/case-files.js';
+import { knownCodes } from './case/proposals.js';
 import { comparisonRatingSuggestions } from './case/rating-suggestions.js';
 import { createCaseIntake } from './case/intake.js';
 import { extractorFor } from './intake/environment.js';
@@ -653,6 +654,7 @@ const app = createApp({
       run: startReport,
       logger,
       now: () => Date.now(),
+      known: knownCodes(pinnedCountries, occupationCodes, studyFieldCodes),
     }),
     writes: reportsWritten,
   },

@@ -16,6 +16,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { document as vaultDocument } from './vault-schema.js';
@@ -215,6 +216,11 @@ export const personProfile = cases.table(
       .references(() => person.id, { onDelete: 'cascade' }),
     facts: jsonb('facts').notNull(),
     dependenceAnswered: boolean('dependence_answered').notNull().default(false),
+    /** The guided questions the keeper saved, "Não sei" and "no" included (ADR-0045). */
+    answeredQuestions: text('answered_questions')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     updatedAt: updatedAt(),
   },
   (table) => [
@@ -1015,5 +1021,79 @@ export const checklistMark = cases.table(
       withCheck: sql`${keeps(table.personId)} AND ${ownLink(table.vaultOwnerId)}`,
     }),
     ...keeperWrites('checklist_mark', table.personId, ['delete']),
+  ],
+);
+
+export const answerProposalStatuses = ['open', 'accepted', 'declined', 'superseded'] as const;
+
+/**
+ * A member's answer to one guided question for a person they do not keep (ADR-0045): an answer
+ * proposal, one per person, question and author, as the questionnaire sends it. While open, it
+ * is the question's initial answer until the keeper answers, then a suggestion. Its author and the
+ * person's keeper read it; only its author makes, replaces (deletes and makes again) or withdraws
+ * an open one, and only the keeper closes it; a closed one stays as its history. Deleted with the person, with the author's membership, or by erasure.
+ */
+export const answerProposal = cases.table(
+  'answer_proposal',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    caseId: uuid('case_id').notNull(),
+    personId: uuid('person_id').notNull(),
+    questionId: text('question_id').notNull(),
+    authorAccountId: uuid('author_account_id').notNull(),
+    answer: jsonb('answer').notNull(),
+    status: text('status').notNull().default('open'),
+    createdAt: createdAt(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (table) => [
+    // One open proposal per person, question and author; closed ones stay as their history.
+    uniqueIndex('answer_proposal_open_key')
+      .on(table.personId, table.questionId, table.authorAccountId)
+      .where(sql`${table.status} = 'open'`),
+    personRow([table.personId, table.caseId], 'answer_proposal_person_fkey'),
+    // A member who leaves takes their proposals with them.
+    foreignKey({
+      name: 'answer_proposal_author_fkey',
+      columns: [table.caseId, table.authorAccountId],
+      foreignColumns: [member.caseId, member.accountId],
+    }).onDelete('cascade'),
+    index('answer_proposal_author_account_id_idx').on(table.authorAccountId),
+    check('answer_proposal_status', inList(table.status, answerProposalStatuses)),
+    check(
+      'answer_proposal_decided_at',
+      sql`(${table.status} = 'open') = (${table.decidedAt} IS NULL)`,
+    ),
+    check('answer_proposal_question_id_format', sql`${table.questionId} ~ '^[a-zA-Z]{1,64}$'`),
+    jsonShape('answer_proposal_answer_shape', table.answer, 'object', 32768),
+    check(
+      'answer_proposal_answer_question',
+      sql`${table.answer} ->> 'questionId' = ${table.questionId} AND ${table.answer} ? 'answer'`,
+    ),
+    pgPolicy('answer_proposal_select_author_or_keeper', {
+      for: 'select',
+      to: 'app_api',
+      using: sql`${isIdentity(table.authorAccountId)} OR ${keeps(table.personId)}`,
+    }),
+    // The author answers in their own case, for a person they do not keep.
+    pgPolicy('answer_proposal_insert_author', {
+      for: 'insert',
+      to: 'app_api',
+      withCheck: sql`${isIdentity(table.authorAccountId)} AND ${isMember(table.caseId)} AND NOT ${keeps(table.personId)} AND ${table.status} = 'open'`,
+    }),
+    // The keeper closes an open proposal on their person; nobody changes its answer.
+    pgPolicy('answer_proposal_update_keeper', {
+      for: 'update',
+      to: 'app_api',
+      using: sql`${keeps(table.personId)} AND ${table.status} = 'open'`,
+      withCheck: sql`${keeps(table.personId)} AND ${table.status} <> 'open'`,
+    }),
+    // The author withdraws an open proposal, or replaces it by deleting it and making a new one.
+    pgPolicy('answer_proposal_delete_author', {
+      for: 'delete',
+      to: 'app_api',
+      using: sql`${isIdentity(table.authorAccountId)} AND ${table.status} = 'open'`,
+    }),
+    ...erasedByJobs('answer_proposal', table.authorAccountId),
   ],
 );

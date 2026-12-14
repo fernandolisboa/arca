@@ -20,6 +20,7 @@ import type { RateLimitOutcome } from '../../src/auth/rate-limit.js';
 import { auditLog } from '../../src/audit/log.js';
 import { type CaseFiles, createCaseFiles } from '../../src/case/case-files.js';
 import { comparisonCatalog } from '@arca/knowledge';
+import { knownCodes } from '../../src/case/proposals.js';
 import { createFamilyReports, createReportWriter } from '../../src/report/family-reports.js';
 import { createRuleRequests } from '../../src/report/rule-requests.js';
 import { ruleUpdatedNotices } from '../../src/report/rule-updated.js';
@@ -34,6 +35,11 @@ import { authTestDatabase, type AuthTestDatabase } from './auth-database.js';
 let testDatabase: AuthTestDatabase;
 
 const origin = 'http://arca.test';
+const reportCodes = knownCodes(
+  { countries: ['BR', 'PT', 'US'], formerCountries: [] },
+  ['2211'],
+  ['0912'],
+);
 const story = 'Somos uma família. Queremos abrir um negócio em Portugal. Meu CPF é 123.456.789-09.';
 
 const activeStates = (): Map<string, DecisionState> =>
@@ -143,6 +149,7 @@ function setup({
     ruleRequests,
     logger,
     now,
+    known: reportCodes,
   });
   const app = createApp({
     checkDatabase: () => Promise.resolve('ok'),
@@ -186,6 +193,7 @@ function setup({
         },
         logger,
         now: () => Date.now(),
+        known: reportCodes,
       }),
       writes: true,
     },
@@ -532,6 +540,7 @@ describe('the family report (#564)', () => {
           run: () => Promise.reject(new Error('never started')),
           logger: { info: () => undefined, error: () => undefined },
           now: () => Date.now(),
+          known: reportCodes,
         }),
         writes: false,
       },
@@ -563,6 +572,7 @@ describe('the family report (#564)', () => {
       run: () => Promise.reject(new Error('never started')),
       logger: { info: () => undefined, error: () => undefined },
       now: () => Date.now(),
+      known: reportCodes,
     });
     expect(await service.start(alice, { style: 'dossier', locale: 'pt-BR' })).toBe('not_started');
     expect(await service.start(alice, { style: 'dossier', locale: 'pt-BR' })).toBe('not_started');

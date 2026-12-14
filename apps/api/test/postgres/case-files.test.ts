@@ -647,10 +647,14 @@ describe('guided questions (spec 0007, R4)', () => {
     );
   };
 
-  it('lists the questions of the people the viewer keeps, in flow order', async () => {
+  it('lists the questions of every person of the case, in flow order', async () => {
     const { alice, bruno, people } = await family();
     const questions = await files.questions(alice);
-    expect(questions?.people.map(({ personId }) => personId)).toEqual([people.alice, people.child]);
+    expect(questions?.people.map(({ personId, kept }) => [personId, kept])).toEqual([
+      [people.alice, true],
+      [people.bruno, false],
+      [people.child, true],
+    ]);
     expect(questions?.people[0]?.steps.map(({ id }) => id)).toEqual([
       'basics',
       'studies',
@@ -660,9 +664,11 @@ describe('guided questions (spec 0007, R4)', () => {
       'family',
     ]);
     expect(questions?.countries).toEqual(['BR', 'PT', 'US']);
-    expect((await files.questions(bruno))?.people.map(({ personId }) => personId)).toEqual([
-      people.bruno,
-    ]);
+    expect(
+      (await files.questions(bruno))?.people.flatMap(({ personId, kept }) =>
+        kept ? [personId] : [],
+      ),
+    ).toEqual([people.bruno]);
     expect(await files.questions(await account())).toBeNull();
   });
 
@@ -838,14 +844,13 @@ describe('guided questions (spec 0007, R4)', () => {
     ]);
   });
 
-  it('refuses answers that do not fit, and people the viewer does not keep', async () => {
+  it('refuses answers that do not fit, and people outside the case', async () => {
     const { alice, people } = await family();
     const answer = async (personId: string, questionId: 'residenceCountry', value: unknown) =>
       refusal(
         await files.answerQuestions(alice, { personId, answers: [{ questionId, answer: value }] }),
       );
     expect(await answer(people.alice, 'residenceCountry', 'IT')).toBe('case_invalid');
-    expect(await answer(people.bruno, 'residenceCountry', 'BR')).toBe('not_found');
     expect(await answer(randomUUID(), 'residenceCountry', 'BR')).toBe('not_found');
     expect(
       refusal(
@@ -855,6 +860,323 @@ describe('guided questions (spec 0007, R4)', () => {
         }),
       ),
     ).toBe('case_invalid');
+  });
+});
+
+describe('answers for another person (ADR-0045)', () => {
+  const questionOf = async (accountId: string, personId: string, questionId: QuestionId) =>
+    (await files.questions(accountId))?.people
+      .find((entry) => entry.personId === personId)
+      ?.steps.flatMap(({ questions }) => questions)
+      .find(({ id }) => id === questionId);
+  const proposals = (personId: string) =>
+    admin<{ question_id: string; author_account_id: string; status: string }>(
+      `SELECT question_id, author_account_id, status FROM cases.answer_proposal
+        WHERE person_id = $1 ORDER BY question_id, author_account_id`,
+      [personId],
+    );
+  const asked = (evaluated: CaseEvaluations, personId: string) =>
+    evaluated.questions.filter((question) => question.personId === personId);
+
+  it('counts a member’s answer for a person they do not keep until the keeper answers', async () => {
+    const { alice, bruno, people } = await family();
+    const before = CaseEvaluations.parse(await files.evaluations(bruno));
+    expect(asked(before, people.bruno).map(({ question }) => question)).toContain('birthDate');
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [
+          { questionId: 'birthDate', answer: '1984-02' },
+          { questionId: 'residenceCountry', answer: 'BR' },
+        ],
+      }),
+    );
+    // Bruno keeps himself: the answers count for him, marked as Alice's.
+    expect(await questionOf(bruno, people.bruno, 'birthDate')).toEqual({
+      id: 'birthDate',
+      answer: '1984-02',
+      answeredBy: people.alice,
+    });
+    const after = CaseEvaluations.parse(await files.evaluations(bruno));
+    expect(asked(after, people.bruno).map(({ question }) => question)).not.toContain('birthDate');
+    const played = await files.playback(bruno);
+    expect(JSON.stringify(played)).toContain('1984-02');
+    // Alice sees only what she wrote; Bruno shared nothing with her.
+    const forAlice = (await files.questions(alice))?.people.find(
+      ({ personId }) => personId === people.bruno,
+    );
+    expect(forAlice?.kept).toBe(false);
+    expect(
+      forAlice?.steps
+        .flatMap(({ questions }) => questions)
+        .filter(({ answer }) => answer !== undefined),
+    ).toEqual([
+      { id: 'birthDate', answer: '1984-02', answeredBy: people.alice },
+      { id: 'residenceCountry', answer: 'BR', answeredBy: people.alice },
+    ]);
+    expect(forAlice?.steps.flatMap(({ questions }) => questions).map(({ id }) => id)).not.toContain(
+      'assets',
+    );
+
+    // Bruno saves the birth date unchanged and another residence country: the first is his now.
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [
+          { questionId: 'birthDate', answer: '1984-02' },
+          { questionId: 'residenceCountry', answer: 'PT' },
+        ],
+      }),
+    );
+    expect(await proposals(people.bruno)).toEqual([
+      { question_id: 'birthDate', author_account_id: alice, status: 'accepted' },
+      { question_id: 'residenceCountry', author_account_id: alice, status: 'superseded' },
+    ]);
+    expect(await questionOf(bruno, people.bruno, 'birthDate')).toEqual({
+      id: 'birthDate',
+      answer: '1984-02',
+    });
+    expect((await questionOf(bruno, people.bruno, 'residenceCountry'))?.answer).toBe('PT');
+    const accepted = {
+      code: 'answer_proposal_accepted',
+      details: { personId: people.bruno, questionId: 'birthDate', authorAccountId: alice },
+    };
+    expect(await events(alice)).toContainEqual(accepted);
+    expect(await events(bruno)).toContainEqual(accepted);
+    expect(await events(bruno)).toContainEqual({
+      code: 'answer_proposed',
+      details: { personId: people.bruno, questionId: 'birthDate', authorAccountId: alice },
+    });
+
+    // Once Bruno answered, Alice's new answer is only a suggestion; his stays.
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'residenceCountry', answer: 'US' }],
+      }),
+    );
+    expect(await questionOf(bruno, people.bruno, 'residenceCountry')).toEqual({
+      id: 'residenceCountry',
+      answer: 'PT',
+    });
+    // A keeper's "Não sei" also closes an initial answer.
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'studying', answer: true }],
+      }),
+    );
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [{ questionId: 'studying', answer: null }],
+      }),
+    );
+    expect(
+      (await proposals(people.bruno)).find(({ question_id }) => question_id === 'studying'),
+    ).toMatchObject({ status: 'superseded' });
+    expect((await questionOf(bruno, people.bruno, 'studying'))?.answer).toBeUndefined();
+    // His "Não sei" stays: Alice answering again is only a suggestion.
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'studying', answer: true }],
+      }),
+    );
+    expect(await questionOf(bruno, people.bruno, 'studying')).toEqual({ id: 'studying' });
+    // Saving the step again leaves her suggestions open for him to decide.
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [
+          { questionId: 'residenceCountry', answer: 'PT' },
+          { questionId: 'studying', answer: null },
+        ],
+      }),
+    );
+    expect(
+      (await proposals(people.bruno))
+        .filter(({ status }) => status === 'open')
+        .map(({ question_id }) => question_id),
+    ).toEqual(['residenceCountry', 'studying']);
+    // Changing his answer decides them: to hers, accepted; to another, superseded.
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [
+          { questionId: 'residenceCountry', answer: 'US' },
+          { questionId: 'studying', answer: false },
+        ],
+      }),
+    );
+    const statuses = async (questionId: string) =>
+      (await proposals(people.bruno))
+        .filter(({ question_id }) => question_id === questionId)
+        .map(({ status }) => status)
+        .sort();
+    expect(await statuses('residenceCountry')).toEqual(['accepted', 'superseded']);
+    expect(await statuses('studying')).toEqual(['superseded', 'superseded']);
+  });
+
+  it('lets either parent answer for a child the other keeps, and replaces the author’s own answer', async () => {
+    const { alice, bruno, people } = await family();
+    for (const answer of ['2015-01', '2015-03']) {
+      viewOf(
+        await files.answerQuestions(bruno, {
+          personId: people.child,
+          answers: [{ questionId: 'birthDate', answer }],
+        }),
+      );
+    }
+    expect(await proposals(people.child)).toEqual([
+      { question_id: 'birthDate', author_account_id: bruno, status: 'open' },
+    ]);
+    expect((await questionOf(alice, people.child, 'birthDate'))?.answer).toBe('2015-03');
+    expect((await questionOf(bruno, people.child, 'birthDate'))?.answer).toBe('2015-03');
+  });
+
+  it('shows the author the keeper’s answers only through a share', async () => {
+    const { alice, bruno, people } = await family();
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [{ questionId: 'birthDate', answer: '1984-02' }],
+      }),
+    );
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'residenceCountry', answer: 'BR' }],
+      }),
+    );
+    expect(await questionOf(alice, people.bruno, 'birthDate')).toEqual({ id: 'birthDate' });
+    viewOf(
+      await files.replaceShares(bruno, {
+        personId: people.bruno,
+        profile: [alice],
+        finances: [],
+        checklist: [],
+      }),
+    );
+    expect((await questionOf(alice, people.bruno, 'birthDate'))?.answer).toBe('1984-02');
+    expect(await questionOf(alice, people.bruno, 'residenceCountry')).toEqual({
+      id: 'residenceCountry',
+      answer: 'BR',
+      answeredBy: people.alice,
+    });
+    // An answer the same as the keeper's is no proposal.
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'birthDate', answer: '1984-02' }],
+      }),
+    );
+    expect((await proposals(people.bruno)).map(({ question_id }) => question_id)).toEqual([
+      'residenceCountry',
+    ]);
+    // A profile share does not tell her which finance questions he answered.
+    const income = {
+      kind: 'active',
+      monthly: { amount: '5000', currency: 'BRL' },
+      sourceCountry: 'BR',
+    };
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [{ questionId: 'incomes', answer: [income] }],
+      }),
+    );
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [
+          {
+            questionId: 'incomes',
+            answer: [{ ...income, monthly: { amount: '6000', currency: 'BRL' } }],
+          },
+        ],
+      }),
+    );
+    expect((await questionOf(alice, people.bruno, 'incomes'))?.answeredBy).toBe(people.alice);
+  });
+
+  it('takes "Não sei" or a completeness "no" as no answer, withdrawing the author’s own', async () => {
+    const { alice, people } = await family();
+    const send = async (answers: { questionId: QuestionId; answer: unknown }[]) =>
+      viewOf(await files.answerQuestions(alice, { personId: people.bruno, answers }));
+    const proposed = async () =>
+      (await events(alice)).filter(({ code }) => code === 'answer_proposed').length;
+    const citizenships = [{ country: 'BR', basis: 'birth' }];
+    await send([
+      { questionId: 'citizenships', answer: citizenships },
+      { questionId: 'allChildren', answer: true },
+    ]);
+    const before = await proposed();
+    await send([{ questionId: 'citizenships', answer: citizenships }]);
+    expect(await proposed()).toBe(before);
+    await send([
+      { questionId: 'citizenships', answer: null },
+      { questionId: 'allChildren', answer: false },
+    ]);
+    expect(await proposals(people.bruno)).toEqual([]);
+  });
+
+  it('refuses assets, relationships, a business link and people outside the case', async () => {
+    const { alice, people } = await family();
+    const answer = async (personId: string, questionId: QuestionId, value: unknown) =>
+      refusal(
+        await files.answerQuestions(alice, { personId, answers: [{ questionId, answer: value }] }),
+      );
+    expect(await answer(people.bruno, 'assets', [])).toBe('case_invalid');
+    expect(await answer(people.bruno, 'relationships', [])).toBe('case_invalid');
+    expect(await answer(people.bruno, 'assets', null)).toBe('case_invalid');
+    expect(await answer(people.bruno, 'residenceCountry', 'IT')).toBe('case_invalid');
+    expect(await answer(people.bruno, 'dependsOn', [people.bruno])).toBe('case_invalid');
+    expect(
+      await answer(people.bruno, 'workPeriods', [
+        { relation: 'owner', business: randomUUID(), start: '2015' },
+      ]),
+    ).toBe('case_invalid');
+    const other = await account();
+    const otherCase = viewOf(await files.create(other, 'Diana'));
+    expect(await answer(otherCase.me, 'birthDate', '1990')).toBe('not_found');
+    expect(await proposals(people.bruno)).toEqual([]);
+  });
+
+  it('drops a proposal its author made before the person was handed to them', async () => {
+    const { alice, bruno, people } = await family();
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.child,
+        answers: [{ questionId: 'birthDate', answer: '2015-03' }],
+      }),
+    );
+    viewOf(await files.handOver(alice, { personId: people.child, accountId: bruno }));
+    expect(await proposals(people.child)).toEqual([
+      { question_id: 'birthDate', author_account_id: bruno, status: 'superseded' },
+    ]);
+    expect(await questionOf(bruno, people.child, 'birthDate')).toEqual({ id: 'birthDate' });
+  });
+
+  it('removes the proposals with their author’s membership and with their person', async () => {
+    const { alice, bruno, people } = await family();
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'birthDate', answer: '1984-02' }],
+      }),
+    );
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.child,
+        answers: [{ questionId: 'birthDate', answer: '2015-03' }],
+      }),
+    );
+    viewOf(await files.removePerson(alice, people.child));
+    expect(await proposals(people.child)).toEqual([]);
+    expect(await files.leave(alice)).toBe('left');
+    expect(await proposals(people.bruno)).toEqual([]);
+    expect((await questionOf(bruno, people.bruno, 'birthDate'))?.answer).toBeUndefined();
   });
 });
 

@@ -39,6 +39,16 @@ import {
   type StoredFinances,
   type StoredProfile,
   applyAnswers,
+  answerOf,
+  answerReadsAs,
+  keeperAnswered,
+  proposalFits,
+  proposable,
+  proposalKept,
+  readsAsNoAnswer,
+  type Question,
+  type QuestionId,
+  type QuestionState,
   classifiedCodesKnown,
   comparedCountries,
   comparisonPreferencesSchema,
@@ -64,6 +74,7 @@ import {
 import type { PinnedCountries, RuleTexts } from '@arca/knowledge';
 import { randomBytes } from 'node:crypto';
 import { type SQL, sql } from 'drizzle-orm';
+import { textArray } from '../sql-arrays.js';
 import type { z } from 'zod';
 import type { AuditLog, AuditRecord } from '../audit/log.js';
 import { fileUnderCountry, lockOwnDocuments } from '../vault/documents.js';
@@ -72,6 +83,7 @@ import {
   type EvaluatedAsOf,
   destinationComparison,
 } from './comparison.js';
+import { answeredBy, knownCodes, readEffectiveCase } from './proposals.js';
 import { caseQuestions, questionState } from './questions.js';
 import { type CaseEvaluationsView, caseEvaluations } from './evaluations.js';
 import { type RouteDocumentsView, type SeenMark, caseRouteDocuments } from './route-documents.js';
@@ -86,7 +98,14 @@ import {
   readPlan,
   savePlan,
 } from './plan.js';
-import { type CaseRows, caseView, lockCase, memberCase, readCase } from './view.js';
+import {
+  type CasePersonRow,
+  type CaseRows,
+  caseView,
+  lockCase,
+  memberCase,
+  readCase,
+} from './view.js';
 
 /** Why a write was refused; each answers one status, and says nothing of a hidden row. */
 export type CaseRefusal = 'not_found' | 'case_exists' | 'case_limit' | 'case_invalid';
@@ -490,6 +509,32 @@ async function unlinkMarks(tx: Transaction, personId: string) {
      WHERE person_id = ${personId} AND vault_owner_id IS NOT NULL`);
 }
 
+interface Answered {
+  readonly questionId: QuestionId;
+  readonly answer: unknown;
+}
+
+/** A question of the flow by its ID; the contract admits only these. */
+function asked(questionId: QuestionId): Question {
+  const question = questionFlow.find(({ id }) => id === questionId);
+  if (question === undefined) throw new Refused('case_invalid');
+  return question;
+}
+
+const emptyQuestionState: QuestionState = {
+  facts: {},
+  dependsOn: null,
+  finances: undefined,
+  assets: [],
+  relationships: [],
+};
+
+/**
+ * A proposal's size, below the table's 32 KiB check: the database measures its JSON text form,
+ * which adds a space after every colon and comma.
+ */
+const maxProposalBytes = 24576;
+
 export function createCaseFiles({
   db,
   audit,
@@ -499,12 +544,10 @@ export function createCaseFiles({
   studyFields,
   evaluation,
 }: CaseFilesSettings): CaseFiles {
-  const known = {
-    countries: new Set(countries.countries),
-    formerCountries: new Set(countries.formerCountries),
-    occupations: new Set(occupations),
-    studyFields: new Set(studyFields),
-  };
+  const known = knownCodes(countries, occupations, studyFields);
+  /** The viewer's case as its answers count, initial answers merged (ADR-0045). */
+  const readEffective = (tx: Transaction, accountId: string, caseId?: string) =>
+    readEffectiveCase(tx, accountId, known, caseId);
   /**
    * Runs one write in the viewer's case under its lock, then records its events once it
    * committed. `work` throws `Refused` to roll back with a refusal.
@@ -522,6 +565,7 @@ export function createCaseFiles({
         const before = await readCase(tx, accountId, caseId);
         if (before === undefined) throw new Refused('not_found');
         events = await work(tx, before);
+        // The view shows the rows as stored; only the readers that evaluate count initial answers.
         const after = await readCase(tx, accountId, caseId);
         if (after === undefined) throw new Refused('not_found');
         return caseView(after, accountId);
@@ -561,7 +605,7 @@ export function createCaseFiles({
     ]);
     const today = evaluation.today();
     return withIdentity(db(), { accountId }, async (tx) => {
-      const rows = await readCase(tx, accountId);
+      const rows = await readEffective(tx, accountId);
       if (rows === undefined) return null;
       const evaluated = caseEvaluations(rows, {
         catalog,
@@ -620,6 +664,159 @@ export function createCaseFiles({
       return rows === undefined ? null : caseView(rows, accountId);
     });
 
+  /**
+   * Saves a kept person's answers, then closes the open proposals the save decides (ADR-0045): on
+   * a question the keeper had not answered, every one; on one they had, those their new answer
+   * matches or replaces. Each closes as accepted when the keeper kept its answer, else superseded.
+   */
+  const saveAnswers = async (
+    tx: Transaction,
+    rows: CaseRows,
+    personId: string,
+    answers: readonly Answered[],
+  ): Promise<readonly Event[]> => {
+    const before = questionState(rows, personId);
+    const applied = applyAnswers(before, answers, known);
+    if (!applied.ok) throw new Refused('case_invalid');
+    const after = applied.state;
+    const answered = new Set(answers.map(({ questionId }) => asked(questionId).target.kind));
+    if (answered.has('fact') || answered.has('marker') || answered.has('dependence')) {
+      await saveProfile(tx, rows, personId, after.facts, after.dependsOn, known);
+    }
+    if ((answered.has('incomes') || answered.has('assetsMarker')) && after.finances) {
+      await saveFinances(tx, personId, after.finances);
+    }
+    if (answered.has('assets')) await saveHeldAssets(tx, personId, before.assets, after.assets);
+    if (answered.has('relationships')) {
+      const details = new Map(after.relationships.map((row) => [row.id, row.relationship]));
+      const relationships = rows.relationships.map(({ id, ...relationship }) => ({
+        id,
+        ...(details.get(id) ?? relationship),
+      }));
+      refuseUnless(
+        validCaseStructure(rows.people, relationships, isoDate(today())),
+        'case_invalid',
+      );
+      const stored = new Map(before.relationships.map((row) => [row.id, row.relationship]));
+      for (const { id, relationship } of after.relationships) {
+        const details = JSON.stringify(relationship.details);
+        if (details === JSON.stringify(stored.get(id)?.details)) continue;
+        refuseUnless(
+          await one(
+            tx,
+            sql`UPDATE cases.relationship SET details = ${details}::jsonb
+                 WHERE id = ${id} RETURNING id`,
+          ),
+          'not_found',
+        );
+      }
+    }
+    const saved = answers.map(({ questionId }) => questionId);
+    await tx.execute(sql`
+      INSERT INTO cases.person_profile (person_id, facts, answered_questions)
+      VALUES (${personId}, '{}'::jsonb, ${textArray(saved)})
+      ON CONFLICT (person_id) DO UPDATE
+        SET answered_questions = ARRAY(
+          SELECT DISTINCT unnest(cases.person_profile.answered_questions || excluded.answered_questions)
+           ORDER BY 1)`);
+    // Saving a step resends its answers unchanged, which decides no suggestion (#596 does).
+    const events: Event[] = [];
+    const answeredBefore = answeredBy(rows, personId);
+    for (const { questionId } of answers) {
+      const question = asked(questionId);
+      const initial = !keeperAnswered(question, before, answeredBefore);
+      const changed =
+        JSON.stringify(answerOf(question, before)) !== JSON.stringify(answerOf(question, after));
+      for (const proposal of rows.proposals) {
+        if (proposal.personId !== personId || proposal.questionId !== questionId) continue;
+        const kept = proposalKept(question, after, proposal, known);
+        if (!initial && !changed && !kept) continue;
+        refuseUnless(
+          await one(
+            tx,
+            sql`UPDATE cases.answer_proposal
+                   SET status = ${kept ? 'accepted' : 'superseded'}, decided_at = now()
+                 WHERE id = ${proposal.id} AND status = 'open' RETURNING id`,
+          ),
+          'not_found',
+        );
+        if (!kept) continue;
+        const accepted = event('answer_proposal_accepted', {
+          personId,
+          questionId,
+          authorAccountId: proposal.author,
+        });
+        events.push(accepted, { ...accepted, subjectAccountId: proposal.author });
+      }
+    }
+    return events;
+  };
+
+  /**
+   * Stores the viewer's answers for a person they do not keep as their answer proposals, one per
+   * question, each replacing the viewer's earlier one (ADR-0045). "Não sei", a completeness "no",
+   * or an answer that reads the same as what the viewer already sees of the person is no proposal:
+   * it only withdraws the viewer's earlier one.
+   */
+  const proposeAnswers = async (
+    tx: Transaction,
+    rows: CaseRows,
+    accountId: string,
+    person: CasePersonRow,
+    answers: readonly Answered[],
+  ): Promise<readonly Event[]> => {
+    const fits = { personId: person.id, people: new Set(rows.people.map(({ id }) => id)) };
+    refuseUnless(
+      answers.every(
+        ({ questionId, answer }) =>
+          proposable(asked(questionId)) &&
+          (readsAsNoAnswer(asked(questionId), answer) ||
+            proposalFits(asked(questionId), answer, fits)) &&
+          Buffer.byteLength(JSON.stringify({ questionId, answer })) <= maxProposalBytes,
+      ),
+      'case_invalid',
+    );
+    refuseUnless(applyAnswers(emptyQuestionState, answers, known).ok, 'case_invalid');
+    const seen = questionState(rows, person.id);
+    const events: Event[] = [];
+    for (const { questionId, answer } of answers) {
+      const question = asked(questionId);
+      const own = rows.proposals.find(
+        (proposal) =>
+          proposal.personId === person.id &&
+          proposal.questionId === questionId &&
+          proposal.author === accountId,
+      );
+      const noAnswer = readsAsNoAnswer(question, answer);
+      if (own !== undefined && !noAnswer) {
+        const proposed = applyAnswers(
+          emptyQuestionState,
+          [{ questionId, answer: own.answer }],
+          known,
+        );
+        if (proposed.ok && answerReadsAs(question, proposed.state, questionId, answer, known)) {
+          continue;
+        }
+      }
+      if (own !== undefined) {
+        await tx.execute(sql`DELETE FROM cases.answer_proposal WHERE id = ${own.id}`);
+      }
+      if (noAnswer || answerReadsAs(question, seen, questionId, answer, known)) continue;
+      await tx.execute(sql`
+        INSERT INTO cases.answer_proposal
+          (case_id, person_id, question_id, author_account_id, answer)
+        VALUES (${rows.caseId}, ${person.id}, ${questionId}, ${accountId},
+                ${JSON.stringify({ questionId, answer })}::jsonb)`);
+      const proposed = event('answer_proposed', {
+        personId: person.id,
+        questionId,
+        authorAccountId: accountId,
+      });
+      events.push(proposed, { ...proposed, subjectAccountId: person.keeperAccountId });
+    }
+    return events;
+  };
+
   return {
     view,
 
@@ -675,6 +872,10 @@ export function createCaseFiles({
     handOver: (accountId, { personId, accountId: newKeeper }) =>
       write(accountId, async (tx) => {
         await unlinkMarks(tx, personId);
+        // The next keeper's own proposals on the person would otherwise come back after another hand-over.
+        await tx.execute(sql`
+          UPDATE cases.answer_proposal SET status = 'superseded', decided_at = now()
+           WHERE person_id = ${personId} AND author_account_id = ${newKeeper} AND status = 'open'`);
         const handed = await tx.execute<{ handed: boolean }>(
           sql`SELECT cases.hand_over(${personId}, ${newKeeper}) AS handed`,
         );
@@ -845,7 +1046,7 @@ export function createCaseFiles({
 
     questions: (accountId) =>
       withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readCase(tx, accountId);
+        const rows = await readEffective(tx, accountId);
         return rows === undefined
           ? null
           : caseQuestions(rows, countries, { occupations, studyFields });
@@ -853,7 +1054,7 @@ export function createCaseFiles({
 
     playback: (accountId) =>
       withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readCase(tx, accountId);
+        const rows = await readEffective(tx, accountId);
         return rows === undefined ? null : casePlayback(rows, accountId, isoDate(today()));
       }),
 
@@ -862,14 +1063,14 @@ export function createCaseFiles({
 
     recognitionHolders: (accountId, tracks) =>
       withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readCase(tx, accountId);
+        const rows = await readEffective(tx, accountId);
         return rows === undefined ? null : caseRecognitionHolders(rows, tracks, evaluation.today());
       }),
 
     routeDocuments: async (accountId, routeId, principalId) => {
       const [states, { catalog }] = await Promise.all([evaluation.states(), evaluation.rules()]);
       return withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readCase(tx, accountId);
+        const rows = await readEffective(tx, accountId);
         if (rows === undefined) return null;
         const marks = await tx.execute<{
           person_id: string;
@@ -996,49 +1197,11 @@ export function createCaseFiles({
 
     answerQuestions: (accountId, { personId, answers }) =>
       write(accountId, async (tx, rows) => {
-        keptPerson(rows, personId);
-        const before = questionState(rows, personId);
-        const applied = applyAnswers(before, answers, known);
-        refuseUnless(applied.ok, 'case_invalid');
-        if (!applied.ok) return [];
-        const after = applied.state;
-        const answered = new Set(
-          answers.flatMap(({ questionId }) =>
-            questionFlow.filter(({ id }) => id === questionId).map(({ target }) => target.kind),
-          ),
-        );
-        if (answered.has('fact') || answered.has('marker') || answered.has('dependence')) {
-          await saveProfile(tx, rows, personId, after.facts, after.dependsOn, known);
-        }
-        if ((answered.has('incomes') || answered.has('assetsMarker')) && after.finances) {
-          await saveFinances(tx, personId, after.finances);
-        }
-        if (answered.has('assets')) await saveHeldAssets(tx, personId, before.assets, after.assets);
-        if (answered.has('relationships')) {
-          const details = new Map(after.relationships.map((row) => [row.id, row.relationship]));
-          const relationships = rows.relationships.map(({ id, ...relationship }) => ({
-            id,
-            ...(details.get(id) ?? relationship),
-          }));
-          refuseUnless(
-            validCaseStructure(rows.people, relationships, isoDate(today())),
-            'case_invalid',
-          );
-          const stored = new Map(before.relationships.map((row) => [row.id, row.relationship]));
-          for (const { id, relationship } of after.relationships) {
-            const details = JSON.stringify(relationship.details);
-            if (details === JSON.stringify(stored.get(id)?.details)) continue;
-            refuseUnless(
-              await one(
-                tx,
-                sql`UPDATE cases.relationship SET details = ${details}::jsonb
-                     WHERE id = ${id} RETURNING id`,
-              ),
-              'not_found',
-            );
-          }
-        }
-        return [];
+        const person = rows.people.find((row) => row.id === personId);
+        if (person === undefined) throw new Refused('not_found');
+        return person.keptByMe
+          ? saveAnswers(tx, rows, personId, answers)
+          : proposeAnswers(tx, rows, accountId, person, answers);
       }),
 
     comparison: (accountId) =>
@@ -1096,7 +1259,7 @@ export function createCaseFiles({
     plan: async (accountId) => {
       const [states, { catalog }] = await Promise.all([evaluation.states(), evaluation.rules()]);
       return withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readCase(tx, accountId);
+        const rows = await readEffective(tx, accountId);
         return rows === undefined
           ? null
           : familyPlan(rows, await readPlan(tx, rows.caseId), planSettings(catalog, states));
@@ -1114,7 +1277,7 @@ export function createCaseFiles({
         const caseId = await memberCase(tx, accountId);
         if (caseId === undefined) return { ok: false, reason: 'not_found' };
         await lockCase(tx, caseId);
-        const rows = await readCase(tx, accountId, caseId);
+        const rows = await readEffective(tx, accountId, caseId);
         if (rows === undefined) return { ok: false, reason: 'not_found' };
         if (planRevision(await readPlan(tx, caseId)) !== revision) {
           return { ok: false, reason: 'plan_changed' };

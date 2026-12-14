@@ -161,11 +161,17 @@ export const namesReady = (draft: IntakeDraft, choices: IntakeChoices) =>
     ({ displayName }) => displayName.length >= 1 && displayName.length <= 80,
   );
 
-/** A person's stored answers by question, as the guided questions hold them. */
+/**
+ * A person's stored answers by question, as the guided questions hold them: the keeper's own, since
+ * another member's initial answer is theirs to confirm, not to absorb.
+ */
 export function storedAnswers(questions: CaseQuestions, personId: string) {
   return new Map<string, unknown>(
     (questions.people.find((entry) => entry.personId === personId)?.steps ?? []).flatMap(
-      ({ questions: asked }) => asked.map(({ id, answer }) => [id, answer] as const),
+      ({ questions: asked }) =>
+        asked
+          .filter(({ answeredBy }) => answeredBy === undefined)
+          .map(({ id, answer }) => [id, answer] as const),
     ),
   );
 }

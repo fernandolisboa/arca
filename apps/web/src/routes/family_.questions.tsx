@@ -190,7 +190,7 @@ function Answering({
         <h3 className="font-display text-lead">{t('playback.title')}</h3>
         <CaseSummary
           people={view.people}
-          kept={new Set(questions.people.map((entry) => entry.personId))}
+          kept={new Set(questions.people.filter(({ kept }) => kept).map((entry) => entry.personId))}
           onPick={(chosen, question) => {
             setPersonId(chosen);
             go(definitions.get(question)?.step ?? 'basics');
@@ -214,6 +214,7 @@ function Answering({
         ?.answer,
     ),
     studyFields: questions.studyFields,
+    forOther: !person.kept,
   };
   const choosePerson = (chosen: string) => {
     setPersonId(chosen);
@@ -309,9 +310,15 @@ function Answering({
           })}
         </ol>
       </nav>
+      {!person.kept && (
+        <p className="rounded-control border border-line bg-soft px-4 py-3">
+          {t('questions.forOther', { name: names.get(person.personId) ?? '' })}
+        </p>
+      )}
       <StepForm
         key={`${person.personId}:${current.id}`}
         name={names.get(person.personId) ?? ''}
+        me={view.me}
         step={current}
         position={at + 1}
         steps={person.steps.length}
@@ -334,6 +341,7 @@ function Answering({
 
 function StepForm({
   name,
+  me,
   step,
   position,
   steps,
@@ -343,6 +351,8 @@ function StepForm({
   onSaved,
 }: {
   readonly name: string;
+  /** The viewer's own person. */
+  readonly me: string;
   readonly step: PersonQuestions['steps'][number];
   readonly position: number;
   readonly steps: number;
@@ -371,13 +381,25 @@ function StepForm({
         const direction: Direction =
           event.nativeEvent.submitter?.getAttribute('value') === backValue ? 'back' : 'next';
         setFailure(undefined);
+        // A question left untouched is not an answer; for another person, neither is an unchanged one.
+        const answers = step.questions
+          .filter(({ id }) => {
+            const draft = drafts.get(id);
+            if (!context.forOther) return draft !== undefined || saved.get(id) !== undefined;
+            return draft !== undefined && JSON.stringify(draft) !== JSON.stringify(saved.get(id));
+          })
+          .map(({ id }) => ({
+            questionId: id,
+            answer: sentAnswer(drafts.get(id) ?? null, saved.get(id)),
+          }));
+        if (answers.length === 0) {
+          onSaved(direction);
+          return;
+        }
         setPending(true);
         writeCase(passkeys, routes.answerCaseQuestions, {
           personId: context.personId,
-          answers: step.questions.map(({ id }) => ({
-            questionId: id,
-            answer: sentAnswer(drafts.get(id) ?? null, saved.get(id)),
-          })),
+          answers,
         })
           .then(async (updated) => {
             queryClient.setQueryData(caseQuery.queryKey, { case: updated });
@@ -414,6 +436,15 @@ function StepForm({
                 {hint !== undefined && <p className="text-small text-muted">{hint}</p>}
               </div>
               <div className="min-w-0">
+                {asked.answeredBy !== undefined && (
+                  <p className="mb-2 text-small font-medium text-muted">
+                    {asked.answeredBy === me
+                      ? t('questions.answeredByYou')
+                      : t('questions.answeredBy', {
+                          name: context.names.get(asked.answeredBy) ?? '',
+                        })}
+                  </p>
+                )}
                 <QuestionEditor
                   questionId={asked.id}
                   input={definition.input}

@@ -1,7 +1,10 @@
 import type { CaseView } from '@arca/api-contract/routes';
 import { lockKey, type Transaction } from '@arca/db';
 import {
+  type QuestionId,
   type ShareScope,
+  questionFlow,
+  questionIds,
   type StoredProfile,
   type VisibleCaseRows,
   ownsBusiness,
@@ -19,6 +22,19 @@ export interface CasePersonRow {
   readonly caseMember: boolean;
   readonly accountId: string | null;
   readonly keptByMe: boolean;
+  readonly keeperAccountId: string;
+  /** Whether the viewer sees the person's finances: they keep the person, or hold that share. */
+  readonly financesSeen: boolean;
+}
+
+/** An open answer proposal the viewer sees: their own, or one for a person they keep (ADR-0045). */
+export interface ProposalRow {
+  readonly id: string;
+  readonly personId: string;
+  readonly questionId: QuestionId;
+  readonly author: string;
+  readonly answer: unknown;
+  readonly proposedAt: string;
 }
 
 /** Everything of the case the viewer sees, under row-level security (spec 0007, R1). */
@@ -33,7 +49,24 @@ export interface CaseRows extends Omit<VisibleCaseRows, 'people' | 'relationship
     readonly accountId: string;
     readonly scope: ShareScope;
   }[];
+  readonly proposals: readonly ProposalRow[];
+  /** The questions each person's keeper saved, for the profiles the viewer sees (ADR-0045). */
+  readonly answered: readonly {
+    readonly personId: string;
+    readonly questionIds: readonly string[];
+  }[];
+  /**
+   * The proposals that count as an initial answer, once `effectiveCase` merged them; none in the
+   * rows as stored.
+   */
+  readonly initialAnswers: readonly ProposalRow[];
 }
+
+const financeQuestions = new Set<string>(
+  questionFlow
+    .filter(({ target }) => ['incomes', 'assetsMarker', 'assets'].includes(target.kind))
+    .map(({ id }) => id),
+);
 
 /** The key the empty-case cleanup and the definer functions lock: a case's writes run one at a time. */
 export const lockCase = (tx: Transaction, caseId: string) =>
@@ -65,15 +98,19 @@ export async function readCase(
     case_member: boolean;
     account_id: string | null;
     kept: boolean;
+    keeper_account_id: string;
   }>(sql`
-    SELECT id, display_name, case_member, account_id, keeper_account_id = ${accountId} AS kept
+    SELECT id, display_name, case_member, account_id, keeper_account_id = ${accountId} AS kept,
+           keeper_account_id
       FROM cases.person WHERE case_id = ${caseId} ORDER BY created_at, id`);
   const profiles = await rows<{
     person_id: string;
     facts: unknown;
     dependence_answered: boolean;
+    answered_questions: string[];
   }>(sql`
-    SELECT person_id, facts, dependence_answered FROM cases.person_profile WHERE ${ofCase}`);
+    SELECT person_id, facts, dependence_answered, answered_questions
+      FROM cases.person_profile WHERE ${ofCase}`);
   const dependence = await rows<{ person_id: string; depends_on_id: string }>(sql`
     SELECT person_id, depends_on_id FROM cases.dependence
      WHERE case_id = ${caseId} ORDER BY person_id, depends_on_id`);
@@ -123,6 +160,28 @@ export async function readCase(
   }>(sql`
     SELECT person_id, grantee_account_id, scope FROM cases.share
      WHERE case_id = ${caseId} ORDER BY person_id, scope, grantee_account_id`);
+  // A proposal by the person's own keeper, left from before a hand-over, answers nothing.
+  const proposals = await rows<{
+    id: string;
+    person_id: string;
+    question_id: string;
+    author_account_id: string;
+    answer: { answer: unknown };
+    created_at: string;
+  }>(sql`
+    SELECT p.id, p.person_id, p.question_id, p.author_account_id, p.answer,
+           to_json(p.created_at)#>>'{}' AS created_at
+      FROM cases.answer_proposal p JOIN cases.person ON cases.person.id = p.person_id
+     WHERE p.case_id = ${caseId} AND p.status = 'open'
+       AND p.author_account_id <> cases.person.keeper_account_id
+     ORDER BY p.created_at, p.id`);
+  const asked = new Set<string>(questionIds);
+  const financesSeen = new Set([
+    ...people.filter((row) => row.kept).map((row) => row.id),
+    ...shares
+      .filter((row) => row.grantee_account_id === accountId && row.scope === 'finances')
+      .map((row) => row.person_id),
+  ]);
   return {
     caseId,
     people: people.map((row) => ({
@@ -131,6 +190,8 @@ export async function readCase(
       caseMember: row.case_member,
       accountId: row.account_id,
       keptByMe: row.kept,
+      keeperAccountId: row.keeper_account_id,
+      financesSeen: financesSeen.has(row.id),
     })),
     profiles: profiles.map((row) => ({
       personId: row.person_id,
@@ -176,6 +237,29 @@ export async function readCase(
       accountId: row.grantee_account_id,
       scope: row.scope,
     })),
+    // A question the flow no longer asks fails closed.
+    proposals: proposals.flatMap((row) =>
+      asked.has(row.question_id)
+        ? [
+            {
+              id: row.id,
+              personId: row.person_id,
+              questionId: row.question_id as QuestionId,
+              author: row.author_account_id,
+              answer: row.answer.answer,
+              proposedAt: row.created_at,
+            },
+          ]
+        : [],
+    ),
+    // Which finance questions the keeper saved is theirs to share with the finances.
+    answered: profiles.map((row) => ({
+      personId: row.person_id,
+      questionIds: financesSeen.has(row.person_id)
+        ? row.answered_questions
+        : row.answered_questions.filter((id) => !financeQuestions.has(id)),
+    })),
+    initialAnswers: [],
   };
 }
 
@@ -189,7 +273,7 @@ export const sharedWith = (rows: CaseRows, accountId: string, personId: string) 
  * A profile shown to someone other than its keeper: a work period names its business only while
  * the viewer sees the person own it, so the profile share alone reveals no asset (ADR-0036).
  */
-function withVisibleBusinesses(
+export function withVisibleBusinesses(
   rows: CaseRows,
   personId: string,
   facts: StoredProfile['facts'],

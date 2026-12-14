@@ -22,6 +22,7 @@ import {
 let database: string;
 
 const tables = [
+  'answer_proposal',
   'asset',
   'asset_owner',
   'case_file',
@@ -292,6 +293,14 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
         'operating_since',
         'employees',
       ],
+      'answer_proposal INSERT': [
+        'case_id',
+        'person_id',
+        'question_id',
+        'author_account_id',
+        'answer',
+      ],
+      'answer_proposal UPDATE': ['status', 'decided_at'],
       'asset_owner UPDATE': ['confirmed'],
       'checklist_mark INSERT': [
         'case_id',
@@ -327,8 +336,8 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'person UPDATE': ['display_name', 'case_member'],
       'person_finances INSERT': ['person_id', 'incomes', 'assets_recorded_in_full'],
       'person_finances UPDATE': ['incomes', 'assets_recorded_in_full', 'updated_at'],
-      'person_profile INSERT': ['person_id', 'facts', 'dependence_answered'],
-      'person_profile UPDATE': ['facts', 'dependence_answered', 'updated_at'],
+      'person_profile INSERT': ['person_id', 'facts', 'dependence_answered', 'answered_questions'],
+      'person_profile UPDATE': ['facts', 'dependence_answered', 'updated_at', 'answered_questions'],
       'plan_move INSERT': ['case_id', 'position', 'stage', 'route_id', 'principal_id'],
       'plan_move_dependent INSERT': ['move_id', 'case_id', 'person_id'],
       'relationship INSERT': ['id', 'case_id', 'kind', 'from_person_id', 'to_person_id', 'details'],
@@ -375,6 +384,8 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       return result.rows.map(({ role, table, privilege }) => `${role} ${table} ${privilege}`);
     });
     expect(access).toEqual([
+      'app_jobs answer_proposal DELETE',
+      'app_jobs answer_proposal SELECT',
       'app_jobs comparison_preferences DELETE',
       'app_jobs comparison_preferences SELECT',
       'app_jobs family_brief DELETE',
@@ -1394,6 +1405,177 @@ describe('family briefs (ADR-0043)', () => {
   });
 });
 
+describe('answer proposals (ADR-0045)', () => {
+  const propose = (client: pg.Client, family: Family, person: string, author: string) =>
+    client.query<{ id: string }>(
+      `INSERT INTO cases.answer_proposal (case_id, person_id, question_id, author_account_id, answer)
+       VALUES ($1, $2, 'birthDate', $3, '{"questionId": "birthDate", "answer": "1984"}')
+       RETURNING id`,
+      [family.caseId, person, author],
+    );
+  const seen = (client: pg.Client) =>
+    ids(
+      client,
+      `SELECT person_id || ':' || author_account_id || ':' || status AS id FROM cases.answer_proposal`,
+    );
+
+  it('shows a third member of the case none of the others’ proposals, though they may propose', async () => {
+    const family = await seedFamily();
+    const { caseId, alice, bruno, people } = family;
+    const carla = randomUUID();
+    await withClient(adminTarget(database), (client) =>
+      client.query(`INSERT INTO cases.member (account_id, case_id) VALUES ($1, $2)`, [
+        carla,
+        caseId,
+      ]),
+    );
+    await as('app_api', alice, (client) => propose(client, family, people.bruno, alice), {
+      commit: true,
+    });
+    await as('app_api', bruno, (client) => propose(client, family, people.child, bruno), {
+      commit: true,
+    });
+    await as('app_api', carla, async (client) => {
+      expect(await seen(client)).toEqual([]);
+      const closed = await client.query(
+        `UPDATE cases.answer_proposal SET status = 'declined', decided_at = now()`,
+      );
+      expect(closed.rowCount).toBe(0);
+      expect((await client.query('DELETE FROM cases.answer_proposal')).rowCount).toBe(0);
+      await propose(client, family, people.bruno, carla);
+      expect(await seen(client)).toEqual([`${people.bruno}:${carla}:open`]);
+    });
+  });
+
+  it('lets a member propose for a person they do not keep, read by the author and the keeper alone', async () => {
+    const family = await seedFamily();
+    const { caseId, alice, bruno, diana, people } = family;
+    // Alice for Bruno and for his parent; Bruno for Alice's child.
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await propose(client, family, people.bruno, alice);
+        await propose(client, family, people.grandparent, alice);
+      },
+      { commit: true },
+    );
+    await as('app_api', bruno, (client) => propose(client, family, people.child, bruno), {
+      commit: true,
+    });
+    await as('app_api', alice, async (client) => {
+      expect(await seen(client)).toEqual(
+        sorted(
+          `${people.bruno}:${alice}:open`,
+          `${people.grandparent}:${alice}:open`,
+          `${people.child}:${bruno}:open`,
+        ),
+      );
+      // Not for a person she keeps, not as someone else, not in another case, not closed.
+      expect(await refused(client, ...proposeAs(caseId, people.child, alice))).toBe(
+        insufficientPrivilege,
+      );
+      expect(await refused(client, ...proposeAs(caseId, people.alice, bruno))).toBe(
+        insufficientPrivilege,
+      );
+      expect(await refused(client, ...proposeAs(family.otherCaseId, people.diana, alice))).toBe(
+        insufficientPrivilege,
+      );
+      expect(await refused(client, ...proposeAs(caseId, people.diana, alice))).toBe(
+        foreignKeyViolation,
+      );
+      expect(
+        await refused(
+          client,
+          `INSERT INTO cases.answer_proposal (case_id, person_id, question_id, author_account_id, answer)
+           VALUES ($1, $2, 'studying', $3, '{"questionId": "birthDate", "answer": true}')`,
+          [caseId, people.bruno, alice],
+        ),
+      ).toBe(checkViolation);
+      // She cannot change her own answer in place, nor close it.
+      expect(await refused(client, `UPDATE cases.answer_proposal SET answer = '{}'`)).toBe(
+        insufficientPrivilege,
+      );
+      const closed = await client.query(
+        `UPDATE cases.answer_proposal SET status = 'accepted', decided_at = now()
+          WHERE author_account_id = $1`,
+        [alice],
+      );
+      expect(closed.rowCount).toBe(0);
+      // She closes Bruno's proposal on her child, and deletes only her own.
+      const decided = await client.query(
+        `UPDATE cases.answer_proposal SET status = 'declined', decided_at = now()
+          WHERE person_id = $1`,
+        [people.child],
+      );
+      expect(decided.rowCount).toBe(1);
+      const reopened = await client.query(
+        `UPDATE cases.answer_proposal SET status = 'open', decided_at = NULL WHERE person_id = $1`,
+        [people.child],
+      );
+      expect(reopened.rowCount).toBe(0);
+      const deleted = await client.query('DELETE FROM cases.answer_proposal');
+      expect(deleted.rowCount).toBe(2);
+    });
+    await as('app_api', bruno, async (client) => {
+      expect(await seen(client)).toEqual(
+        sorted(
+          `${people.bruno}:${alice}:open`,
+          `${people.grandparent}:${alice}:open`,
+          `${people.child}:${bruno}:open`,
+        ),
+      );
+    });
+    // Diana, in another case, and an anonymous request see none.
+    expect(await as('app_api', diana, seen)).toEqual([]);
+    expect(await as('app_api', undefined, seen)).toEqual([]);
+  });
+
+  it('lets app_jobs erase only the identity’s proposals, and takes them with the person and the member', async () => {
+    const family = await seedFamily();
+    const { alice, bruno, people } = family;
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await propose(client, family, people.bruno, alice);
+        await propose(client, family, people.grandparent, alice);
+      },
+      { commit: true },
+    );
+    await as('app_api', bruno, (client) => propose(client, family, people.child, bruno), {
+      commit: true,
+    });
+    const rowsBy = (account: string) =>
+      countAsAdmin('FROM cases.answer_proposal WHERE author_account_id = $1', [account]);
+    await as(
+      'app_api',
+      bruno,
+      (client) => client.query('DELETE FROM cases.person WHERE id = $1', [people.grandparent]),
+      { commit: true },
+    );
+    expect(await rowsBy(alice)).toBe(1);
+    await as(
+      'app_jobs',
+      bruno,
+      async (client) => {
+        expect(await seen(client)).toEqual([`${people.child}:${bruno}:open`]);
+        await client.query('DELETE FROM cases.answer_proposal');
+      },
+      { commit: true },
+    );
+    expect(await rowsBy(bruno)).toBe(0);
+    expect(await rowsBy(alice)).toBe(1);
+    await as(
+      'app_api',
+      alice,
+      (client) => client.query('DELETE FROM cases.member WHERE account_id = $1', [alice]),
+      { commit: true },
+    );
+    expect(await rowsBy(alice)).toBe(0);
+  });
+});
+
 describe('family reports (#564)', () => {
   const write = (client: pg.Client, caseId: string, account: string) =>
     client.query<{ id: string }>(
@@ -1813,5 +1995,13 @@ function insertAs(caseId: string, reporter: string): [string, unknown[]] {
        (case_id, reporter_account_id, route_id, version_number, requirement_id, reason)
      VALUES ($1, $2, 'us-eb5', 1, 'capital', 'outdated')`,
     [caseId, reporter],
+  ];
+}
+
+function proposeAs(caseId: string, person: string, author: string): [string, unknown[]] {
+  return [
+    `INSERT INTO cases.answer_proposal (case_id, person_id, question_id, author_account_id, answer)
+     VALUES ($1, $2, 'birthDate', $3, '{"questionId": "birthDate", "answer": "1984"}')`,
+    [caseId, person, author],
   ];
 }

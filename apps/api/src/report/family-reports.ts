@@ -10,6 +10,7 @@ import { type Database, type Transaction, withIdentity } from '@arca/db';
 import {
   type CalendarDate,
   type CheckedReply,
+  type KnownCodes,
   type DecisionStates,
   type ReportDocumentArguments,
   type ReportStyle,
@@ -35,7 +36,8 @@ import { viewedSnapshot } from '../case/case-snapshot.js';
 import { evaluationContext } from '../case/evaluations.js';
 import { readBrief } from '../case/brief.js';
 import { readPlan, snapshotMoves } from '../case/plan.js';
-import { type CaseRows, lockCase, memberCase, readCase } from '../case/view.js';
+import { readEffectiveCase } from '../case/proposals.js';
+import { type CaseRows, lockCase, memberCase } from '../case/view.js';
 import { type RuleRequests, flaggedRouteUpdates } from './rule-requests.js';
 import { type Strategist, StrategistError, type StrategistReply } from './strategist.js';
 
@@ -86,6 +88,8 @@ export interface FamilyReportsDependencies {
   readonly logger: Logger;
   /** Milliseconds since the epoch, for how a flagged route's update request stands. */
   readonly now: () => number;
+  /** The codes an answer may name, to count other members' initial answers (ADR-0045). */
+  readonly known: KnownCodes;
 }
 
 const route = 'case:family-reports';
@@ -158,6 +162,7 @@ export function createFamilyReports({
   run,
   logger,
   now,
+  known,
 }: FamilyReportsDependencies): FamilyReportsService {
   /**
    * How each stored report stands for its author today: which routes it flagged have a newer active
@@ -251,7 +256,7 @@ export function createFamilyReports({
 
     list: (accountId) =>
       withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readCase(tx, accountId);
+        const rows = await readEffectiveCase(tx, accountId, known);
         if (rows === undefined) return null;
         const { rows: reports } = await tx.execute<StoredReport>(sql`
           SELECT id, written_at, style, document, fingerprints, brief_updated_at
@@ -276,7 +281,7 @@ export function createFamilyReports({
 
     read: (accountId, reportId) =>
       withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readCase(tx, accountId);
+        const rows = await readEffectiveCase(tx, accountId, known);
         if (rows === undefined) return null;
         const { rows: found } = await tx.execute<StoredReport>(sql`
           SELECT id, written_at, style, document, fingerprints, brief_updated_at
@@ -343,6 +348,8 @@ export interface ReportWriterDependencies {
   readonly logger: Logger;
   /** Monotonic milliseconds, for the model call's latency. */
   readonly now: () => number;
+  /** The codes an answer may name, to count other members' initial answers (ADR-0045). */
+  readonly known: KnownCodes;
 }
 
 /** The calls' token counts summed; a count any call left out is unknown, never a guess. */
@@ -434,7 +441,7 @@ interface Prepared {
  * during the model call. Nothing of the brief, the request or the reply is logged.
  */
 export function createReportWriter(dependencies: ReportWriterDependencies) {
-  const { db, jobsDb, audit, evaluation } = dependencies;
+  const { db, jobsDb, audit, evaluation, known } = dependencies;
 
   const prepare = (accountId: string, requestId: string) =>
     withIdentity(db(), { accountId }, async (tx): Promise<Prepared | 'ended' | 'not_found'> => {
@@ -448,7 +455,7 @@ export function createReportWriter(dependencies: ReportWriterDependencies) {
       );
       const [request] = requests;
       if (request === undefined) return 'ended';
-      const rows = await readCase(tx, accountId);
+      const rows = await readEffectiveCase(tx, accountId, known);
       if (rows?.caseId !== request.case_id) return 'not_found';
       const { brief } = await readBrief(tx, accountId);
       return {

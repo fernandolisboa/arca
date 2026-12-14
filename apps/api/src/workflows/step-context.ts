@@ -3,8 +3,11 @@ import {
   comparisonCatalog,
   createRuleTexts,
   departureChecklists,
+  occupationCodes,
+  pinnedCountries,
   recognitionTracks,
   shippedRuleTexts,
+  studyFieldCodes,
   versionCasesHash,
 } from '@arca/knowledge';
 import { useRuntimeConfig } from 'nitro/runtime-config';
@@ -42,6 +45,7 @@ import { ownerList } from '../knowledge/owner-list.js';
 import { postgresRuleStore, sha256 } from '../knowledge/rule-store.js';
 import { createReportWriter, type ReportWriter, writerRoute } from '../report/family-reports.js';
 import { createRuleRequests } from '../report/rule-requests.js';
+import { knownCodes } from '../case/proposals.js';
 import { accountNotice } from '../auth/account-notices.js';
 import { accounts } from '../auth/auth.js';
 import { correctionRequestLimits } from '../auth/limits.js';
@@ -318,6 +322,7 @@ export const reportSteps = once((): Promise<ReportWriter> => {
       ruleRequests,
       logger: stepLogger,
       now: () => performance.now(),
+      known: knownCodes(pinnedCountries, occupationCodes, studyFieldCodes),
     }),
   );
 });

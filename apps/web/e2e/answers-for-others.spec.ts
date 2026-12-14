@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test';
+import { signedIn } from './case-accounts.js';
+import { linkAccounts, resetRateLimits } from './postgres/accounts.js';
+import { watchProblems } from './problems.js';
+import { databaseServer } from './servers.js';
+
+test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see README)');
+test.beforeAll(async () => {
+  await resetRateLimits();
+});
+
+// ADR-0045: a member gives an initial answer for another adult, who sees who answered it.
+test('answers a question for another member, who sees it as theirs to confirm', async ({
+  page,
+  browser,
+}) => {
+  const problems = watchProblems(page);
+  const ana = await signedIn(page);
+  const brunoContext = await browser.newContext();
+  const brunoPage = await brunoContext.newPage();
+  const bruno = await signedIn(brunoPage);
+  await linkAccounts(ana, bruno);
+
+  await page.goto(`${databaseServer.origin}/family`);
+  await page.getByLabel('Seu nome').fill('Ana');
+  await page.getByRole('button', { name: 'Começar o caso' }).click();
+  await expect(page.getByText('Ana (você)')).toBeVisible();
+  const joined = await page.request.post(`${databaseServer.origin}/v1/case/members`, {
+    headers: { origin: databaseServer.origin },
+    data: { accountId: bruno, displayName: 'Bruno' },
+  });
+  expect(joined.status()).toBe(200);
+
+  // Bruno saves his first step without answering: a question he left blank stays open to Ana.
+  await brunoPage.goto(`${databaseServer.origin}/family/questions`);
+  await brunoPage
+    .getByRole('form', { name: 'Dados básicos' })
+    .getByRole('button', { name: 'Salvar e ir para Estudos e idiomas' })
+    .click();
+  await expect(brunoPage.getByRole('form', { name: 'Estudos e idiomas' })).toBeVisible();
+
+  await page.goto(`${databaseServer.origin}/family/questions`);
+  const people = page.getByRole('navigation', { name: 'Respostas de' });
+  await people.getByRole('button', { name: /^Bruno/ }).click();
+  await expect(
+    page.getByText('Você está respondendo por Bruno. Suas respostas já contam nos resultados'),
+  ).toBeVisible();
+  const basics = page.getByRole('form', { name: 'Dados básicos' });
+  const born = basics.getByRole('group', { name: 'Quando Bruno nasceu?' });
+  await born.getByLabel('Ano').fill('1984');
+  await basics.getByRole('button', { name: 'Salvar e ir para Estudos e idiomas' }).click();
+  await expect(page.getByRole('form', { name: 'Estudos e idiomas' })).toBeVisible();
+  await page
+    .getByRole('form', { name: 'Estudos e idiomas' })
+    .getByRole('button', { name: 'Voltar' })
+    .click();
+  await expect(page.getByText('Respondida por você')).toBeVisible();
+
+  // Bruno sees Ana's answer as his initial answer, and saving it makes it his.
+  await brunoPage.goto(`${databaseServer.origin}/family/questions`);
+  const his = brunoPage.getByRole('form', { name: 'Dados básicos' });
+  await expect(his.getByText('Respondida por Ana')).toBeVisible();
+  await expect(
+    his.getByRole('group', { name: 'Quando Bruno nasceu?' }).getByLabel('Ano'),
+  ).toHaveValue('1984');
+  await his.getByRole('button', { name: 'Salvar e ir para Estudos e idiomas' }).click();
+  await expect(brunoPage.getByRole('form', { name: 'Estudos e idiomas' })).toBeVisible();
+  await brunoPage
+    .getByRole('form', { name: 'Estudos e idiomas' })
+    .getByRole('button', { name: 'Voltar' })
+    .click();
+  await expect(brunoPage.getByRole('form', { name: 'Dados básicos' })).toBeVisible();
+  await expect(brunoPage.getByText('Respondida por Ana')).toHaveCount(0);
+
+  await brunoContext.close();
+  expect(problems).toEqual([]);
+});

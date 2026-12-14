@@ -488,6 +488,18 @@ export {
   relatedBy,
 } from './case/questions.js';
 export {
+  type EffectiveAnswers,
+  type OpenProposal,
+  type ProposalContext,
+  answerReadsAs,
+  effectiveAnswers,
+  keeperAnswered,
+  proposable,
+  proposalFits,
+  proposalKept,
+  readsAsNoAnswer,
+} from './case/proposals.js';
+export {
   type CaseIntakeDraft,
   type DraftPerson,
   type DraftRelationship,

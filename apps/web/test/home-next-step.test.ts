@@ -23,6 +23,7 @@ function questionsWith(...people: (readonly Question[])[]): CaseQuestions {
   return {
     people: people.map((questions, index) => ({
       personId: index === 0 ? me : child,
+      kept: true,
       steps: [{ id: 'basics', questions: [...questions] }],
     })),
     countries: [],
