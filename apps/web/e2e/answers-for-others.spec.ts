@@ -44,7 +44,7 @@ test('answers a question for another member, who sees it as theirs to confirm', 
   const people = page.getByRole('navigation', { name: 'Respostas de' });
   await people.getByRole('button', { name: /^Bruno/ }).click();
   await expect(
-    page.getByText('Você está respondendo por Bruno. Suas respostas já contam nos resultados'),
+    page.getByText('Você está respondendo por Bruno. Onde Bruno ainda não respondeu'),
   ).toBeVisible();
   const basics = page.getByRole('form', { name: 'Dados básicos' });
   const born = basics.getByRole('group', { name: 'Quando Bruno nasceu?' });
