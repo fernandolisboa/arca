@@ -15,6 +15,19 @@ import {
  * keeper's own answer always wins.
  */
 
+/** A proposal's life: open until the keeper accepts or declines it, or saves the question otherwise. */
+export const proposalStatuses = ['open', 'accepted', 'declined', 'superseded'] as const;
+export type ProposalStatus = (typeof proposalStatuses)[number];
+
+/** The state of a person nobody answered for yet. */
+export const emptyQuestionState: QuestionState = {
+  facts: {},
+  dependsOn: null,
+  finances: undefined,
+  assets: [],
+  relationships: [],
+};
+
 /** An open answer proposal: one author's answer to one question for one person. */
 export interface OpenProposal {
   readonly id: string;
@@ -167,3 +180,16 @@ export const proposalKept = (
   proposal: OpenProposal,
   known: KnownCodes,
 ) => answerReadsAs(question, saved, proposal.questionId, proposal.answer, known);
+
+/**
+ * A proposal's answer as the questionnaire shows an answer, read on its own; undefined when it
+ * no longer fits the question.
+ */
+export function shownProposal(
+  question: Question,
+  { questionId, answer }: Pick<OpenProposal, 'questionId' | 'answer'>,
+  known: KnownCodes,
+): unknown {
+  const applied = applyAnswers(emptyQuestionState, [{ questionId, answer }], known);
+  return applied.ok ? answerOf(question, applied.state) : undefined;
+}

@@ -863,6 +863,8 @@ export const auditEventDetails = {
   answer_proposed: answerProposalEvent,
   /** The keeper saved a question with the answer another member had given. */
   answer_proposal_accepted: answerProposalEvent,
+  /** The keeper declined another member's suggestion. */
+  answer_proposal_declined: answerProposalEvent,
   share_granted: caseShareEvent,
   share_revoked: caseShareEvent,
   /** A member reported a requirement of a version; the report's note stays out. */

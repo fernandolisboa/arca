@@ -10,6 +10,7 @@ import {
   proposalFits,
   proposalKept,
   questionFlow,
+  shownProposal,
 } from '../../src/index.js';
 
 /** Synthetic IDs only. */
@@ -222,5 +223,26 @@ describe('proposalKept', () => {
     ['"Não sei"', null, false],
   ] as const)('the keeper saving %s keeps it: %s', (_name, answer, kept) => {
     expect(proposalKept(question('citizenships'), saved(answer), offered, known)).toBe(kept);
+  });
+});
+
+describe('shownProposal', () => {
+  it.each([
+    ['a birth date', 'birthDate', '1984-05-02', '1984-05-02'],
+    [
+      'citizenships',
+      'citizenships',
+      [{ country: 'IT', basis: 'descent' }],
+      [{ country: 'IT', basis: 'descent' }],
+    ],
+    [
+      'a code that left its dataset',
+      'citizenships',
+      [{ country: 'XX', basis: 'birth' }],
+      undefined,
+    ],
+    ['an answer of the wrong shape', 'birthDate', 42, undefined],
+  ] as const)('reads %s as the questionnaire shows it', (_, id, answer, shown) => {
+    expect(shownProposal(question(id), { questionId: id, answer }, known)).toEqual(shown);
   });
 });

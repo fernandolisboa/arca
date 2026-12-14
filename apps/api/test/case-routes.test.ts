@@ -42,6 +42,7 @@ const view: CaseView = {
       finances: null,
       shares: { profile: [], finances: [], checklist: [] },
       sharedWithMe: [],
+      proposalsWaiting: 0,
     },
   ],
   relationships: [],
@@ -64,6 +65,9 @@ const writes: readonly [string, unknown, string, unknown][] = [
     { personId: child, displayName: 'Filha', caseMember: true },
   ],
   ['/case/people/remove', { personId: child }, 'removePerson', child],
+  ['/case/questions/proposals/accept', { proposalId: child }, 'acceptProposal', child],
+  ['/case/questions/proposals/decline', { proposalId: child }, 'declineProposal', child],
+  ['/case/questions/proposals/withdraw', { proposalId: child }, 'withdrawProposal', child],
   [
     '/case/members',
     { accountId: relative, displayName: 'Tia' },

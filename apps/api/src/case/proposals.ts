@@ -1,6 +1,13 @@
 import type { Transaction } from '@arca/db';
-import { type KnownCodes, effectiveAnswers } from '@arca/domain';
-import { questionState } from './questions.js';
+import {
+  type KnownCodes,
+  type ProposalStatus,
+  type QuestionId,
+  effectiveAnswers,
+  questionIds,
+} from '@arca/domain';
+import { sql } from 'drizzle-orm';
+import { type OwnProposal, questionState } from './questions.js';
 import { type CaseRows, type ProposalRow, readCase } from './view.js';
 
 /** The codes an answer may name, from the datasets the API was given. */
@@ -74,4 +81,41 @@ export function effectiveCase(rows: CaseRows, known: KnownCodes): CaseRows {
     }
   }
   return { ...rows, profiles, dependence, finances, initialAnswers };
+}
+
+/**
+ * The viewer's latest proposal on each question of the people of the case they do not keep, open
+ * or closed, so they see where each stands (ADR-0045). Row-level security shows them only their own.
+ */
+export async function readOwnProposals(
+  tx: Transaction,
+  rows: CaseRows,
+  accountId: string,
+): Promise<readonly OwnProposal[]> {
+  const found = await tx.execute<{
+    id: string;
+    person_id: string;
+    question_id: string;
+    answer: { answer: unknown };
+    status: ProposalStatus;
+  }>(sql`
+    SELECT DISTINCT ON (person_id, question_id) id, person_id, question_id, answer, status
+      FROM cases.answer_proposal
+     WHERE case_id = ${rows.caseId} AND author_account_id = ${accountId}
+     ORDER BY person_id, question_id, created_at DESC, id DESC`);
+  const others = new Set(rows.people.filter((row) => !row.keptByMe).map(({ id }) => id));
+  const asked = new Set<string>(questionIds);
+  return found.rows.flatMap((row) =>
+    others.has(row.person_id) && asked.has(row.question_id)
+      ? [
+          {
+            id: row.id,
+            personId: row.person_id,
+            questionId: row.question_id as QuestionId,
+            answer: row.answer.answer,
+            status: row.status,
+          },
+        ]
+      : [],
+  );
 }
