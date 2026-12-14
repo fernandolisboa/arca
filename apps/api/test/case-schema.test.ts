@@ -1,6 +1,12 @@
-import { assetKinds, relationshipKinds, shareScopes } from '@arca/db/case-schema';
+import {
+  answerProposalStatuses,
+  assetKinds,
+  relationshipKinds,
+  shareScopes,
+} from '@arca/db/case-schema';
 import {
   assetKinds as domainAssetKinds,
+  proposalStatuses,
   relationshipKinds as domainRelationshipKinds,
   shareScopes as domainShareScopes,
 } from '@arca/domain';
@@ -13,5 +19,6 @@ describe('case schema checks', () => {
     expect([...assetKinds]).toEqual([...domainAssetKinds]);
     expect([...shareScopes]).toEqual([...domainShareScopes]);
     expect([...relationshipKinds]).toEqual([...domainRelationshipKinds]);
+    expect([...answerProposalStatuses]).toEqual([...proposalStatuses]);
   });
 });

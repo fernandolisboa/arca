@@ -1167,6 +1167,14 @@ describe('answers for another person (ADR-0045)', () => {
       if (id === undefined) throw new Error('no suggestion');
       return id;
     };
+    // An initial answer counts at once and waits for no decision.
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'birthDate', answer: '1984-02' }],
+      }),
+    );
+    expect(await waiting(bruno)).toBe(0);
     viewOf(
       await files.answerQuestions(bruno, {
         personId: people.bruno,
@@ -1225,7 +1233,34 @@ describe('answers for another person (ADR-0045)', () => {
     const third = await suggestionId();
     viewOf(await files.withdrawProposal(alice, third));
     expect(await waiting(bruno)).toBe(0);
-    expect((await proposals(people.bruno)).filter(({ status }) => status === 'open')).toEqual([]);
+    expect(
+      (await proposals(people.bruno)).filter(
+        ({ status, question_id }) => status === 'open' && question_id === 'residenceCountry',
+      ),
+    ).toEqual([]);
+  });
+
+  it('does not tell an author without the finances share how a finance answer closed', async () => {
+    const { alice, bruno, people } = await family();
+    const income = {
+      kind: 'passive',
+      monthly: { amount: '120.5', currency: 'BRL' },
+      sourceCountry: 'BR',
+    };
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'incomes', answer: [income] }],
+      }),
+    );
+    expect((await questionOf(alice, people.bruno, 'incomes'))?.proposal).toEqual(openProposal);
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [{ questionId: 'incomes', answer: [income] }],
+      }),
+    );
+    expect((await questionOf(alice, people.bruno, 'incomes'))?.proposal).toBeUndefined();
   });
 
   it('keeps a suggestion that no longer fits open on accept, for a decline', async () => {
@@ -1243,7 +1278,9 @@ describe('answers for another person (ADR-0045)', () => {
       }),
     );
     viewOf(await files.removePerson(alice, people.child));
-    const id = (await questionOf(bruno, people.bruno, 'dependsOn'))?.suggestions?.[0]?.id ?? '';
+    const stale = (await questionOf(bruno, people.bruno, 'dependsOn'))?.suggestions?.[0];
+    expect(stale?.answer).toBeUndefined();
+    const id = stale?.id ?? '';
     expect(await files.acceptProposal(bruno, id)).toEqual({ ok: false, reason: 'case_invalid' });
     expect(await proposals(people.bruno)).toEqual([
       { question_id: 'dependsOn', author_account_id: alice, status: 'open' },

@@ -406,13 +406,14 @@ function StepForm({
       queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),
     ]);
   };
-  const decide = (route: DecisionRoute, proposalId: string, notice: Notice) => {
+  /** Runs one write, then refetches the case's questions before `done`. */
+  const run = (written: Promise<CaseView | null>, done: () => void) => {
     setFailure(undefined);
     setPending(true);
-    writeCase(passkeys, route, { proposalId })
+    written
       .then(async (updated) => {
         await refetch(updated);
-        onDecided(notice);
+        done();
       })
       .catch((error: unknown) => {
         setFailure(caseFailure(error));
@@ -420,6 +421,11 @@ function StepForm({
       .finally(() => {
         setPending(false);
       });
+  };
+  const decide = (route: DecisionRoute, proposalId: string, notice: Notice) => {
+    run(writeCase(passkeys, route, { proposalId }), () => {
+      onDecided(notice);
+    });
   };
   const ownerName = context.names.get(context.personId) ?? '';
   return (
@@ -430,7 +436,6 @@ function StepForm({
         event.preventDefault();
         const direction: Direction =
           event.nativeEvent.submitter?.getAttribute('value') === backValue ? 'back' : 'next';
-        setFailure(undefined);
         // A question left untouched is not an answer; for another person, neither is an unchanged one.
         const answers = step.questions
           .filter(({ id }) => {
@@ -446,21 +451,12 @@ function StepForm({
           onSaved(direction);
           return;
         }
-        setPending(true);
-        writeCase(passkeys, routes.answerCaseQuestions, {
-          personId: context.personId,
-          answers,
-        })
-          .then(async (updated) => {
-            await refetch(updated);
+        run(
+          writeCase(passkeys, routes.answerCaseQuestions, { personId: context.personId, answers }),
+          () => {
             onSaved(direction);
-          })
-          .catch((error: unknown) => {
-            setFailure(caseFailure(error));
-          })
-          .finally(() => {
-            setPending(false);
-          });
+          },
+        );
       }}
     >
       <h3 className="sr-only">{t(`questions.steps.${step.id}`)}</h3>
@@ -506,9 +502,12 @@ function StepForm({
                 />
                 {asked.proposal !== undefined && (
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
-                    <p className="text-muted">
-                      {t(`questions.proposal.${asked.proposal.status}`, { name: ownerName })}
-                    </p>
+                    {/* An open proposal that counts as the answer waits for nobody's decision. */}
+                    {!(asked.proposal.status === 'open' && asked.answeredBy === me) && (
+                      <p className="text-muted">
+                        {t(`questions.proposal.${asked.proposal.status}`, { name: ownerName })}
+                      </p>
+                    )}
                     {asked.proposal.status === 'open' && (
                       <button
                         type="button"

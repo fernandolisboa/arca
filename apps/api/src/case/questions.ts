@@ -6,13 +6,14 @@ import {
   type QuestionState,
   answerOf,
   proposable,
+  proposalFits,
   shownProposal,
   questionFlow,
   questionSteps,
   relatedBy,
 } from '@arca/domain';
 import type { PinnedCountries } from '@arca/knowledge';
-import { type CaseRows, withVisibleBusinesses } from './view.js';
+import { type CaseRows, financeQuestions, withVisibleBusinesses } from './view.js';
 
 /** What the guided questions read of one person the viewer sees (spec 0007, R4). */
 export function questionState(rows: CaseRows, personId: string): QuestionState {
@@ -66,8 +67,10 @@ export function caseQuestions(
   const personOf = new Map(
     rows.people.flatMap(({ id, accountId }) => (accountId === null ? [] : [[accountId, id]])),
   );
+  const people = new Set(rows.people.map(({ id }) => id));
   return {
     people: rows.people.map((person) => {
+      const fits = { personId: person.id, people };
       const stored = questionState(rows, person.id);
       const state = person.keptByMe
         ? stored
@@ -85,12 +88,21 @@ export function caseQuestions(
             .filter((question) => question.step === step)
             .filter((question) => person.keptByMe || proposable(question))
             .map((question) => {
-              const mine = person.keptByMe
+              const latest = person.keptByMe
                 ? undefined
                 : own.find(
                     (proposal) =>
                       proposal.personId === person.id && proposal.questionId === question.id,
                   );
+              // How the keeper closed it would tell whether, and what, they answered on finances
+              // the viewer does not see; only a decline is about the proposal alone.
+              const mine =
+                latest !== undefined &&
+                !person.financesSeen &&
+                financeQuestions.has(question.id) &&
+                (latest.status === 'accepted' || latest.status === 'superseded')
+                  ? undefined
+                  : latest;
               // The viewer's open suggestion is what they see and change, over the keeper's answer.
               const answer =
                 (mine?.status === 'open' ? shownProposal(question, mine, known) : undefined) ??
@@ -111,7 +123,9 @@ export function caseQuestions(
                       {
                         id: proposal.id,
                         by: author,
-                        answer: shownProposal(question, proposal, known),
+                        ...(proposalFits(question, proposal.answer, fits)
+                          ? { answer: shownProposal(question, proposal, known) }
+                          : {}),
                       },
                     ];
                   })

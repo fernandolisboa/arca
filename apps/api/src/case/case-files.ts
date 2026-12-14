@@ -83,7 +83,13 @@ import {
   type EvaluatedAsOf,
   destinationComparison,
 } from './comparison.js';
-import { answeredBy, knownCodes, readEffectiveCase, readOwnProposals } from './proposals.js';
+import {
+  answeredBy,
+  effectiveCase,
+  knownCodes,
+  readEffectiveCase,
+  readOwnProposals,
+} from './proposals.js';
 import { caseQuestions, questionState } from './questions.js';
 import { type CaseEvaluationsView, caseEvaluations } from './evaluations.js';
 import { type RouteDocumentsView, type SeenMark, caseRouteDocuments } from './route-documents.js';
@@ -543,6 +549,13 @@ export function createCaseFiles({
   evaluation,
 }: CaseFilesSettings): CaseFiles {
   const known = knownCodes(countries, occupations, studyFields);
+  /** The case view, with the proposals that count as initial answers left out of the waiting count. */
+  const shownCase = (rows: CaseRows, accountId: string) =>
+    caseView(
+      rows,
+      accountId,
+      new Set(effectiveCase(rows, known).initialAnswers.map(({ id }) => id)),
+    );
   /** The viewer's case as its answers count, initial answers merged (ADR-0045). */
   const readEffective = (tx: Transaction, accountId: string, caseId?: string) =>
     readEffectiveCase(tx, accountId, known, caseId);
@@ -566,7 +579,7 @@ export function createCaseFiles({
         // The view shows the rows as stored; only the readers that evaluate count initial answers.
         const after = await readCase(tx, accountId, caseId);
         if (after === undefined) throw new Refused('not_found');
-        return caseView(after, accountId);
+        return shownCase(after, accountId);
       });
       await recordAll(accountId, events);
       return { ok: true, view: written };
@@ -667,7 +680,7 @@ export function createCaseFiles({
   const view = (accountId: string) =>
     withIdentity(db(), { accountId }, async (tx) => {
       const rows = await readCase(tx, accountId);
-      return rows === undefined ? null : caseView(rows, accountId);
+      return rows === undefined ? null : shownCase(rows, accountId);
     });
 
   /**
@@ -725,7 +738,7 @@ export function createCaseFiles({
         SET answered_questions = ARRAY(
           SELECT DISTINCT unnest(cases.person_profile.answered_questions || excluded.answered_questions)
            ORDER BY 1)`);
-    // Saving a step resends its answers unchanged, which decides no suggestion (#596 does).
+    // Saving a step resends its answers unchanged, which decides no suggestion: the keeper accepts or declines it.
     const events: Event[] = [];
     const answeredBefore = answeredBy(rows, personId);
     for (const { questionId } of answers) {

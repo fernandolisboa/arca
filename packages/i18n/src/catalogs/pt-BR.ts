@@ -825,7 +825,7 @@ export const ptBR = {
       open: 'Sua sugestão está com {name}, que decide se aceita.',
       accepted: '{name} aceitou sua sugestão.',
       declined: '{name} recusou sua sugestão e manteve a própria resposta.',
-      superseded: '{name} respondeu esta pergunta com outra resposta.',
+      superseded: '{name} respondeu esta pergunta por conta própria.',
       withdraw: 'Retirar minha sugestão',
       withdrawn: 'Sugestão retirada.',
     },

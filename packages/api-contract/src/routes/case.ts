@@ -81,8 +81,8 @@ export const CasePerson = z.object({
   /** What the keeper of a person the viewer does not keep shares with the viewer. */
   sharedWithMe: z.array(shareScopeSchema).max(shareScopes.length),
   /**
-   * For a person the viewer keeps, the other members' open answer proposals that wait for them
-   * (ADR-0045); 0 for anyone else.
+   * For a person the viewer keeps, the other members' suggestions that wait for them to accept or
+   * decline (ADR-0045), initial answers left out; 0 for anyone else.
    */
   proposalsWaiting: z.number().int().min(0),
 });
@@ -197,7 +197,14 @@ export const CaseQuestions = z.object({
                * as the answer: suggestions to accept or decline (ADR-0045).
                */
               suggestions: z
-                .array(z.object({ id: z.uuid(), by: z.uuid(), answer: z.unknown() }))
+                .array(
+                  z.object({
+                    id: z.uuid(),
+                    by: z.uuid(),
+                    /** Absent when the suggestion no longer fits the question: only a decline is left. */
+                    answer: z.unknown().optional(),
+                  }),
+                )
                 .optional(),
               /**
                * For a person the viewer does not keep, the viewer's latest proposal on the
