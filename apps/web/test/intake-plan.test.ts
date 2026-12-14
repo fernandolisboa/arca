@@ -50,6 +50,7 @@ function questionsWith(answers: Record<string, Record<string, unknown>>): CaseQu
   return {
     people: [me, bruna].map((personId) => ({
       personId,
+      kept: true,
       steps: [
         {
           id: 'basics',

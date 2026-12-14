@@ -804,6 +804,10 @@ export const ptBR = {
     loadFailure: 'Não conseguimos carregar as perguntas agora.',
     retry: 'Tentar de novo',
     person: 'Respostas de',
+    forOther:
+      'Você está respondendo por {name}. Suas respostas já contam nos resultados até {name} responder. A partir daí, vale o que {name} disser.',
+    answeredBy: 'Respondida por {name}',
+    answeredByYou: 'Respondida por você',
     stepsTitle: 'Etapas',
     steps: {
       basics: 'Dados básicos',
@@ -913,6 +917,7 @@ export const ptBR = {
         'Empresa {number}{country, select, none {} other { · {country}}}{since, select, none {} other { · desde {since}}}',
       noneOwned:
         'Para ligar este trabalho à sua empresa, anote a empresa em Finanças, na pergunta sobre bens.',
+      forOther: 'Quem cuida dos dados de {name} liga este trabalho à empresa depois.',
     },
     labelHint:
       'Só aparece para quem vê os dados desta pessoa, como “Hospital” ou “Cliente dos EUA”.',
@@ -2797,6 +2802,7 @@ export const ptBR = {
       planMoves: 'As mudanças do plano da família em que a pessoa vai como requerente principal',
       planMoveDependents: 'As mudanças do plano da família em que a pessoa vai junto',
       familyBrief: 'O relato da família que você escreveu',
+      answerProposals: 'Respostas que você deu no questionário de outras pessoas da família',
       familyReports: 'Os relatórios da família que você pediu',
       reportRequests: 'Seus pedidos de relatório da família',
       reportRuleRequests: 'Pedidos de atualização de regra feitos pelos seus relatórios',

@@ -281,6 +281,13 @@ export async function seeded(testDatabase: AuthTestDatabase): Promise<Seeded> {
       `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, 'Queremos abrir um negócio.')`,
       [accountId, caseId],
     );
+    // The sharer answers for the account's child too, so the export holds only the account's answer.
+    await insert(
+      `INSERT INTO cases.answer_proposal (case_id, person_id, question_id, author_account_id, answer)
+       VALUES ($1, $2, 'birthDate', $3, '{"questionId": "birthDate", "answer": "1950"}'),
+              ($1, $4, 'birthDate', $5, '{"questionId": "birthDate", "answer": "2015"}')`,
+      [caseId, relativeId, accountId, childId, sharerId],
+    );
     const reportId = randomUUID();
     await insert(
       `INSERT INTO cases.family_report (id, account_id, case_id, style, document, fingerprints,

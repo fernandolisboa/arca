@@ -162,8 +162,10 @@ export type AddCaseMemberRequest = z.infer<typeof AddCaseMemberRequest>;
 export const LeaveCaseResponse = z.object({});
 
 /**
- * The guided questions of every person the viewer keeps (spec 0007, R4), in flow order, with each
- * one's answer while it has one. An answer has the stored shape, but for amounts, decimal strings
+ * The guided questions of every person of the case (spec 0007, R4), in flow order, with each
+ * one's answer while it has one. For a person the viewer keeps, every question, an initial answer
+ * another member gave counting as the answer (ADR-0045); for another person, only the questions
+ * the viewer may answer for them, with the viewer's own answers and what the keeper shared. An answer has the stored shape, but for amounts, decimal strings
  * in the currency's units, and assets and relationships, which carry their IDs. The flow's
  * definitions are `questionFlow`.
  */
@@ -171,6 +173,8 @@ export const CaseQuestions = z.object({
   people: z.array(
     z.object({
       personId: z.uuid(),
+      /** Whether the viewer keeps the person; otherwise their answers are answer proposals. */
+      kept: z.boolean(),
       steps: z.array(
         z.object({
           id: z.enum(questionSteps),
@@ -180,6 +184,8 @@ export const CaseQuestions = z.object({
               answer: z.unknown().optional(),
               /** For a completeness question, the people it is about. */
               related: z.array(z.uuid()).optional(),
+              /** The person of the member whose answer is shown, when it is not the keeper's own. */
+              answeredBy: z.uuid().optional(),
             }),
           ),
         }),
@@ -338,13 +344,13 @@ export const getCaseQuestions = {
   path: '/case/questions',
   operationId: 'getCaseQuestions',
   summary:
-    'The guided questions of every person the viewer keeps, with their answers, and the countries they offer; 404 not_found outside a case',
+    'The guided questions of every person of the case, with the answers the viewer sees, and the countries they offer; 404 not_found outside a case',
   response: { description: 'The guided questions', schema: CaseQuestions },
 } as const satisfies RouteDefinition<typeof CaseQuestions>;
 export const answerCaseQuestions = write(
   '/case/questions/answers',
   'answerCaseQuestions',
-  "Saves answers to the guided questions of a person the viewer keeps: facts, dependence, finances, the assets the person holds a confirmed share of (an asset the answer leaves out stays as it is; one sent as { id, dropped: true } loses the person's owner row) and their relationships' details; 409 case_invalid when an answer does not fit its question, 409 case_limit as for assets",
+  "Saves answers to the guided questions of a person the viewer keeps: facts, dependence, finances, the assets the person holds a confirmed share of (an asset the answer leaves out stays as it is; one sent as { id, dropped: true } loses the person's owner row) and their relationships' details, closing other members' answers to each question saved. For another person of the case, stores each answer as the viewer's answer proposal (no assets or relationships, no business link; \"Não sei\" or a completeness \"no\" only withdraws the viewer's own); 409 case_invalid when an answer does not fit its question, 409 case_limit as for assets",
   AnswerCaseQuestionsRequest,
 );
 

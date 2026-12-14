@@ -25,9 +25,9 @@ export function nextStep(
   briefSaved: boolean,
 ): NextStep {
   if (view === null) return { stage: 'family', answered: 0, total: 0 };
-  const all = (questions?.people ?? []).flatMap((person) =>
-    person.steps.flatMap((step) => step.questions),
-  );
+  const all = (questions?.people ?? [])
+    .filter((person) => person.kept)
+    .flatMap((person) => person.steps.flatMap((step) => step.questions));
   const answered = all.filter((question) => question.answer !== undefined).length;
   if (!briefSaved && view.people.length <= 1) {
     return { stage: 'family', answered, total: all.length };

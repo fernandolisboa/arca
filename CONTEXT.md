@@ -53,6 +53,9 @@ This repo keeps its glossary as a table, not the `**Term**:` list of the `domain
 | Intake draft | Rascunho | The answers proposed from a member's own description of the family, which the member reviews person by person and fact by fact before anything is saved (spec 0008); the draft route stores nothing of its request or reply, and the text it reads is the family brief |
 | Playback | Resumo do caso | The case read back in plain sentences, each linked to the question that sets it, so the person can correct it |
 | Keeper | Quem cuida dos dados | The one account that writes a person's facts and decides who sees them: the person, or whoever added someone without an account; not the data-protection controller |
+| Answer proposal | Resposta de outra pessoa | A member's answer to a guided question for a person they do not keep, attributed to them; the keeper's own answer always wins ([ADR-0045](docs/adr/0045-answers-for-another-person.md)) |
+| Initial answer | Resposta inicial | An answer proposal on a question the keeper has not answered; it counts at once and shows as "Respondida por {nome}" until the keeper saves the question |
+| Suggestion | Sugestão de resposta | An answer proposal on a question the keeper has already answered; it changes nothing until the keeper accepts it |
 | Case member | Participante do caso | An account in a case; it sees the case's people and relationships, and keeps the people it added |
 | In the planning | Entra no planejamento | A person of the case the routes are evaluated for (`caseMember` in the code); a relative outside it, such as a grandparent who stays, is only described |
 | Asset | Bem | Something of value owned by one or more people of the case, with each owner's share; a co-owner named by another keeper stays pending until their keeper confirms; a business also records its country, since when it operates and its head count (#512) |

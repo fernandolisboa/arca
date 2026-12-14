@@ -40,6 +40,8 @@ export interface QuestionContext {
   readonly studyFields: readonly string[];
   /** The businesses the person owns a confirmed share of, as the assets question lists them. */
   readonly businesses: readonly Business[];
+  /** Whether the viewer answers for a person they do not keep (ADR-0045). */
+  readonly forOther: boolean;
 }
 
 export interface Business {
@@ -345,7 +347,11 @@ export function FieldEditor({
         />
       );
     case 'business':
-      return context.businesses.length === 0 ? (
+      return context.forOther ? (
+        <p className="text-small text-muted">
+          {t('questions.business.forOther', { name: context.names.get(context.personId) ?? '' })}
+        </p>
+      ) : context.businesses.length === 0 ? (
         <p className="text-small text-muted">{t('questions.business.noneOwned')}</p>
       ) : (
         pick(

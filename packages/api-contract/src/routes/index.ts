@@ -1,4 +1,10 @@
-import { maxPlanMoves, routeIdSchema, shareScopeSchema, slugSchema } from '@arca/domain';
+import {
+  maxPlanMoves,
+  questionIds,
+  routeIdSchema,
+  shareScopeSchema,
+  slugSchema,
+} from '@arca/domain';
 import { z } from 'zod';
 import { caseRoutes } from './case.js';
 import { comparisonRoutes } from './comparison.js';
@@ -787,6 +793,11 @@ const caseShareEvent = casePersonEvent.extend({
   accountId: z.uuid(),
   scope: shareScopeSchema,
 });
+/** An answer proposal (ADR-0045): its person, question and author, never the answer. */
+const answerProposalEvent = casePersonEvent.extend({
+  questionId: z.enum(questionIds),
+  authorAccountId: z.uuid(),
+});
 
 export const auditEventDetails = {
   sign_in: z.strictObject({
@@ -848,6 +859,10 @@ export const auditEventDetails = {
   person_removed: casePersonEvent,
   /** `accountId`: the new keeper. */
   person_handed_over: casePersonEvent.extend({ accountId: z.uuid() }),
+  /** A member answered a question for a person they do not keep. */
+  answer_proposed: answerProposalEvent,
+  /** The keeper saved a question with the answer another member had given. */
+  answer_proposal_accepted: answerProposalEvent,
   share_granted: caseShareEvent,
   share_revoked: caseShareEvent,
   /** A member reported a requirement of a version; the report's note stays out. */
