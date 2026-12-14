@@ -83,7 +83,8 @@ test('answers a question for another member, who sees it as theirs to confirm', 
     .getByRole('form', { name: 'Estudos e idiomas' })
     .getByRole('button', { name: 'Voltar' })
     .click();
-  await expect(page.getByText('Sua sugestão está com Bruno, que decide se aceita.')).toBeVisible();
+  // Without Bruno's share, Ana cannot tell he had answered: she sees her own answer, to withdraw.
+  await expect(page.getByRole('button', { name: 'Retirar minha sugestão' })).toBeVisible();
 
   await brunoPage.reload();
   await expect(
