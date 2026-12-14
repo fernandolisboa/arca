@@ -1733,6 +1733,21 @@ export function createApp({
     caseRoutes.answerCaseQuestions.body,
     (files, id, request) => files.answerQuestions(id, request),
   );
+  caseWrite(
+    openApiRoutes.acceptAnswerProposal,
+    caseRoutes.acceptAnswerProposal.body,
+    (files, id, { proposalId }) => files.acceptProposal(id, proposalId),
+  );
+  caseWrite(
+    openApiRoutes.declineAnswerProposal,
+    caseRoutes.declineAnswerProposal.body,
+    (files, id, { proposalId }) => files.declineProposal(id, proposalId),
+  );
+  caseWrite(
+    openApiRoutes.withdrawAnswerProposal,
+    caseRoutes.withdrawAnswerProposal.body,
+    (files, id, { proposalId }) => files.withdrawProposal(id, proposalId),
+  );
   v1.openapi(openApiRoutes.leaveCase, async (c) => {
     const account = await caseAccount(c, 'write');
     if ('refused' in account) return account.refused;

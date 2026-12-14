@@ -29,6 +29,7 @@ const person = (id: string, displayName: string, keptByMe = true) => ({
   finances: null,
   shares: null,
   sharedWithMe: [],
+  proposalsWaiting: 0,
 });
 
 const view: CaseView = {

@@ -44,6 +44,11 @@ export const Route = createFileRoute('/family_/questions')({
 type PersonQuestions = CaseQuestions['people'][number];
 type Hinted = keyof Messages['questions']['hint'];
 
+type DecisionRoute =
+  | typeof routes.acceptAnswerProposal
+  | typeof routes.declineAnswerProposal
+  | typeof routes.withdrawAnswerProposal;
+
 const definitions = new Map(questionFlow.map((question) => [question.id, question]));
 const answered = (value: unknown) => value !== undefined;
 
@@ -132,6 +137,10 @@ const answeredIn = (questions: readonly { readonly answer?: unknown }[]) =>
   questions.filter((question) => answered(question.answer)).length;
 
 type Direction = 'next' | 'back';
+type Notice =
+  | 'questions.suggestion.accepted'
+  | 'questions.suggestion.declined'
+  | 'questions.proposal.withdrawn';
 const backValue: Direction = 'back';
 
 const personClass =
@@ -159,9 +168,14 @@ function Answering({
   });
   const [saved, setSaved] = useState(false);
   const [summary, setSummary] = useState(false);
+  /** Bumped after a suggestion is decided or withdrawn, so the step opens on the new answers. */
+  const [revision, setRevision] = useState(0);
+  const waiting = new Map(view.people.map((entry) => [entry.id, entry.proposalsWaiting]));
+  const [notice, setNotice] = useState<Notice>();
   const go = (next: QuestionStep) => {
     setStep(next);
     setSaved(false);
+    setNotice(undefined);
   };
   if (person === undefined) return null;
   const links = (
@@ -246,6 +260,11 @@ function Answering({
                         total: all.length,
                       })}
                     </span>
+                    {(waiting.get(entry.personId) ?? 0) > 0 && (
+                      <span className="rounded-full bg-warn-bg px-2 text-small text-ink">
+                        {t('questions.waiting', { count: waiting.get(entry.personId) ?? 0 })}
+                      </span>
+                    )}
                   </button>
                 </li>
               );
@@ -316,7 +335,7 @@ function Answering({
         </p>
       )}
       <StepForm
-        key={`${person.personId}:${current.id}`}
+        key={`${person.personId}:${current.id}:${String(revision)}`}
         name={names.get(person.personId) ?? ''}
         me={view.me}
         step={current}
@@ -329,10 +348,15 @@ function Answering({
           const next = person.steps[direction === 'back' ? at - 1 : at + 1];
           if (next !== undefined) setStep(next.id);
           setSaved(true);
+          setNotice(undefined);
+        }}
+        onDecided={(notice) => {
+          setRevision((before) => before + 1);
+          setNotice(notice);
         }}
       />
       <p role="status" className="text-muted">
-        {saved ? t('questions.saved') : ''}
+        {notice !== undefined ? t(notice) : saved ? t('questions.saved') : ''}
       </p>
       {links}
     </div>
@@ -349,6 +373,7 @@ function StepForm({
   next,
   first,
   onSaved,
+  onDecided,
 }: {
   readonly name: string;
   /** The viewer's own person. */
@@ -361,6 +386,8 @@ function StepForm({
   readonly first: boolean;
   /** After the step is saved, by the button that sent it: on to the next step, or back. */
   readonly onSaved: (direction: Direction) => void;
+  /** After a suggestion is accepted or declined, or the viewer's own withdrawn, once refetched. */
+  readonly onDecided: (notice: Notice) => void;
 }) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
@@ -372,6 +399,29 @@ function StepForm({
   );
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CaseFailure>();
+  const refetch = (updated: CaseView | null) => {
+    queryClient.setQueryData(caseQuery.queryKey, { case: updated });
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: caseQuestionsQuery.queryKey }),
+      queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),
+    ]);
+  };
+  const decide = (route: DecisionRoute, proposalId: string, notice: Notice) => {
+    setFailure(undefined);
+    setPending(true);
+    writeCase(passkeys, route, { proposalId })
+      .then(async (updated) => {
+        await refetch(updated);
+        onDecided(notice);
+      })
+      .catch((error: unknown) => {
+        setFailure(caseFailure(error));
+      })
+      .finally(() => {
+        setPending(false);
+      });
+  };
+  const ownerName = context.names.get(context.personId) ?? '';
   return (
     <form
       className="flex flex-col rounded-card border border-line bg-surface"
@@ -402,11 +452,7 @@ function StepForm({
           answers,
         })
           .then(async (updated) => {
-            queryClient.setQueryData(caseQuery.queryKey, { case: updated });
-            await Promise.all([
-              queryClient.invalidateQueries({ queryKey: caseQuestionsQuery.queryKey }),
-              queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),
-            ]);
+            await refetch(updated);
             onSaved(direction);
           })
           .catch((error: unknown) => {
@@ -428,7 +474,7 @@ function StepForm({
           return (
             <div
               key={asked.id}
-              className="grid gap-x-10 gap-y-3 px-4 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6"
+              className={`grid gap-x-10 gap-y-3 px-4 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'xl:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] xl:gap-x-8'}`}
             >
               {/* The editor keeps the question and hint as its own label for screen readers. */}
               <div aria-hidden className="flex flex-col gap-1">
@@ -458,7 +504,97 @@ function StepForm({
                     setDrafts((before) => new Map(before).set(asked.id, value));
                   }}
                 />
+                {asked.proposal !== undefined && (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
+                    <p className="text-muted">
+                      {t(`questions.proposal.${asked.proposal.status}`, { name: ownerName })}
+                    </p>
+                    {asked.proposal.status === 'open' && (
+                      <button
+                        type="button"
+                        className={textLinkClass}
+                        disabled={pending}
+                        onClick={() => {
+                          if (asked.proposal === undefined) return;
+                          decide(
+                            routes.withdrawAnswerProposal,
+                            asked.proposal.id,
+                            'questions.proposal.withdrawn',
+                          );
+                        }}
+                      >
+                        {t('questions.proposal.withdraw')}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
+              {asked.suggestions !== undefined && (
+                <div className="flex min-w-0 flex-col gap-3 md:col-start-2 xl:col-start-3 xl:row-start-1">
+                  {asked.suggestions.map((suggestion) => {
+                    const from = t('questions.suggestion.from', {
+                      name: context.names.get(suggestion.by) ?? '',
+                    });
+                    return (
+                      <section
+                        key={suggestion.id}
+                        aria-label={from}
+                        className="flex flex-col gap-3 rounded-control border border-warn-bg bg-warn-bg/40 p-4"
+                      >
+                        <p className="text-small font-medium">{from}</p>
+                        {suggestion.answer === undefined ? (
+                          <p className="text-small text-muted">{t('questions.suggestion.stale')}</p>
+                        ) : (
+                          <fieldset disabled className="min-w-0">
+                            <QuestionEditor
+                              questionId={`${asked.id}-${suggestion.id}`}
+                              input={definition.input}
+                              legend={t('questions.suggestion.legend', {
+                                name: context.names.get(suggestion.by) ?? '',
+                                question: legend,
+                              })}
+                              value={suggestion.answer}
+                              {...(asked.related === undefined ? {} : { related: asked.related })}
+                              canBeUnknown={false}
+                              context={context}
+                              onChange={() => undefined}
+                            />
+                          </fieldset>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                          {suggestion.answer !== undefined && (
+                            <Button
+                              disabled={pending}
+                              onClick={() => {
+                                decide(
+                                  routes.acceptAnswerProposal,
+                                  suggestion.id,
+                                  'questions.suggestion.accepted',
+                                );
+                              }}
+                            >
+                              {t('questions.suggestion.accept')}
+                            </Button>
+                          )}
+                          <Button
+                            variant="secondary"
+                            disabled={pending}
+                            onClick={() => {
+                              decide(
+                                routes.declineAnswerProposal,
+                                suggestion.id,
+                                'questions.suggestion.declined',
+                              );
+                            }}
+                          >
+                            {t('questions.suggestion.decline')}
+                          </Button>
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}

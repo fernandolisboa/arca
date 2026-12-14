@@ -24,6 +24,7 @@ const person = (personId: string, caseMember = true): CasePerson => ({
   finances: null,
   shares: null,
   sharedWithMe: [],
+  proposalsWaiting: 0,
 });
 
 let next = 100;

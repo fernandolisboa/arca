@@ -134,6 +134,7 @@ describe('creating a case (spec 0007, R2)', () => {
         finances: null,
         shares: { profile: [], finances: [], checklist: [] },
         sharedWithMe: [],
+        proposalsWaiting: 0,
       },
     ]);
     expect(refusal(await files.create(alice, 'Alice again'))).toBe('case_exists');
@@ -877,6 +878,8 @@ describe('answers for another person (ADR-0045)', () => {
     );
   const asked = (evaluated: CaseEvaluations, personId: string) =>
     evaluated.questions.filter((question) => question.personId === personId);
+  const anyId = expect.any(String) as string;
+  const openProposal = { id: anyId, status: 'open' };
 
   it('counts a member’s answer for a person they do not keep until the keeper answers', async () => {
     const { alice, bruno, people } = await family();
@@ -911,8 +914,8 @@ describe('answers for another person (ADR-0045)', () => {
         .flatMap(({ questions }) => questions)
         .filter(({ answer }) => answer !== undefined),
     ).toEqual([
-      { id: 'birthDate', answer: '1984-02', answeredBy: people.alice },
-      { id: 'residenceCountry', answer: 'BR', answeredBy: people.alice },
+      { id: 'birthDate', answer: '1984-02', answeredBy: people.alice, proposal: openProposal },
+      { id: 'residenceCountry', answer: 'BR', answeredBy: people.alice, proposal: openProposal },
     ]);
     expect(forAlice?.steps.flatMap(({ questions }) => questions).map(({ id }) => id)).not.toContain(
       'assets',
@@ -958,6 +961,7 @@ describe('answers for another person (ADR-0045)', () => {
     expect(await questionOf(bruno, people.bruno, 'residenceCountry')).toEqual({
       id: 'residenceCountry',
       answer: 'PT',
+      suggestions: [{ id: anyId, by: people.alice, answer: 'US' }],
     });
     // A keeper's "Não sei" also closes an initial answer.
     viewOf(
@@ -983,7 +987,10 @@ describe('answers for another person (ADR-0045)', () => {
         answers: [{ questionId: 'studying', answer: true }],
       }),
     );
-    expect(await questionOf(bruno, people.bruno, 'studying')).toEqual({ id: 'studying' });
+    expect(await questionOf(bruno, people.bruno, 'studying')).toEqual({
+      id: 'studying',
+      suggestions: [{ id: anyId, by: people.alice, answer: true }],
+    });
     // Saving the step again leaves her suggestions open for him to decide.
     viewOf(
       await files.answerQuestions(bruno, {
@@ -1063,6 +1070,7 @@ describe('answers for another person (ADR-0045)', () => {
       id: 'residenceCountry',
       answer: 'BR',
       answeredBy: people.alice,
+      proposal: openProposal,
     });
     // An answer the same as the keeper's is no proposal.
     viewOf(
@@ -1141,6 +1149,109 @@ describe('answers for another person (ADR-0045)', () => {
     const otherCase = viewOf(await files.create(other, 'Diana'));
     expect(await answer(otherCase.me, 'birthDate', '1990')).toBe('not_found');
     expect(await proposals(people.bruno)).toEqual([]);
+  });
+
+  it('lets the keeper accept or decline a suggestion, and its author withdraw it (#596)', async () => {
+    const { alice, bruno, people } = await family();
+    const suggest = async (answer: string) =>
+      viewOf(
+        await files.answerQuestions(alice, {
+          personId: people.bruno,
+          answers: [{ questionId: 'residenceCountry', answer }],
+        }),
+      );
+    const waiting = async (viewer: string) =>
+      (await files.view(viewer))?.people.find(({ id }) => id === people.bruno)?.proposalsWaiting;
+    const suggestionId = async () => {
+      const id = (await questionOf(bruno, people.bruno, 'residenceCountry'))?.suggestions?.[0]?.id;
+      if (id === undefined) throw new Error('no suggestion');
+      return id;
+    };
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [{ questionId: 'residenceCountry', answer: 'PT' }],
+      }),
+    );
+
+    await suggest('US');
+    expect(await questionOf(bruno, people.bruno, 'residenceCountry')).toEqual({
+      id: 'residenceCountry',
+      answer: 'PT',
+      suggestions: [{ id: anyId, by: people.alice, answer: 'US' }],
+    });
+    expect(await waiting(bruno)).toBe(1);
+    expect(await waiting(alice)).toBe(0);
+    const first = await suggestionId();
+    // Only the keeper decides, and only the author withdraws.
+    expect(await files.acceptProposal(alice, first)).toEqual({ ok: false, reason: 'not_found' });
+    expect(await files.declineProposal(alice, first)).toEqual({ ok: false, reason: 'not_found' });
+    expect(await files.withdrawProposal(bruno, first)).toEqual({ ok: false, reason: 'not_found' });
+
+    viewOf(await files.acceptProposal(bruno, first));
+    expect(await questionOf(bruno, people.bruno, 'residenceCountry')).toEqual({
+      id: 'residenceCountry',
+      answer: 'US',
+    });
+    expect(await waiting(bruno)).toBe(0);
+    expect((await questionOf(alice, people.bruno, 'residenceCountry'))?.proposal).toEqual({
+      id: first,
+      status: 'accepted',
+    });
+    const accepted = {
+      code: 'answer_proposal_accepted',
+      details: { personId: people.bruno, questionId: 'residenceCountry', authorAccountId: alice },
+    };
+    expect(await events(alice)).toContainEqual(accepted);
+    expect(await files.acceptProposal(bruno, first)).toEqual({ ok: false, reason: 'not_found' });
+
+    await suggest('BR');
+    const second = await suggestionId();
+    viewOf(await files.declineProposal(bruno, second));
+    expect((await questionOf(bruno, people.bruno, 'residenceCountry'))?.answer).toBe('US');
+    expect((await questionOf(alice, people.bruno, 'residenceCountry'))?.proposal).toEqual({
+      id: second,
+      status: 'declined',
+    });
+    const declined = {
+      code: 'answer_proposal_declined',
+      details: { personId: people.bruno, questionId: 'residenceCountry', authorAccountId: alice },
+    };
+    expect(await events(alice)).toContainEqual(declined);
+    expect(await events(bruno)).toContainEqual(declined);
+    expect(await files.acceptProposal(bruno, second)).toEqual({ ok: false, reason: 'not_found' });
+
+    await suggest('BR');
+    const third = await suggestionId();
+    viewOf(await files.withdrawProposal(alice, third));
+    expect(await waiting(bruno)).toBe(0);
+    expect((await proposals(people.bruno)).filter(({ status }) => status === 'open')).toEqual([]);
+  });
+
+  it('keeps a suggestion that no longer fits open on accept, for a decline', async () => {
+    const { alice, bruno, people } = await family();
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.bruno,
+        answers: [{ questionId: 'dependsOn', answer: [] }],
+      }),
+    );
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.bruno,
+        answers: [{ questionId: 'dependsOn', answer: [people.child] }],
+      }),
+    );
+    viewOf(await files.removePerson(alice, people.child));
+    const id = (await questionOf(bruno, people.bruno, 'dependsOn'))?.suggestions?.[0]?.id ?? '';
+    expect(await files.acceptProposal(bruno, id)).toEqual({ ok: false, reason: 'case_invalid' });
+    expect(await proposals(people.bruno)).toEqual([
+      { question_id: 'dependsOn', author_account_id: alice, status: 'open' },
+    ]);
+    viewOf(await files.declineProposal(bruno, id));
+    expect(await proposals(people.bruno)).toEqual([
+      { question_id: 'dependsOn', author_account_id: alice, status: 'declined' },
+    ]);
   });
 
   it('drops a proposal its author made before the person was handed to them', async () => {

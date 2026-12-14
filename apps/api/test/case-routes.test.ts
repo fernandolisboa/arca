@@ -42,6 +42,7 @@ const view: CaseView = {
       finances: null,
       shares: { profile: [], finances: [], checklist: [] },
       sharedWithMe: [],
+      proposalsWaiting: 0,
     },
   ],
   relationships: [],

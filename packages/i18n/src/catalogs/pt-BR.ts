@@ -641,6 +641,9 @@ export const ptBR = {
       '{count, plural, =0 {O questionário monta o seu caso.} other {O questionário monta o seu caso e o de {names}.}}',
     nextQuestionsOthers: 'O questionário monta o caso de {names}.',
     nextResults: 'Veja as rotas que o Arca encontrou para quem entra no planejamento.',
+    nextSuggestions:
+      '{count, plural, one {Uma resposta dada por outra pessoa da família espera você conferir.} other {# respostas dadas por outras pessoas da família esperam você conferir.}}',
+    reviewSuggestions: 'Revisar respostas',
     sections: {
       label: 'Partes da família',
       people: 'Pessoas',
@@ -805,9 +808,27 @@ export const ptBR = {
     retry: 'Tentar de novo',
     person: 'Respostas de',
     forOther:
-      'Você está respondendo por {name}. Suas respostas já contam nos resultados até {name} responder. A partir daí, vale o que {name} disser.',
+      'Você está respondendo por {name}. Onde {name} ainda não respondeu, sua resposta já conta nos resultados. Onde já respondeu, ela vira uma sugestão, e {name} decide se aceita.',
     answeredBy: 'Respondida por {name}',
     answeredByYou: 'Respondida por você',
+    waiting: '{count, plural, one {# sugestão para revisar} other {# sugestões para revisar}}',
+    suggestion: {
+      from: 'Sugestão de {name}',
+      legend: 'Sugestão de {name}: {question}',
+      stale: 'Esta sugestão não cabe mais na pergunta. Recuse para tirá-la daqui.',
+      accept: 'Aceitar',
+      decline: 'Recusar',
+      accepted: 'Sugestão aceita. A resposta agora é sua.',
+      declined: 'Sugestão recusada. Sua resposta continua valendo.',
+    },
+    proposal: {
+      open: 'Sua sugestão está com {name}, que decide se aceita.',
+      accepted: '{name} aceitou sua sugestão.',
+      declined: '{name} recusou sua sugestão e manteve a própria resposta.',
+      superseded: '{name} respondeu esta pergunta com outra resposta.',
+      withdraw: 'Retirar minha sugestão',
+      withdrawn: 'Sugestão retirada.',
+    },
     stepsTitle: 'Etapas',
     steps: {
       basics: 'Dados básicos',

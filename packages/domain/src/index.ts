@@ -491,13 +491,17 @@ export {
   type EffectiveAnswers,
   type OpenProposal,
   type ProposalContext,
+  type ProposalStatus,
   answerReadsAs,
   effectiveAnswers,
+  emptyQuestionState,
   keeperAnswered,
   proposable,
   proposalFits,
   proposalKept,
+  proposalStatuses,
   readsAsNoAnswer,
+  shownProposal,
 } from './case/proposals.js';
 export {
   type CaseIntakeDraft,

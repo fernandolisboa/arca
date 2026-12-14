@@ -577,6 +577,7 @@ function NextStep({ view }: { readonly view: CaseView }) {
     person.id === view.me ? [] : [shortName(person.displayName, othersNames(view.people, person))],
   );
   const questions = kept.length > 0;
+  const waiting = kept.find((person) => person.proposalsWaiting > 0);
   return (
     <section
       aria-labelledby={titleId}
@@ -595,6 +596,16 @@ function NextStep({ view }: { readonly view: CaseView }) {
             : t('family.nextQuestionsOthers', { names: listFormat.format(others) })
           : t('family.nextResults')}
       </p>
+      {waiting !== undefined && (
+        <p className="text-small font-medium">
+          {t('family.nextSuggestions', {
+            count: kept.reduce((total, person) => total + person.proposalsWaiting, 0),
+          })}{' '}
+          <Link to="/family/questions" search={{ person: waiting.id }} className={textLinkClass}>
+            {t('family.reviewSuggestions')}
+          </Link>
+        </p>
+      )}
       <Link
         to={questions ? '/family/questions' : '/family/results'}
         className={`${buttonClass()} mt-auto py-2 text-center`}

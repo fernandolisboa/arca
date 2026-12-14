@@ -20,6 +20,7 @@ import {
   maxCasePeople,
   markStates,
   occupationCodeSchema,
+  proposalStatuses,
   questionFlow,
   questionIds,
   questionSteps,
@@ -79,6 +80,11 @@ export const CasePerson = z.object({
   shares: CaseShares.nullable(),
   /** What the keeper of a person the viewer does not keep shares with the viewer. */
   sharedWithMe: z.array(shareScopeSchema).max(shareScopes.length),
+  /**
+   * For a person the viewer keeps, the other members' open answer proposals that wait for them
+   * (ADR-0045); 0 for anyone else.
+   */
+  proposalsWaiting: z.number().int().min(0),
 });
 export type CasePerson = z.infer<typeof CasePerson>;
 
@@ -186,6 +192,18 @@ export const CaseQuestions = z.object({
               related: z.array(z.uuid()).optional(),
               /** The person of the member whose answer is shown, when it is not the keeper's own. */
               answeredBy: z.uuid().optional(),
+              /**
+               * For a person the viewer keeps, the other members' open proposals that do not count
+               * as the answer: suggestions to accept or decline (ADR-0045).
+               */
+              suggestions: z
+                .array(z.object({ id: z.uuid(), by: z.uuid(), answer: z.unknown() }))
+                .optional(),
+              /**
+               * For a person the viewer does not keep, the viewer's latest proposal on the
+               * question; an open one is also the answer shown.
+               */
+              proposal: z.object({ id: z.uuid(), status: z.enum(proposalStatuses) }).optional(),
             }),
           ),
         }),
@@ -201,6 +219,10 @@ export const CaseQuestions = z.object({
   studyFields: z.array(studyFieldCodeSchema),
 });
 export type CaseQuestions = z.infer<typeof CaseQuestions>;
+
+/** One answer proposal (ADR-0045). */
+export const AnswerProposalReference = z.strictObject({ proposalId: z.uuid() });
+export type AnswerProposalReference = z.infer<typeof AnswerProposalReference>;
 
 /** One step's answers; null is "Não sei". */
 export const AnswerCaseQuestionsRequest = z.strictObject({
@@ -352,6 +374,24 @@ export const answerCaseQuestions = write(
   'answerCaseQuestions',
   "Saves answers to the guided questions of a person the viewer keeps: facts, dependence, finances, the assets the person holds a confirmed share of (an asset the answer leaves out stays as it is; one sent as { id, dropped: true } loses the person's owner row) and their relationships' details, closing other members' answers to each question saved. For another person of the case, stores each answer as the viewer's answer proposal (no assets or relationships, no business link; \"Não sei\" or a completeness \"no\" only withdraws the viewer's own); 409 case_invalid when an answer does not fit its question, 409 case_limit as for assets",
   AnswerCaseQuestionsRequest,
+);
+export const acceptAnswerProposal = write(
+  '/case/questions/proposals/accept',
+  'acceptAnswerProposal',
+  "Makes another member's open proposal the answer of a person the viewer keeps, saved as the keeper's own; 404 not_found for a proposal the viewer does not decide, 409 case_invalid when it no longer fits its question (it stays open, to decline)",
+  AnswerProposalReference,
+);
+export const declineAnswerProposal = write(
+  '/case/questions/proposals/decline',
+  'declineAnswerProposal',
+  "Declines another member's open proposal for a person the viewer keeps; the keeper's answer stays; 404 not_found for a proposal the viewer does not decide",
+  AnswerProposalReference,
+);
+export const withdrawAnswerProposal = write(
+  '/case/questions/proposals/withdraw',
+  'withdrawAnswerProposal',
+  "Deletes the viewer's own open proposal; 404 not_found for any other",
+  AnswerProposalReference,
 );
 
 /**
@@ -692,6 +732,9 @@ export const caseRoutes = {
   removeCaseAssetOwner,
   getCaseQuestions,
   answerCaseQuestions,
+  acceptAnswerProposal,
+  declineAnswerProposal,
+  withdrawAnswerProposal,
   getCasePlayback,
   getCaseEvaluations,
   getRouteDocuments,

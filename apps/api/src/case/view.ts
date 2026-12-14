@@ -338,6 +338,9 @@ export function caseView(rows: CaseRows, accountId: string): CaseView {
             }
           : null,
         sharedWithMe: person.keptByMe ? [] : sharedWith(rows, accountId, person.id),
+        proposalsWaiting: person.keptByMe
+          ? rows.proposals.filter((proposal) => proposal.personId === person.id).length
+          : 0,
       };
     }),
     relationships: rows.relationships.map(({ id, ...relationship }) => ({

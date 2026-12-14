@@ -17,6 +17,7 @@ const person = (overrides: Partial<CasePerson> & Pick<CasePerson, 'id'>): CasePe
   finances: null,
   shares: null,
   sharedWithMe: [],
+  proposalsWaiting: 0,
   ...overrides,
 });
 

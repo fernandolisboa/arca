@@ -1,8 +1,12 @@
 import type { CaseQuestions } from '@arca/api-contract/routes';
 import {
+  type KnownCodes,
+  type ProposalStatus,
+  type QuestionId,
   type QuestionState,
   answerOf,
   proposable,
+  shownProposal,
   questionFlow,
   questionSteps,
   relatedBy,
@@ -40,6 +44,15 @@ export function questionState(rows: CaseRows, personId: string): QuestionState {
   };
 }
 
+/** The viewer's latest proposal on one question of a person they do not keep (ADR-0045). */
+export interface OwnProposal {
+  readonly id: string;
+  readonly personId: string;
+  readonly questionId: QuestionId;
+  readonly answer: unknown;
+  readonly status: ProposalStatus;
+}
+
 export function caseQuestions(
   rows: CaseRows,
   countries: PinnedCountries,
@@ -47,6 +60,8 @@ export function caseQuestions(
     readonly occupations: readonly string[];
     readonly studyFields: readonly string[];
   },
+  own: readonly OwnProposal[],
+  known: KnownCodes,
 ): CaseQuestions {
   const personOf = new Map(
     rows.people.flatMap(({ id, accountId }) => (accountId === null ? [] : [[accountId, id]])),
@@ -57,11 +72,11 @@ export function caseQuestions(
       const state = person.keptByMe
         ? stored
         : { ...stored, facts: withVisibleBusinesses(rows, person.id, stored.facts) };
+      const initial = rows.initialAnswers.filter(({ personId }) => personId === person.id);
       const answeredBy = new Map(
-        rows.initialAnswers
-          .filter(({ personId }) => personId === person.id)
-          .map(({ questionId, author }) => [questionId, personOf.get(author)]),
+        initial.map(({ questionId, author }) => [questionId, personOf.get(author)]),
       );
+      const counted = new Set(initial.map(({ id }) => id));
       return {
         personId: person.id,
         kept: person.keptByMe,
@@ -70,11 +85,42 @@ export function caseQuestions(
             .filter((question) => question.step === step)
             .filter((question) => person.keptByMe || proposable(question))
             .map((question) => {
-              const answer = answerOf(question, state);
+              const mine = person.keptByMe
+                ? undefined
+                : own.find(
+                    (proposal) =>
+                      proposal.personId === person.id && proposal.questionId === question.id,
+                  );
+              // The viewer's open suggestion is what they see and change, over the keeper's answer.
+              const answer =
+                (mine?.status === 'open' ? shownProposal(question, mine, known) : undefined) ??
+                answerOf(question, state);
               const by = answeredBy.get(question.id);
+              const suggestions = person.keptByMe
+                ? rows.proposals.flatMap((proposal) => {
+                    const author = personOf.get(proposal.author);
+                    if (
+                      proposal.personId !== person.id ||
+                      proposal.questionId !== question.id ||
+                      counted.has(proposal.id) ||
+                      author === undefined
+                    ) {
+                      return [];
+                    }
+                    return [
+                      {
+                        id: proposal.id,
+                        by: author,
+                        answer: shownProposal(question, proposal, known),
+                      },
+                    ];
+                  })
+                : [];
               return {
                 id: question.id,
                 ...(answer === undefined ? {} : { answer }),
+                ...(suggestions.length === 0 ? {} : { suggestions }),
+                ...(mine === undefined ? {} : { proposal: { id: mine.id, status: mine.status } }),
                 ...(question.target.kind === 'marker'
                   ? { related: relatedBy(person.id, question.target.marker, state.relationships) }
                   : {}),

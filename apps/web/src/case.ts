@@ -24,7 +24,10 @@ type CaseRoute =
   | typeof routes.removeCaseRelationship
   | typeof routes.handOverCasePerson
   | typeof routes.addCaseMember
-  | typeof routes.answerCaseQuestions;
+  | typeof routes.answerCaseQuestions
+  | typeof routes.acceptAnswerProposal
+  | typeof routes.declineAnswerProposal
+  | typeof routes.withdrawAnswerProposal;
 
 /** A write, after a `sensitive_settings` step-up when it names one. */
 export async function writeCase<Route extends CaseRoute>(

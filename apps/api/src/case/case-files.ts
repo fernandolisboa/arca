@@ -41,6 +41,7 @@ import {
   applyAnswers,
   answerOf,
   answerReadsAs,
+  emptyQuestionState,
   keeperAnswered,
   proposalFits,
   proposable,
@@ -48,7 +49,6 @@ import {
   readsAsNoAnswer,
   type Question,
   type QuestionId,
-  type QuestionState,
   classifiedCodesKnown,
   comparedCountries,
   comparisonPreferencesSchema,
@@ -83,7 +83,7 @@ import {
   type EvaluatedAsOf,
   destinationComparison,
 } from './comparison.js';
-import { answeredBy, knownCodes, readEffectiveCase } from './proposals.js';
+import { answeredBy, knownCodes, readEffectiveCase, readOwnProposals } from './proposals.js';
 import { caseQuestions, questionState } from './questions.js';
 import { type CaseEvaluationsView, caseEvaluations } from './evaluations.js';
 import { type RouteDocumentsView, type SeenMark, caseRouteDocuments } from './route-documents.js';
@@ -237,6 +237,12 @@ export interface CaseFiles {
     accountId: string,
     request: AnswerCaseQuestionsRequest,
   ) => Promise<CaseWritten>;
+  /** Makes another member's open proposal the kept person's answer (ADR-0045). */
+  readonly acceptProposal: (accountId: string, proposalId: string) => Promise<CaseWritten>;
+  /** Declines another member's open proposal for a kept person; their answer stays. */
+  readonly declineProposal: (accountId: string, proposalId: string) => Promise<CaseWritten>;
+  /** Deletes the viewer's own open proposal. */
+  readonly withdrawProposal: (accountId: string, proposalId: string) => Promise<CaseWritten>;
   /** The viewer's destination comparison (ADR-0026); null outside a case. */
   readonly comparison: (accountId: string) => Promise<DestinationComparisonView | null>;
   /**
@@ -521,14 +527,6 @@ function asked(questionId: QuestionId): Question {
   return question;
 }
 
-const emptyQuestionState: QuestionState = {
-  facts: {},
-  dependsOn: null,
-  finances: undefined,
-  assets: [],
-  relationships: [],
-};
-
 /**
  * A proposal's size, below the table's 32 KiB check: the database measures its JSON text form,
  * which adds a space after every colon and comma.
@@ -654,6 +652,14 @@ export function createCaseFiles({
     const person = rows.people.find((row) => row.id === personId && row.keptByMe);
     if (person === undefined) throw new Refused('not_found');
     return person;
+  };
+
+  /** An open proposal another member made for a person the viewer keeps, which the viewer decides. */
+  const decided = (rows: CaseRows, proposalId: string) => {
+    const proposal = rows.proposals.find(({ id }) => id === proposalId);
+    if (proposal === undefined) throw new Refused('not_found');
+    keptPerson(rows, proposal.personId);
+    return proposal;
   };
 
   const members = (rows: CaseRows) => rows.people.filter((row) => row.caseMember).length;
@@ -1047,9 +1053,9 @@ export function createCaseFiles({
     questions: (accountId) =>
       withIdentity(db(), { accountId }, async (tx) => {
         const rows = await readEffective(tx, accountId);
-        return rows === undefined
-          ? null
-          : caseQuestions(rows, countries, { occupations, studyFields });
+        if (rows === undefined) return null;
+        const own = await readOwnProposals(tx, rows, accountId);
+        return caseQuestions(rows, countries, { occupations, studyFields }, own, known);
       }),
 
     playback: (accountId) =>
@@ -1202,6 +1208,67 @@ export function createCaseFiles({
         return person.keptByMe
           ? saveAnswers(tx, rows, personId, answers)
           : proposeAnswers(tx, rows, accountId, person, answers);
+      }),
+
+    acceptProposal: (accountId, proposalId) =>
+      write(accountId, async (tx, rows) => {
+        const proposal = decided(rows, proposalId);
+        const fits = {
+          personId: proposal.personId,
+          people: new Set(rows.people.map(({ id }) => id)),
+        };
+        refuseUnless(
+          proposalFits(asked(proposal.questionId), proposal.answer, fits),
+          'case_invalid',
+        );
+        // The keeper's write path saves it and closes it, as accepted, with the others it decides.
+        const events = await saveAnswers(tx, rows, proposal.personId, [
+          { questionId: proposal.questionId, answer: proposal.answer },
+        ]);
+        refuseUnless(
+          await one(
+            tx,
+            sql`SELECT id FROM cases.answer_proposal WHERE id = ${proposalId} AND status = 'accepted'`,
+          ),
+          'case_invalid',
+        );
+        return events;
+      }),
+
+    declineProposal: (accountId, proposalId) =>
+      write(accountId, async (tx, rows) => {
+        const proposal = decided(rows, proposalId);
+        refuseUnless(
+          await one(
+            tx,
+            sql`UPDATE cases.answer_proposal SET status = 'declined', decided_at = now()
+                 WHERE id = ${proposalId} AND status = 'open' RETURNING id`,
+          ),
+          'not_found',
+        );
+        const declined = event('answer_proposal_declined', {
+          personId: proposal.personId,
+          questionId: proposal.questionId,
+          authorAccountId: proposal.author,
+        });
+        return [declined, { ...declined, subjectAccountId: proposal.author }];
+      }),
+
+    withdrawProposal: (accountId, proposalId) =>
+      write(accountId, async (tx, rows) => {
+        refuseUnless(
+          rows.proposals.some(({ id, author }) => id === proposalId && author === accountId),
+          'not_found',
+        );
+        refuseUnless(
+          await one(
+            tx,
+            sql`DELETE FROM cases.answer_proposal
+                 WHERE id = ${proposalId} AND status = 'open' RETURNING id`,
+          ),
+          'not_found',
+        );
+        return [];
       }),
 
     comparison: (accountId) =>

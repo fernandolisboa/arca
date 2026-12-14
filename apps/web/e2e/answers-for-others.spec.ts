@@ -9,7 +9,8 @@ test.beforeAll(async () => {
   await resetRateLimits();
 });
 
-// ADR-0045: a member gives an initial answer for another adult, who sees who answered it.
+// ADR-0045: a member gives an initial answer for another adult, who sees who answered it, then
+// suggests a change, which the other accepts.
 test('answers a question for another member, who sees it as theirs to confirm', async ({
   page,
   browser,
@@ -71,6 +72,37 @@ test('answers a question for another member, who sees it as theirs to confirm', 
     .click();
   await expect(brunoPage.getByRole('form', { name: 'Dados básicos' })).toBeVisible();
   await expect(brunoPage.getByText('Respondida por Ana')).toHaveCount(0);
+
+  // #596: once Bruno answered, Ana's new answer is a suggestion he accepts.
+  await page.reload();
+  await people.getByRole('button', { name: /^Bruno/ }).click();
+  const again = page.getByRole('form', { name: 'Dados básicos' });
+  await again.getByRole('group', { name: 'Quando Bruno nasceu?' }).getByLabel('Ano').fill('1985');
+  await again.getByRole('button', { name: 'Salvar e ir para Estudos e idiomas' }).click();
+  await page
+    .getByRole('form', { name: 'Estudos e idiomas' })
+    .getByRole('button', { name: 'Voltar' })
+    .click();
+  await expect(page.getByText('Sua sugestão está com Bruno, que decide se aceita.')).toBeVisible();
+
+  await brunoPage.reload();
+  await expect(
+    brunoPage
+      .getByRole('navigation', { name: 'Respostas de' })
+      .getByText('1 sugestão para revisar'),
+  ).toBeVisible();
+  const suggested = brunoPage
+    .getByRole('form', { name: 'Dados básicos' })
+    .getByRole('region', { name: 'Sugestão de Ana' });
+  await suggested.getByRole('button', { name: 'Aceitar' }).click();
+  await expect(brunoPage.getByText('Sugestão aceita. A resposta agora é sua.')).toBeVisible();
+  await expect(
+    brunoPage
+      .getByRole('form', { name: 'Dados básicos' })
+      .getByRole('group', { name: 'Quando Bruno nasceu?' })
+      .getByLabel('Ano'),
+  ).toHaveValue('1985');
+  await expect(brunoPage.getByRole('region', { name: 'Sugestão de Ana' })).toHaveCount(0);
 
   await brunoContext.close();
   expect(problems).toEqual([]);
