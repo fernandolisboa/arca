@@ -57,6 +57,9 @@ import {
   FamilyReportRequestState,
   FamilyReports,
   StartedFamilyReport,
+  SharedFamilyReport,
+  ReportAccess,
+  ReportAccessChange,
   reportRoutes,
   adminRoutes,
   caseRoutes,
@@ -1640,6 +1643,34 @@ export function createApp({
     const outcome = await account.reports.service.delete(account.current.accountId, reportId);
     return outcome === 'deleted' ? c.json({}, 200) : fail(c, 'not_found', 404);
   });
+  v1.openapi(openApiRoutes.getSharedFamilyReport, async (c) => {
+    const account = await reportAccount(c, 'familyReports');
+    if ('refused' in account) return account.refused;
+    const { reportId } = reportRoutes.getSharedFamilyReport.query.parse(c.req.query());
+    const report = await account.reports.service.readShared(account.current.accountId, reportId);
+    return report === null
+      ? fail(c, 'not_found', 404)
+      : c.json(SharedFamilyReport.parse(report), 200);
+  });
+  v1.openapi(openApiRoutes.getReportAccess, async (c) => {
+    const account = await reportAccount(c, 'familyReports');
+    if ('refused' in account) return account.refused;
+    const { reportId } = reportRoutes.getReportAccess.query.parse(c.req.query());
+    const access = await account.reports.service.access(account.current.accountId, reportId);
+    return access === null ? fail(c, 'not_found', 404) : c.json(ReportAccess.parse(access), 200);
+  });
+  for (const [route, change] of [
+    [openApiRoutes.grantReportAccess, 'grant'],
+    [openApiRoutes.revokeReportAccess, 'revoke'],
+  ] as const) {
+    v1.openapi(route, async (c) => {
+      const account = await reportAccount(c, 'write');
+      if ('refused' in account) return account.refused;
+      const request = ReportAccessChange.parse(await c.req.json());
+      const access = await account.reports.service[change](account.current.accountId, request);
+      return access === null ? fail(c, 'not_found', 404) : c.json(ReportAccess.parse(access), 200);
+    });
+  }
   v1.openapi(openApiRoutes.getDepartureChecklists, async (c) => {
     if ((await signedIn(c)) === null) return unauthorized(c);
     return c.json(DepartureChecklists.parse({ checklists: departureChecklists }), 200);

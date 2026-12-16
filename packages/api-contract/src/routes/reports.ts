@@ -1,6 +1,7 @@
 import {
   type ReportDocument,
   type ReportStyle,
+  maxCaseMembers,
   maxReportsPerAuthor,
   maxRuleConcerns,
   memberRequestStates,
@@ -14,8 +15,9 @@ import type { RouteDefinition } from './index.js';
 
 /*
  * The family report (spec #560, ticket #564): a member asks for one, a workflow writes it, and it
- * is kept, frozen, for its author alone. Like the rest of the case, every route needs a session and
- * a confirmed account (401, 403) and answers 404 not_found outside a case.
+ * is kept, frozen, for its author and the members of the case the author shares it with (#568).
+ * Like the rest of the case, every route needs a session and a confirmed account (401, 403) and
+ * answers 404 not_found outside a case.
  */
 
 /** The languages a report is written in: the app's locales. */
@@ -59,6 +61,10 @@ export type FamilyReportRequestState = z.infer<typeof FamilyReportRequestState>;
 export const FamilyReportRequestQuery = z.strictObject({ requestId: z.uuid() });
 export const FamilyReportQuery = z.strictObject({ reportId: z.uuid() });
 
+/** A member of the report's case, by their name in the case and nothing more (#568). */
+export const ReportReader = z.object({ accountId: z.uuid(), name: z.string() });
+export type ReportReader = z.infer<typeof ReportReader>;
+
 /** What the author's list shows of one report. */
 export const FamilyReportListed = z.object({
   reportId: z.uuid(),
@@ -73,8 +79,22 @@ export const FamilyReportListed = z.object({
   outOfDate: z.boolean(),
   /** A route the report flagged has an active version newer than the one it used (#584). */
   ruleUpdated: z.boolean(),
+  /** The members the author shared the report with (#568). */
+  sharedWith: z.array(ReportReader).max(maxCaseMembers),
 });
 export type FamilyReportListed = z.infer<typeof FamilyReportListed>;
+
+/** What a reader's list shows of a report another member shared with them (#568). */
+export const SharedFamilyReportListed = z.object({
+  reportId: z.uuid(),
+  writtenAt: z.iso.datetime({ offset: true }),
+  /** The recommended strategy's title. */
+  title: z.string(),
+  style: reportStyleSchema,
+  /** The author's name in the case. */
+  author: z.string(),
+});
+export type SharedFamilyReportListed = z.infer<typeof SharedFamilyReportListed>;
 
 export const FamilyReports = z.object({
   reports: z.array(FamilyReportListed).max(maxReportsPerAuthor),
@@ -82,6 +102,8 @@ export const FamilyReports = z.object({
   cap: z.int().min(1),
   /** The request still being written, if any, so the screen can follow it. */
   live: FamilyReportRequestState.nullable(),
+  /** Reports other members shared with the caller, newest first. */
+  shared: z.array(SharedFamilyReportListed).max(maxReportsPerAuthor * maxCaseMembers),
 });
 export type FamilyReports = z.infer<typeof FamilyReports>;
 
@@ -110,6 +132,24 @@ export { reportStyles };
 
 export const DeleteFamilyReportRequest = z.strictObject({ reportId: z.uuid() });
 
+/**
+ * A report another member shared with the caller, as it was written: no out-of-date flag, no
+ * rule updates and no actions, since nothing is recomputed under the reader's identity.
+ */
+export const SharedFamilyReport = SharedFamilyReportListed.omit({ title: true }).extend({
+  document: reportDocumentSchema,
+});
+export type SharedFamilyReport = z.infer<typeof SharedFamilyReport>;
+
+/** The members of the case an author may share a report with, and whether each reads it now. */
+export const ReportAccess = z.object({
+  people: z.array(ReportReader.extend({ shared: z.boolean() })).max(maxCaseMembers),
+});
+export type ReportAccess = z.infer<typeof ReportAccess>;
+
+export const ReportAccessChange = z.strictObject({ reportId: z.uuid(), accountId: z.uuid() });
+export type ReportAccessChange = z.infer<typeof ReportAccessChange>;
+
 export const startFamilyReport = {
   method: 'post',
   path: '/case/reports',
@@ -135,7 +175,7 @@ export const listFamilyReports = {
   path: '/case/reports',
   operationId: 'listFamilyReports',
   summary:
-    "The caller's own family reports, newest first, each with whether it is out of date, and the request being written, if any",
+    "The caller's own family reports, newest first, each with whether it is out of date and whom it is shared with; the request being written, if any; and the reports other members shared with the caller",
   response: { description: 'The reports', schema: FamilyReports },
 } as const satisfies RouteDefinition<typeof FamilyReports>;
 
@@ -159,10 +199,54 @@ export const deleteFamilyReport = {
   response: { description: 'Deleted', schema: z.object({}) },
 } as const satisfies RouteDefinition;
 
+export const getSharedFamilyReport = {
+  method: 'get',
+  path: '/case/report/shared',
+  operationId: 'getSharedFamilyReport',
+  summary:
+    'A family report another member of the case shared with the caller, as it was written, with its author and date; 404 not_found for any other',
+  query: FamilyReportQuery,
+  response: { description: 'The report', schema: SharedFamilyReport },
+} as const satisfies RouteDefinition<typeof SharedFamilyReport>;
+
+export const getReportAccess = {
+  method: 'get',
+  path: '/case/report/access',
+  operationId: 'getReportAccess',
+  summary:
+    "The other members of the case, by name, and whether each reads one of the caller's own reports; 404 not_found for any other report",
+  query: FamilyReportQuery,
+  response: { description: 'Who reads the report', schema: ReportAccess },
+} as const satisfies RouteDefinition<typeof ReportAccess>;
+
+export const grantReportAccess = {
+  method: 'post',
+  path: '/case/report/access',
+  operationId: 'grantReportAccess',
+  summary:
+    "Lets another member of the case read one of the caller's own reports; counts as a case write (429 rate_limited); 404 not_found for any other report or account",
+  body: ReportAccessChange,
+  response: { description: 'Who reads the report', schema: ReportAccess },
+} as const satisfies RouteDefinition<typeof ReportAccess>;
+
+export const revokeReportAccess = {
+  method: 'delete',
+  path: '/case/report/access',
+  operationId: 'revokeReportAccess',
+  summary:
+    "Takes away a member's access to one of the caller's own reports, at once; counts as a case write (429 rate_limited); 404 not_found for any other report",
+  body: ReportAccessChange,
+  response: { description: 'Who reads the report', schema: ReportAccess },
+} as const satisfies RouteDefinition<typeof ReportAccess>;
+
 export const reportRoutes = {
   startFamilyReport,
   getFamilyReportRequest,
   listFamilyReports,
   getFamilyReport,
   deleteFamilyReport,
+  getSharedFamilyReport,
+  getReportAccess,
+  grantReportAccess,
+  revokeReportAccess,
 } as const;

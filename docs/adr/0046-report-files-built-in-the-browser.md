@@ -29,4 +29,5 @@ A reader of a family report can print it ([#565](https://github.com/fernandolisb
 ## Consequences
 
 - The PDF chunk is about 1.7 MB (0.8 MB compressed), downloaded the first time a reader asks for a file; offline, the download fails with a message until it has been loaded once.
+- A report shared with chosen members ([#568](https://github.com/fernandolisboa/arca/issues/568)) offers the same download to its readers, as it offers print.
 - "Baixar" opens the PDF dialog directly; when the PowerPoint file ([#570](https://github.com/fernandolisboa/arca/issues/570)) lands, the dialog offers the format first.

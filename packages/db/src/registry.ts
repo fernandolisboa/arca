@@ -520,6 +520,14 @@ export const registry: Registry = {
       label: 'dataExport.tables.familyReports',
     },
     {
+      table: 'cases.report_grant',
+      strategy: 'delete',
+      owner: { anyColumn: ['author_account_id', 'account_id'] },
+      pool: 'app_jobs',
+      export: ['granted_at'],
+      label: 'dataExport.tables.reportGrants',
+    },
+    {
       table: 'cases.report_request',
       strategy: 'delete',
       owner: ownedByAccount('account_id'),
