@@ -22,17 +22,17 @@ export const reports = {
     open: 'Compartilhar',
     openNamed: 'Compartilhar o relatório {title}',
     title: 'Compartilhar o relatório',
-    lead: 'Escolha quem do caso pode ler. A pessoa vê o relatório na lista dela, sem precisar de link.',
+    lead: 'Escolha quem do caso vai ler. O relatório aparece na lista da pessoa, sem link.',
     warning:
       'Quem você escolher lê o relatório inteiro, inclusive o que ele diz sobre os outros adultos da família.',
-    nobody: 'Ainda não há outra pessoa com conta no caso. Convide alguém na página da família.',
+    nobody: 'Ainda não há outra pessoa com conta no caso. Convide alguém na área da família.',
     loadFailure: 'Não deu para carregar as pessoas do caso. Tente de novo em instantes.',
-    failure: 'Não deu para mudar agora. Tente de novo.',
+    failure: 'Não deu para mudar quem lê agora. Tente de novo.',
     done: 'Pronto',
   },
   reader: {
     notice:
-      'Escrito por {author} em {date} e compartilhado com você. Fica como foi escrito: só {author} pode escrever de novo ou excluir.',
+      'Escrito por {author} em {date} e compartilhado com você. Fica como foi escrito: só {author} pode reescrever ou excluir o relatório.',
     notFound: 'Este relatório não existe mais, ou não está mais compartilhado com você.',
   },
   column: {

@@ -66,9 +66,7 @@ test('shares a report with another member, who reads it until the access is take
   await expect(read).toBeVisible();
   await expect(brunoPage.getByText('Escrito por Ana em', { exact: false })).toBeVisible();
   await expect(read.getByRole('button', { name: 'Colocar no plano' })).toHaveCount(0);
-  await expect(brunoPage.getByRole('button', { name: 'Compartilhar', exact: true })).toHaveCount(
-    0,
-  );
+  await expect(brunoPage.getByRole('button', { name: 'Compartilhar', exact: true })).toHaveCount(0);
   await expect(brunoPage.getByRole('button', { name: 'Imprimir ou salvar PDF' })).toBeVisible();
 
   // Ana takes the access away from her list; Bruno loses the report at once.

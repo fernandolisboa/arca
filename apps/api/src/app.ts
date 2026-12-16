@@ -59,6 +59,7 @@ import {
   StartedFamilyReport,
   SharedFamilyReport,
   ReportAccess,
+  ReportAccessChange,
   reportRoutes,
   adminRoutes,
   caseRoutes,
@@ -1665,7 +1666,7 @@ export function createApp({
     v1.openapi(route, async (c) => {
       const account = await reportAccount(c, 'write');
       if ('refused' in account) return account.refused;
-      const request = reportRoutes.grantReportAccess.body.parse(await c.req.json());
+      const request = ReportAccessChange.parse(await c.req.json());
       const access = await account.reports.service[change](account.current.accountId, request);
       return access === null ? fail(c, 'not_found', 404) : c.json(ReportAccess.parse(access), 200);
     });

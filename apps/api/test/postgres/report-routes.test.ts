@@ -720,6 +720,11 @@ describe('sharing a report with chosen members of the case (#568)', () => {
       ),
     ).toBe('not_found');
     expect(await count('FROM cases.report_grant WHERE author_account_id = $1', [alice])).toBe(0);
+    const change = { reportId, accountId: bruno };
+    expect((await call('', 'GET', `/case/report/access?reportId=${reportId}`)).status).toBe(401);
+    expect((await call('', 'POST', '/case/report/access', change)).status).toBe(401);
+    expect((await call('', 'DELETE', '/case/report/access', change)).status).toBe(401);
+    expect((await call('', 'GET', `/case/report/shared?reportId=${reportId}`)).status).toBe(401);
   });
 
   it('takes the report away at once when the author removes the access', async () => {

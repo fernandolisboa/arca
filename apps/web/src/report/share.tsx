@@ -1,8 +1,9 @@
 import { type ReportAccess, type ReportReader, routes } from '@arca/api-contract/client';
 import { Button, Icon, iconButtonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, familyReportQuery, familyReportsQuery, reportAccessQuery } from '../api.js';
+import { CheckRow } from '../forms/check-row.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import { reach } from '../requests.js';
@@ -159,16 +160,17 @@ function SharePeople({
     <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-1">
         {people.map((person) => (
-          <PersonTick
-            key={person.accountId}
-            name={person.name}
-            checked={ticked.get(person.accountId) ?? person.shared}
-            disabled={change.isPending}
-            onChange={(shared) => {
-              setTicked((before) => new Map(before).set(person.accountId, shared));
-              change.mutate({ accountId: person.accountId, shared });
-            }}
-          />
+          <li key={person.accountId}>
+            <CheckRow
+              label={person.name}
+              checked={ticked.get(person.accountId) ?? person.shared}
+              disabled={change.isPending}
+              onChange={(shared) => {
+                setTicked((before) => new Map(before).set(person.accountId, shared));
+                change.mutate({ accountId: person.accountId, shared });
+              }}
+            />
+          </li>
         ))}
       </ul>
       {change.isError && (
@@ -177,36 +179,5 @@ function SharePeople({
         </p>
       )}
     </div>
-  );
-}
-
-function PersonTick({
-  name,
-  checked,
-  disabled,
-  onChange,
-}: {
-  readonly name: string;
-  readonly checked: boolean;
-  readonly disabled: boolean;
-  readonly onChange: (checked: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <li className="flex min-h-touch items-center gap-3">
-      <input
-        id={id}
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        className="size-5 accent-primary"
-        onChange={(event) => {
-          onChange(event.currentTarget.checked);
-        }}
-      />
-      <label htmlFor={id} className="break-words">
-        {name}
-      </label>
-    </li>
   );
 }

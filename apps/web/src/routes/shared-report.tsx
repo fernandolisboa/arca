@@ -1,20 +1,16 @@
-import { ApiError, type ReportStyle, type SharedFamilyReport } from '@arca/api-contract/client';
+import type { ReportStyle, SharedFamilyReport } from '@arca/api-contract/client';
 import { Button } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { sharedFamilyReportQuery } from '../api.js';
-import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page } from '../page.js';
 import { reportRouteSearch } from '../report/links.js';
 import { usePrintInLight } from '../report/print.js';
 import { ReportView } from '../report/report-view.js';
 import { ReportSessionGate } from '../report/session-gate.js';
+import { StoredReportPage, reportShellBleed } from '../report/stored.js';
 import { useDateFormat } from '../use-date-format.js';
-
-/** The Journey's opening band reaches the shell's edges, past its main padding. */
-const shellBleed = '-mx-4 -mt-6 sm:-mx-6 lg:-mx-8 lg:px-8';
 
 export const Route = createFileRoute('/shared-report')({
   validateSearch: reportRouteSearch,
@@ -33,38 +29,20 @@ function SharedReportPage() {
 }
 
 function StoredReport({ words }: { readonly words: KnowledgeWords }) {
-  const { t } = words;
   const { id: reportId } = Route.useSearch();
   const report = useQuery({ ...sharedFamilyReportQuery(reportId), enabled: reportId !== '' });
-  const title = t('reports.title');
-  const back = (
-    <Link to="/reports" className={`${textLinkClass} self-start print:hidden`}>
-      {t('reports.back')}
-    </Link>
+  return (
+    <StoredReportPage
+      reportId={reportId}
+      report={report}
+      notFound="reports.reader.notFound"
+      words={words}
+    >
+      {(shared, back) => (
+        <ReadReport key={shared.reportId} report={shared} words={words} back={back} />
+      )}
+    </StoredReportPage>
   );
-  if (report.isError || reportId === '') {
-    const status =
-      reportId === '' ? 404 : report.error instanceof ApiError ? report.error.status : undefined;
-    // An id the API refuses as malformed names no report, so it reads as one that does not exist.
-    const missing = status === 404 || status === 400;
-    return (
-      <Page narrow title={title}>
-        <p role="alert">{t(missing ? 'reports.reader.notFound' : 'reports.loadFailure')}</p>
-        {!missing && (
-          <Button
-            onClick={() => {
-              void report.refetch();
-            }}
-          >
-            {t('reports.retry')}
-          </Button>
-        )}
-        {back}
-      </Page>
-    );
-  }
-  if (report.data === undefined) return <Page title={title} />;
-  return <ReadReport key={report.data.reportId} report={report.data} words={words} back={back} />;
 }
 
 function ReadReport({
@@ -87,7 +65,7 @@ function ReadReport({
         scope={{ document: report.document, words, actions: null }}
         style={style}
         onStyle={setStyle}
-        bleed={shellBleed}
+        bleed={reportShellBleed}
         controls={
           <Button
             variant="secondary"

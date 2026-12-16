@@ -41,7 +41,9 @@ import { type CaseRows, lockCase, memberCase } from '../case/view.js';
 import {
   type ReportSharing,
   createReportSharing,
+  iso,
   memberNames,
+  recommendedTitle,
   readersOfOwnReports,
   reportsSharedWith,
 } from './report-sharing.js';
@@ -122,7 +124,6 @@ interface StoredRequest extends Record<string, unknown> {
   stalled: boolean;
 }
 
-const iso = (at: Date | string) => new Date(at).toISOString();
 const sameTime = (a: Date | string | null, b: Date | string | null) =>
   a === null || b === null ? a === b : new Date(a).getTime() === new Date(b).getTime();
 
@@ -285,16 +286,15 @@ export function createFamilyReports({
         return {
           reports: reports.map((report): FamilyReportListed => {
             const { document, ...shown } = judge(report).shown;
-            const recommended = document.strategies.find((strategy) => strategy.recommended);
             return {
               ...shown,
-              title: recommended?.title ?? '',
+              title: recommendedTitle(document),
               sharedWith: [...(readers.get(report.id) ?? [])],
             };
           }),
           cap: maxReportsPerAuthor,
           live: live[0] === undefined ? null : requestState(live[0]),
-          shared: await reportsSharedWith(tx, accountId, names),
+          shared: await reportsSharedWith(tx, accountId, rows.caseId, names),
         };
       }),
 
