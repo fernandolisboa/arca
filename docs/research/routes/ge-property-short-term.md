@@ -4,6 +4,14 @@ Research notes for Georgia's short-term residence permit for owners of real esta
 
 ## Audits
 
+### 2026-12-16, session review of the documents
+
+The [session rule review](../../runbooks/session-rule-review.md#documents) of the route's documents ([#527](https://github.com/fernandolisboa/arca/issues/527)).
+
+- **Versions audited:** 3
+- **Outcome:** a correction, version 4 from version 3's date, 2026-09-01, which keeps every item and adds the official document list from the Public Service Development Agency's page and the Rules approved by Ordinance No 520 with their amending ordinances. Brazil's document guide needs no new version. The items, the rounds and the leftover list are in [the review's record](../../../packages/knowledge/reviews/2026-12-ge-documents/README.md).
+- **Watch next:** a later version must keep version 4's documents.
+
 ### 2026-11-20
 
 A session review ([ADR-0032](../../adr/0032-session-reviews-activate-through-a-reviewed-pull-request.md)), on the owner's request: version 3 corrects version 2 from 2026-09-01 and is stored active. What changed, the rounds and the leftover list are in [the review](../../../packages/knowledge/reviews/2026-11-ge/README.md). Children of any age now count as dependents, which settles the age half of the open question below (the spouse's children stay open), and the start date of 2026-09-01 is now read from Law No. 1803's own art. 3(2).

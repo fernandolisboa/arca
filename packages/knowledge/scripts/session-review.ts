@@ -263,6 +263,11 @@ export const sessionReviews: readonly SessionReview[] = [
     migration: 'knowledge_session_review_2026_11_dk_documents',
     versions: [{ routeId: 'dk-pay-limit', number: 4 }],
   },
+  {
+    id: '2026-12-ge-documents',
+    migration: 'knowledge_session_review_2026_12_ge_documents',
+    versions: [{ routeId: 'ge-property-short-term', number: 4 }],
+  },
 ];
 
 /** A reviewed version as its migration stores it, with the hash of its cases the decision binds. */
