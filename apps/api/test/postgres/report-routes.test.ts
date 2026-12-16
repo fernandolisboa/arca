@@ -3,6 +3,8 @@ import type {
   FamilyReport,
   FamilyReportRequestState,
   FamilyReports,
+  ReportAccess,
+  SharedFamilyReport,
 } from '@arca/api-contract/routes';
 import {
   type DecisionState,
@@ -590,6 +592,178 @@ describe('the family report (#564)', () => {
     expect(await cases.leave(alice)).toBe('left');
     expect(await count(`FROM cases.family_report WHERE account_id = $1`, [alice])).toBe(0);
     expect(await count(`FROM cases.report_request WHERE account_id = $1`, [alice])).toBe(0);
+  });
+});
+
+describe('sharing a report with chosen members of the case (#568)', () => {
+  /** Alice's report, and Carla, a third member of the case. */
+  async function shared() {
+    const harness = setup();
+    const { alice, bruno } = await family(harness.cases);
+    const carla = await account();
+    await testDatabase.asAdmin((client) =>
+      client.query(`INSERT INTO account.link (inviter_id, invitee_id) VALUES ($1, $2)`, [
+        alice,
+        carla,
+      ]),
+    );
+    const joined = await harness.cases.addMember(alice, {
+      accountId: carla,
+      displayName: 'Carla Quintela',
+    });
+    if (!joined.ok) throw new Error(joined.reason);
+    const { reportId } = await harness.written(alice);
+    return { ...harness, alice, bruno, carla, reportId: String(reportId) };
+  }
+
+  it('lets the author choose readers among the members, who then read it as written', async () => {
+    const { call, ok, alice, bruno, carla, reportId } = await shared();
+    const access = await ok<ReportAccess>(
+      await call(alice, 'GET', `/case/report/access?reportId=${reportId}`),
+    );
+    expect(access.people).toEqual([
+      { accountId: bruno, name: 'Bruno Quintela', shared: false },
+      { accountId: carla, name: 'Carla Quintela', shared: false },
+    ]);
+    const given = await ok<ReportAccess>(
+      await call(alice, 'POST', '/case/report/access', { reportId, accountId: bruno }),
+    );
+    expect(given.people.find((person) => person.accountId === bruno)?.shared).toBe(true);
+    // Giving it again changes nothing.
+    await ok(await call(alice, 'POST', '/case/report/access', { reportId, accountId: bruno }));
+    expect(await count('FROM cases.report_grant WHERE report_id = $1', [reportId])).toBe(1);
+
+    const mine = await ok<FamilyReport>(
+      await call(alice, 'GET', `/case/report?reportId=${reportId}`),
+    );
+    expect(mine.sharedWith).toEqual([{ accountId: bruno, name: 'Bruno Quintela' }]);
+    const aliceList = await ok<FamilyReports>(await call(alice, 'GET', '/case/reports'));
+    expect(aliceList.reports[0]?.sharedWith).toEqual([
+      { accountId: bruno, name: 'Bruno Quintela' },
+    ]);
+    expect(aliceList.shared).toEqual([]);
+
+    const brunoList = await ok<FamilyReports>(await call(bruno, 'GET', '/case/reports'));
+    expect(brunoList.reports).toEqual([]);
+    expect(brunoList.shared).toEqual([
+      {
+        reportId,
+        writtenAt: mine.writtenAt,
+        title: aliceList.reports[0]?.title,
+        style: 'dossier',
+        author: 'Alice Quintela',
+      },
+    ]);
+    const read = await ok<SharedFamilyReport>(
+      await call(bruno, 'GET', `/case/report/shared?reportId=${reportId}`),
+    );
+    expect(read).toEqual({
+      reportId,
+      writtenAt: mine.writtenAt,
+      style: 'dossier',
+      author: 'Alice Quintela',
+      document: mine.document,
+    });
+    // The reader gets no author's view, no sharing and no delete; Carla, not chosen, gets nothing.
+    expect(await errorOf(await call(bruno, 'GET', `/case/report?reportId=${reportId}`))).toBe(
+      'not_found',
+    );
+    expect(
+      await errorOf(await call(bruno, 'GET', `/case/report/access?reportId=${reportId}`)),
+    ).toBe('not_found');
+    expect(
+      await errorOf(
+        await call(bruno, 'POST', '/case/report/access', { reportId, accountId: carla }),
+      ),
+    ).toBe('not_found');
+    expect(await errorOf(await call(bruno, 'DELETE', '/case/report', { reportId }))).toBe(
+      'not_found',
+    );
+    expect(
+      await errorOf(await call(carla, 'GET', `/case/report/shared?reportId=${reportId}`)),
+    ).toBe('not_found');
+    expect((await ok<FamilyReports>(await call(carla, 'GET', '/case/reports'))).shared).toEqual([]);
+    // The author's own report is not "shared with" them.
+    expect(
+      await errorOf(await call(alice, 'GET', `/case/report/shared?reportId=${reportId}`)),
+    ).toBe('not_found');
+
+    const events = await testDatabase.asAdmin((client) =>
+      client.query<{ subject: string; actor: string; details: unknown }>(
+        `SELECT subject_account_id AS subject, actor_account_id AS actor, details FROM audit.event
+          WHERE code = 'report_shared' AND actor_account_id = $1`,
+        [alice],
+      ),
+    );
+    expect(events.rows).toHaveLength(2);
+    expect(new Set(events.rows.map(({ subject }) => subject))).toEqual(new Set([alice, bruno]));
+    for (const row of events.rows) {
+      expect(row.actor).toBe(alice);
+      expect(row.details).toMatchObject({ reportId, accountId: bruno });
+    }
+  });
+
+  it('refuses the author themselves, an outsider and a report that is not theirs', async () => {
+    const { call, alice, bruno, reportId } = await shared();
+    const outsider = await account();
+    for (const accountId of [alice, outsider]) {
+      expect(
+        await errorOf(await call(alice, 'POST', '/case/report/access', { reportId, accountId })),
+      ).toBe('not_found');
+    }
+    expect(
+      await errorOf(
+        await call(alice, 'POST', '/case/report/access', {
+          reportId: randomUUID(),
+          accountId: bruno,
+        }),
+      ),
+    ).toBe('not_found');
+    expect(await count('FROM cases.report_grant WHERE author_account_id = $1', [alice])).toBe(0);
+    const change = { reportId, accountId: bruno };
+    expect((await call('', 'GET', `/case/report/access?reportId=${reportId}`)).status).toBe(401);
+    expect((await call('', 'POST', '/case/report/access', change)).status).toBe(401);
+    expect((await call('', 'DELETE', '/case/report/access', change)).status).toBe(401);
+    expect((await call('', 'GET', `/case/report/shared?reportId=${reportId}`)).status).toBe(401);
+  });
+
+  it('takes the report away at once when the author removes the access', async () => {
+    const { call, ok, alice, bruno, reportId } = await shared();
+    await ok(await call(alice, 'POST', '/case/report/access', { reportId, accountId: bruno }));
+    const removed = await ok<ReportAccess>(
+      await call(alice, 'DELETE', '/case/report/access', { reportId, accountId: bruno }),
+    );
+    expect(removed.people.every((person) => !person.shared)).toBe(true);
+    expect(
+      await errorOf(await call(bruno, 'GET', `/case/report/shared?reportId=${reportId}`)),
+    ).toBe('not_found');
+    expect((await ok<FamilyReports>(await call(bruno, 'GET', '/case/reports'))).shared).toEqual([]);
+    const unshared = `FROM audit.event WHERE code = 'report_unshared' AND actor_account_id = $1`;
+    expect(await count(unshared, [alice])).toBe(2);
+    // Removing an access nobody has changes nothing and records nothing.
+    await ok(await call(alice, 'DELETE', '/case/report/access', { reportId, accountId: bruno }));
+    expect(await count(unshared, [alice])).toBe(2);
+  });
+
+  it('ends the access when the reader leaves, and the grants when the report or its author goes', async () => {
+    const { cases, call, ok, alice, bruno, carla, reportId, written } = await shared();
+    await ok(await call(alice, 'POST', '/case/report/access', { reportId, accountId: bruno }));
+    await ok(await call(alice, 'POST', '/case/report/access', { reportId, accountId: carla }));
+    expect(await cases.leave(carla)).toBe('left');
+    expect(await count('FROM cases.report_grant WHERE account_id = $1', [carla])).toBe(0);
+
+    await ok(await call(alice, 'DELETE', '/case/report', { reportId }));
+    expect(await count('FROM cases.report_grant WHERE author_account_id = $1', [alice])).toBe(0);
+
+    const second = String((await written(alice)).reportId);
+    await ok(
+      await call(alice, 'POST', '/case/report/access', { reportId: second, accountId: bruno }),
+    );
+    expect(await cases.leave(alice)).toBe('left');
+    expect(await count('FROM cases.report_grant WHERE author_account_id = $1', [alice])).toBe(0);
+    expect(await errorOf(await call(bruno, 'GET', `/case/report/shared?reportId=${second}`))).toBe(
+      'not_found',
+    );
   });
 });
 

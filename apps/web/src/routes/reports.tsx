@@ -3,13 +3,14 @@ import {
   type FamilyReportListed,
   type FamilyReports,
   type ReportStyle,
+  type SharedFamilyReportListed,
   reportStyles,
   routes,
 } from '@arca/api-contract/client';
 import { Button, ChoiceGroup, StatusChip, cardClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   api,
   familyBriefQuery,
@@ -24,6 +25,7 @@ import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
 import { RewriteReport, StartRefusalAlert, useStartReport } from '../report/rewrite.js';
+import { ReportReaders, ShareReport } from '../report/share.js';
 import { requestView } from '../report/shape.js';
 import { useDateFormat } from '../use-date-format.js';
 
@@ -86,22 +88,39 @@ function ReportsBoard({
     search.request ?? reports.live?.requestId ?? null,
   );
   const atCap = reports.reports.length >= reports.cap;
+  const mineId = useId();
+  const sharedId = useId();
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
-      <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1">
-        {reports.reports.length === 0 ? (
-          <EmptyReports words={words} />
-        ) : (
-          <ReportList
-            reports={reports.reports}
-            words={words}
-            writing={requestId !== null}
-            onStarted={setRequestId}
-          />
-        )}
-        <p className="text-small text-muted">
-          {t('reports.kept', { n: reports.reports.length, cap: reports.cap })}
-        </p>
+      <div className="flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
+        <section aria-labelledby={mineId} className="flex flex-col gap-4">
+          <h3 id={mineId} className="font-display text-lead">
+            {t('reports.mineTitle')}
+          </h3>
+          {reports.reports.length === 0 ? (
+            <EmptyReports words={words} />
+          ) : (
+            <ReportList
+              reports={reports.reports}
+              words={words}
+              writing={requestId !== null}
+              onStarted={setRequestId}
+            />
+          )}
+          <p className="text-small text-muted">
+            {t('reports.kept', { n: reports.reports.length, cap: reports.cap })}
+          </p>
+        </section>
+        <section aria-labelledby={sharedId} className="flex flex-col gap-4">
+          <h3 id={sharedId} className="font-display text-lead">
+            {t('reports.sharedTitle')}
+          </h3>
+          {reports.shared.length === 0 ? (
+            <p className="text-muted">{t('reports.sharedEmpty')}</p>
+          ) : (
+            <SharedList reports={reports.shared} words={words} />
+          )}
+        </section>
       </div>
       <aside
         aria-label={t('reports.newTitle')}
@@ -194,6 +213,9 @@ function ReportList({
               <th scope="col" className="p-3 font-medium">
                 {t('reports.column.state')}
               </th>
+              <th scope="col" className="p-3 font-medium">
+                {t('reports.readers')}
+              </th>
               <th scope="col" className="p-3">
                 <span className="sr-only">{t('reports.column.actions')}</span>
               </th>
@@ -218,10 +240,14 @@ function ReportList({
                   <Freshness report={report} words={words} />
                 </td>
                 <td className="p-3">
+                  <ReportReaders readers={report.sharedWith} words={words} />
+                </td>
+                <td className="p-3">
                   <div className="flex flex-wrap items-start justify-end gap-3">
                     {report.outOfDate && !writing && (
                       <RewriteReport style={report.style} words={words} onStarted={onStarted} />
                     )}
+                    <ShareReport reportId={report.reportId} title={report.title} words={words} />
                     <DeleteReport report={report} words={words} />
                   </div>
                 </td>
@@ -243,13 +269,86 @@ function ReportList({
             <p className="text-small text-muted">
               {t('reports.byYouOn', { date: writtenAt(report) })}
             </p>
+            <p className="text-small text-muted">
+              <ReportReaders readers={report.sharedWith} words={words} />
+            </p>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Freshness report={report} words={words} />
-              <DeleteReport report={report} words={words} />
+              <div className="flex flex-wrap items-center gap-3">
+                <ShareReport reportId={report.reportId} title={report.title} words={words} />
+                <DeleteReport report={report} words={words} />
+              </div>
             </div>
             {report.outOfDate && !writing && (
               <RewriteReport style={report.style} words={words} onStarted={onStarted} />
             )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Reports other members shared with the viewer: read only, opened signed in, with no link. */
+function SharedList({
+  reports,
+  words,
+}: {
+  readonly reports: readonly SharedFamilyReportListed[];
+  readonly words: KnowledgeWords;
+}) {
+  const { t } = words;
+  const dates = useDateFormat();
+  const writtenAt = (report: SharedFamilyReportListed) => dates.format(new Date(report.writtenAt));
+  const open = (report: SharedFamilyReportListed) => (
+    <Link
+      to="/shared-report"
+      search={{ id: report.reportId }}
+      className={`${textLinkClass} font-medium`}
+    >
+      {report.title}
+    </Link>
+  );
+  return (
+    <>
+      <div className={`${cardClass} hidden overflow-x-auto md:block`}>
+        <table className="w-full border-collapse text-small">
+          <caption className="sr-only">{t('reports.sharedCaption')}</caption>
+          <thead>
+            <tr className="text-left text-muted">
+              <th scope="col" className="p-3 font-medium">
+                {t('reports.column.title')}
+              </th>
+              <th scope="col" className="p-3 font-medium">
+                {t('reports.column.author')}
+              </th>
+              <th scope="col" className="p-3 font-medium">
+                {t('reports.column.date')}
+              </th>
+              <th scope="col" className="p-3 font-medium">
+                {t('reports.column.style')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {reports.map((report) => (
+              <tr key={report.reportId} className="border-t border-line align-top">
+                <td className="p-3">{open(report)}</td>
+                <td className="p-3">{report.author}</td>
+                <td className="p-3 whitespace-nowrap">{writtenAt(report)}</td>
+                <td className="p-3">{t('reports.style', { style: report.style })}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul className="flex flex-col gap-3 md:hidden">
+        {reports.map((report) => (
+          <li key={report.reportId} className={`${cardClass} flex flex-col gap-2 p-4`}>
+            {open(report)}
+            <p className="text-small text-muted">
+              {t('reports.byOn', { author: report.author, date: writtenAt(report) })}
+            </p>
           </li>
         ))}
       </ul>

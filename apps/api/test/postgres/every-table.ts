@@ -296,6 +296,11 @@ export async function seeded(testDatabase: AuthTestDatabase): Promise<Seeded> {
       [reportId, accountId, caseId],
     );
     await insert(
+      `INSERT INTO cases.report_grant (report_id, case_id, author_account_id, account_id)
+       VALUES ($1, $2, $3, $4)`,
+      [reportId, caseId, accountId, sharerId],
+    );
+    await insert(
       `INSERT INTO cases.report_request (account_id, case_id, style, locale, ended_at, report_id)
        VALUES ($1, $2, 'dossier', 'pt-BR', now(), $3)`,
       [accountId, caseId, reportId],

@@ -38,6 +38,7 @@ const tables = [
   'plan_move',
   'plan_move_dependent',
   'relationship',
+  'report_grant',
   'report_request',
   'report_rule_request',
   'rule_report',
@@ -342,6 +343,7 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'plan_move_dependent INSERT': ['move_id', 'case_id', 'person_id'],
       'relationship INSERT': ['id', 'case_id', 'kind', 'from_person_id', 'to_person_id', 'details'],
       'relationship UPDATE': ['details'],
+      'report_grant INSERT': ['report_id', 'case_id', 'author_account_id', 'account_id'],
       'report_request INSERT': ['account_id', 'case_id', 'style', 'locale'],
       'report_request UPDATE': ['ended_at', 'failure', 'report_id'],
       'report_rule_request INSERT': [
@@ -364,7 +366,7 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
     });
   });
 
-  it('lets app_jobs read and delete only members, people, rule reports, comparison preferences, family briefs, family reports, report requests and their rule requests, and the other roles nothing', async () => {
+  it('lets app_jobs read and delete only members, people, rule reports, comparison preferences, family briefs, family reports, their grants, report requests and their rule requests, and the other roles nothing', async () => {
     const access = await withClient(adminTarget(database), async (client) => {
       const result = await client.query<{ role: string; table: string; privilege: string }>(
         `SELECT r.role, c.relname AS table, p.privilege
@@ -396,6 +398,8 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
       'app_jobs member SELECT',
       'app_jobs person DELETE',
       'app_jobs person SELECT',
+      'app_jobs report_grant DELETE',
+      'app_jobs report_grant SELECT',
       'app_jobs report_request DELETE',
       'app_jobs report_request SELECT',
       'app_jobs report_rule_request DELETE',
@@ -1797,6 +1801,235 @@ describe('family reports (#564)', () => {
       expect(await rowsOf(table, bruno)).toBe(0);
       expect(await rowsOf(table, alice)).toBe(1);
     }
+  });
+});
+
+describe('family report grants (#568)', () => {
+  /** Alice's and Bruno's reports in one case, and Diana's in another. */
+  const seedReports = async () => {
+    const family = await seedFamily();
+    const { caseId, otherCaseId, alice, bruno, diana } = family;
+    const reports: Record<string, string> = {};
+    for (const [account, caseOf] of [
+      [alice, caseId],
+      [bruno, caseId],
+      [diana, otherCaseId],
+    ] as const) {
+      await as(
+        'app_api',
+        account,
+        async (client) => {
+          const { rows } = await client.query<{ id: string }>(
+            `INSERT INTO cases.family_report (account_id, case_id, style, document, fingerprints,
+               model, prompt_version, dropped)
+             VALUES ($1, $2, 'dossier', '{"schemaVersion": 1}', '[]', 'fake', 'report-1', 0)
+             RETURNING id`,
+            [account, caseOf],
+          );
+          reports[account] = rows[0]?.id ?? '';
+          await client.query(
+            `INSERT INTO cases.report_request (account_id, case_id, style, locale)
+             VALUES ($1, $2, 'journey', 'pt-BR')`,
+            [account, caseOf],
+          );
+          await client.query(
+            `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, 'Um relato.')`,
+            [account, caseOf],
+          );
+        },
+        { commit: true },
+      );
+    }
+    const report = (account: string) => reports[account] ?? '';
+    return { ...family, report };
+  };
+  const grant = (
+    reportId: string,
+    caseId: string,
+    author: string,
+    reader: string,
+  ): [string, unknown[]] => [
+    `INSERT INTO cases.report_grant (report_id, case_id, author_account_id, account_id)
+     VALUES ($1, $2, $3, $4)`,
+    [reportId, caseId, author, reader],
+  ];
+  const authors = (client: pg.Client, table: 'family_report' | 'report_request' | 'family_brief') =>
+    ids(client, `SELECT account_id::text AS id FROM cases.${table}`);
+  const readers = (client: pg.Client) =>
+    ids(client, 'SELECT account_id::text AS id FROM cases.report_grant');
+  const grantsOf = (reportId: string) =>
+    countAsAdmin('FROM cases.report_grant WHERE report_id = $1', [reportId]);
+
+  it('lets only the author share their report, with another member of its case, and nobody change a grant', async () => {
+    const { caseId, otherCaseId, alice, bruno, diana, report } = await seedReports();
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await client.query(...grant(report(alice), caseId, alice, bruno));
+        // Someone else's report, a grant named as another author, the author themselves, an
+        // account of another case and a report of another case are all refused.
+        expect(await refused(client, ...grant(report(bruno), caseId, alice, bruno))).toBe(
+          foreignKeyViolation,
+        );
+        expect(await refused(client, ...grant(report(bruno), caseId, bruno, alice))).toBe(
+          insufficientPrivilege,
+        );
+        expect(await refused(client, ...grant(report(alice), caseId, alice, alice))).toBe(
+          checkViolation,
+        );
+        expect(await refused(client, ...grant(report(alice), caseId, alice, diana))).toBe(
+          foreignKeyViolation,
+        );
+        expect(await refused(client, ...grant(report(diana), otherCaseId, diana, alice))).toBe(
+          insufficientPrivilege,
+        );
+        expect(
+          await refused(client, 'UPDATE cases.report_grant SET account_id = $1', [diana]),
+        ).toBe(insufficientPrivilege);
+      },
+      { commit: true },
+    );
+    await as('app_api', bruno, async (client) => {
+      expect(await refused(client, ...grant(report(alice), caseId, alice, bruno))).toBe(
+        insufficientPrivilege,
+      );
+      const deleted = await client.query('DELETE FROM cases.report_grant');
+      expect(deleted.rowCount).toBe(0);
+    });
+    expect(await grantsOf(report(alice))).toBe(1);
+  });
+
+  it('widens the report alone to its reader: never the brief, the requests, or anyone else', async () => {
+    const { caseId, alice, bruno, diana, report } = await seedReports();
+    await as(
+      'app_api',
+      alice,
+      (client) => client.query(...grant(report(alice), caseId, alice, bruno)),
+      {
+        commit: true,
+      },
+    );
+    await as('app_api', bruno, async (client) => {
+      expect(await authors(client, 'family_report')).toEqual(sorted(alice, bruno));
+      expect(await authors(client, 'report_request')).toEqual([bruno]);
+      expect(await authors(client, 'family_brief')).toEqual([bruno]);
+      expect(await readers(client)).toEqual([bruno]);
+      // Reading is all: the reader deletes nothing of the author's.
+      const deleted = await client.query('DELETE FROM cases.family_report WHERE account_id = $1', [
+        alice,
+      ]);
+      expect(deleted.rowCount).toBe(0);
+    });
+    await as('app_api', alice, async (client) => {
+      expect(await authors(client, 'family_report')).toEqual([alice]);
+      expect(await readers(client)).toEqual([bruno]);
+    });
+    await as('app_api', diana, async (client) => {
+      expect(await authors(client, 'family_report')).toEqual([diana]);
+      expect(await readers(client)).toEqual([]);
+    });
+    await as('app_api', undefined, async (client) => {
+      expect(await authors(client, 'family_report')).toEqual([]);
+      expect(await readers(client)).toEqual([]);
+    });
+  });
+
+  it('takes the report away at once when the author removes the grant or the reader leaves', async () => {
+    const { caseId, alice, bruno, report } = await seedReports();
+    const share = () =>
+      as(
+        'app_api',
+        alice,
+        (client) => client.query(...grant(report(alice), caseId, alice, bruno)),
+        {
+          commit: true,
+        },
+      );
+    const brunoSees = () => as('app_api', bruno, (client) => authors(client, 'family_report'));
+    await share();
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        expect((await client.query('DELETE FROM cases.report_grant')).rowCount).toBe(1);
+      },
+      { commit: true },
+    );
+    expect(await brunoSees()).toEqual([bruno]);
+    await share();
+    await as(
+      'app_api',
+      bruno,
+      (client) => client.query('DELETE FROM cases.member WHERE account_id = $1', [bruno]),
+      { commit: true },
+    );
+    expect(await grantsOf(report(alice))).toBe(0);
+    expect(await countAsAdmin('FROM cases.family_report WHERE id = $1', [report(alice)])).toBe(1);
+  });
+
+  it('goes with the report, and with the author leaving', async () => {
+    const { caseId, alice, bruno, report } = await seedReports();
+    await as(
+      'app_api',
+      bruno,
+      (client) => client.query(...grant(report(bruno), caseId, bruno, alice)),
+      { commit: true },
+    );
+    await as(
+      'app_api',
+      bruno,
+      (client) => client.query('DELETE FROM cases.family_report WHERE id = $1', [report(bruno)]),
+      { commit: true },
+    );
+    expect(await grantsOf(report(bruno))).toBe(0);
+    await as(
+      'app_api',
+      alice,
+      (client) => client.query(...grant(report(alice), caseId, alice, bruno)),
+      { commit: true },
+    );
+    await as(
+      'app_api',
+      alice,
+      (client) => client.query('DELETE FROM cases.member WHERE account_id = $1', [alice]),
+      { commit: true },
+    );
+    expect(await grantsOf(report(alice))).toBe(0);
+  });
+
+  it('lets app_jobs read and erase only the grants that name the identity, on either side', async () => {
+    const { caseId, alice, bruno, report } = await seedReports();
+    await as(
+      'app_api',
+      alice,
+      (client) => client.query(...grant(report(alice), caseId, alice, bruno)),
+      {
+        commit: true,
+      },
+    );
+    await as(
+      'app_api',
+      bruno,
+      (client) => client.query(...grant(report(bruno), caseId, bruno, alice)),
+      {
+        commit: true,
+      },
+    );
+    await as('app_jobs', undefined, async (client) => {
+      expect(await readers(client)).toEqual([]);
+    });
+    await as(
+      'app_jobs',
+      alice,
+      async (client) => {
+        expect(await readers(client)).toEqual(sorted(alice, bruno));
+        await client.query('DELETE FROM cases.report_grant');
+      },
+      { commit: true },
+    );
+    expect(await grantsOf(report(alice))).toBe(0);
+    expect(await grantsOf(report(bruno))).toBe(0);
   });
 });
 
