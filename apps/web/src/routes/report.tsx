@@ -106,6 +106,9 @@ function WrittenReport({
       adopt: (strategy) => <AdoptStrategy strategy={strategy} words={words} />,
     },
   };
+  const staleNotice = report.outOfDate
+    ? t(report.ruleUpdated ? 'reports.ruleUpdatedNotice' : 'reports.outOfDate')
+    : null;
   usePrintInLight();
   return (
     <div className="flex flex-col gap-6">
@@ -125,26 +128,16 @@ function WrittenReport({
             >
               {t('reports.print')}
             </Button>
-            <ReportDownload
-              document={report.document}
-              words={words}
-              notice={
-                report.outOfDate
-                  ? t(report.ruleUpdated ? 'reports.ruleUpdatedNotice' : 'reports.outOfDate')
-                  : null
-              }
-            />
+            <ReportDownload document={report.document} words={words} notice={staleNotice} />
           </>
         }
         notices={
-          report.outOfDate ? (
+          staleNotice !== null ? (
             <div
               role="status"
               className="flex flex-wrap items-center gap-3 rounded-card bg-warn-bg p-3 text-small text-warn-ink"
             >
-              <p className="flex-1">
-                {t(report.ruleUpdated ? 'reports.ruleUpdatedNotice' : 'reports.outOfDate')}
-              </p>
+              <p className="flex-1">{staleNotice}</p>
               <RewriteReport
                 style={report.style}
                 words={words}

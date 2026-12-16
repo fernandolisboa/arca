@@ -92,7 +92,7 @@ export function ReportDownload({
             {t('reports.download.title')}
           </h2>
           <p className="text-small text-muted">{t('reports.download.lead')}</p>
-          <div className="flex flex-col gap-2">
+          <fieldset disabled={busy} className="flex flex-col gap-2">
             <label htmlFor={passwordId} className="text-small font-medium">
               {t('reports.download.password')}
             </label>
@@ -107,6 +107,8 @@ export function ReportDownload({
               aria-describedby={noteId}
               aria-invalid={failure === 'short' || failure === 'refused'}
               onChange={(event) => {
+                // A password the reader types is their own: keep it off screen and out of keyboard learning.
+                setShown(false);
                 setPassword(event.target.value);
                 setFailure(null);
               }}
@@ -145,7 +147,7 @@ export function ReportDownload({
               <p>{t('reports.download.keep')}</p>
               <p>{t('reports.download.own', { n: minPasswordLength })}</p>
             </div>
-          </div>
+          </fieldset>
           {failure !== null && (
             <p role="alert" className="text-small text-danger-ink">
               {t('reports.download.failure', { reason: failure, n: minPasswordLength })}

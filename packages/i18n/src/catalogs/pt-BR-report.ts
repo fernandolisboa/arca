@@ -87,7 +87,7 @@ export const reports = {
     copied:
       '{state, select, copied {Senha copiada.} other {Não deu para copiar. Anote a senha à mão.}}',
     keep: 'O Arca criou uma senha forte. Guarde-a antes de baixar: o Arca não guarda a senha e, se ela se perder, ninguém consegue abrir o arquivo.',
-    own: 'Prefere a sua? Use pelo menos {n} caracteres: senha curta se descobre em minutos. Apagando a senha, o PDF abre sem ela, para qualquer pessoa.',
+    own: 'Prefere a sua? Use pelo menos {n} caracteres, mas saiba que senha inventada por gente, mesmo longa, se descobre bem mais rápido que a sugerida. Apagando a senha, o PDF abre sem ela, para qualquer pessoa.',
     confirm: 'Baixar PDF com senha',
     confirmOpen: 'Baixar PDF sem senha',
     cancel: 'Cancelar',

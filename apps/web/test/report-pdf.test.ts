@@ -189,6 +189,10 @@ describe('the family report as a PDF definition', () => {
     expect(missing).toEqual([]);
   });
 
+  it('keeps case data out of the file information, which the file ID hashes in clear', () => {
+    expect(definition.info).toEqual({ title: 'Relatório da família', creator: 'Arca' });
+  });
+
   it('is the same definition for the same document', () => {
     expect(JSON.stringify(reportPdf(document, words))).toEqual(JSON.stringify(definition));
   });
