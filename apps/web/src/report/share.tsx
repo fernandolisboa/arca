@@ -1,5 +1,5 @@
 import { type ReportAccess, type ReportReader, routes } from '@arca/api-contract/client';
-import { Button, Icon, iconButtonClass } from '@arca/ui';
+import { Button, Icon, Sheet, iconButtonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { api, familyReportQuery, familyReportsQuery, reportAccessQuery } from '../api.js';
@@ -65,14 +65,10 @@ export function ShareReport({
           {t('reports.share.open')}
         </button>
       )}
-      <dialog
-        ref={dialogRef}
-        aria-label={t('reports.share.title')}
-        className="fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none flex-col rounded-t-card border border-line bg-surface p-0 text-left text-ink backdrop:bg-ink/40 open:flex sm:top-[12vh] sm:bottom-auto sm:mx-auto sm:max-h-[75vh] sm:w-[min(36rem,calc(100vw-2rem))] sm:rounded-card print:hidden"
-        onClick={(event) => {
-          // A click on the dialog itself is one on its backdrop: the panel inside fills the box.
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
+      <Sheet
+        dialogRef={dialogRef}
+        name={{ label: t('reports.share.title') }}
+        className="text-left sm:w-[min(36rem,calc(100vw-2rem))] print:hidden"
         onClose={() => {
           setOpen(false);
         }}
@@ -98,7 +94,7 @@ export function ShareReport({
             <Button onClick={() => dialogRef.current?.close()}>{t('reports.share.done')}</Button>
           </div>
         </div>
-      </dialog>
+      </Sheet>
     </>
   );
 }

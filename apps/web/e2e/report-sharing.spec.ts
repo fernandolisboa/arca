@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
 import { signedIn } from './case-accounts.js';
 import { linkAccounts, resetRateLimits } from './postgres/accounts.js';
 import { watchProblems } from './problems.js';
@@ -8,6 +9,13 @@ test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see 
 test.beforeAll(async () => {
   await resetRateLimits();
 });
+
+const axeTags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+const violations = async (page: Page) =>
+  (await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations.map(({ id, nodes }) => [
+    id,
+    nodes.map((node) => node.target),
+  ]);
 
 // A family report shared with a chosen member of the case (#568), on the scripted strategist the
 // e2e server runs, so no test spends credit: the member finds it in "Relatórios" and reads it
@@ -50,6 +58,7 @@ test('shares a report with another member, who reads it until the access is take
   await expect(
     dialog.getByText('Quem você escolher lê o relatório inteiro', { exact: false }),
   ).toBeVisible();
+  expect(await violations(page)).toEqual([]);
   await dialog.getByLabel('Bruno').check();
   await expect(dialog.getByLabel('Bruno')).toBeChecked();
   await expect(dialog.getByLabel('Bruno')).toBeEnabled();
@@ -68,6 +77,7 @@ test('shares a report with another member, who reads it until the access is take
   await expect(read.getByRole('button', { name: 'Colocar no plano' })).toHaveCount(0);
   await expect(brunoPage.getByRole('button', { name: 'Compartilhar', exact: true })).toHaveCount(0);
   await expect(brunoPage.getByRole('button', { name: 'Imprimir ou salvar PDF' })).toBeVisible();
+  expect(await violations(brunoPage)).toEqual([]);
 
   // Ana takes the access away from her list; Bruno loses the report at once.
   await page.goto(`${databaseServer.origin}/reports`);

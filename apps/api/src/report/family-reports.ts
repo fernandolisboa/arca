@@ -41,12 +41,11 @@ import { type CaseRows, lockCase, memberCase } from '../case/view.js';
 import {
   type ReportSharing,
   createReportSharing,
-  iso,
   memberNames,
-  recommendedTitle,
   readersOfOwnReports,
   reportsSharedWith,
 } from './report-sharing.js';
+import { iso, recommendedTitle } from './stored-report.js';
 import { type RuleRequests, flaggedRouteUpdates } from './rule-requests.js';
 import { type Strategist, StrategistError, type StrategistReply } from './strategist.js';
 

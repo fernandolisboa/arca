@@ -6,10 +6,11 @@ import type {
   SharedFamilyReportListed,
 } from '@arca/api-contract/routes';
 import { type Database, type Transaction, withIdentity } from '@arca/db';
-import { type ReportDocument, readReportDocument, reportStyleSchema } from '@arca/domain';
+import { readReportDocument, reportStyleSchema } from '@arca/domain';
 import { sql } from 'drizzle-orm';
 import type { AuditLog } from '../audit/log.js';
 import { lockCase, memberCase } from '../case/view.js';
+import { iso, recommendedTitle } from './stored-report.js';
 
 /**
  * Sharing a family report with chosen members of its case (#568, glossary "Shared analysis"): the
@@ -26,12 +27,6 @@ export interface ReportSharing {
   /** Null for a report not the caller's; taking away access nobody had changes nothing. */
   readonly revoke: (accountId: string, change: ReportAccessChange) => Promise<ReportAccess | null>;
 }
-
-export const iso = (at: Date | string) => new Date(at).toISOString();
-
-/** A report's title in every list: its recommended strategy's. */
-export const recommendedTitle = (document: ReportDocument) =>
-  document.strategies.find((strategy) => strategy.recommended)?.title ?? '';
 
 /** The members of a case, by account, with their names in the case. */
 export async function memberNames(
