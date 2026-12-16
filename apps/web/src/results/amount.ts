@@ -1,4 +1,5 @@
 import type { RouteResult } from '@arca/api-contract/client';
+import type { DocumentWords } from '../knowledge/document-words.js';
 
 export type UnitsMoney = NonNullable<RouteResult['costs'][number]['min']>;
 
@@ -47,4 +48,35 @@ export function shownTotals(totals: readonly Total[]): {
       .filter(({ possibleExtra }) => !isNothing(possibleExtra))
       .map(({ possibleExtra }) => amountForm(possibleExtra.min, possibleExtra.max)),
   };
+}
+
+/** The words a range of amounts reads as, in the screen's language. */
+export function amountText(form: AmountForm, words: DocumentWords): string {
+  const { t, money } = words;
+  switch (form.kind) {
+    case 'exact':
+      return money(form.amount.amount, form.amount.currency);
+    case 'range':
+      return t('results.amountRange', {
+        min: money(form.min.amount, form.min.currency),
+        max: money(form.max.amount, form.max.currency),
+      });
+    case 'from':
+      return t('results.amountFrom', { min: money(form.min.amount, form.min.currency) });
+    case 'upTo':
+      return t('results.amountUpTo', { max: money(form.max.amount, form.max.currency) });
+    case 'unknown':
+      return t('results.amountUnknown');
+  }
+}
+
+/** Totals per currency in one short line, certain first, or null when there are none. */
+export function totalsText(totals: RouteResult['totals'], words: DocumentWords): string | null {
+  const { certain, extra } = shownTotals(totals);
+  if (certain.length === 0 && extra.length === 0) return null;
+  const amounts = certain.map((form) => amountText(form, words)).join(' + ');
+  return words.t('results.totalShort', {
+    amount: amounts === '' ? words.t('results.totalMaybeOnly') : amounts,
+    more: certain.length > 0 && extra.length > 0 ? 'yes' : 'no',
+  });
 }

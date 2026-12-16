@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { family, signedIn } from './case-accounts.js';
 import { horizontalOverflow } from './layouts.js';
+import { openPdf } from './pdf-file.js';
 import { concernsBeforeUpdate, resetRateLimits } from './postgres/accounts.js';
 import { watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
@@ -109,6 +111,49 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   await expect(root).toHaveAttribute('data-mode', 'dark');
   await root.evaluate((html) => {
     html.dataset['mode'] = 'light';
+  });
+
+  // The PDF is built in this browser from the stored report (#569). Arca suggests a random
+  // password, which seals the file with AES-256; a short one is refused; with none, it opens freely.
+  const download = async (password: 'suggested' | 'none') => {
+    await report.getByRole('button', { name: 'Baixar', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Baixar o relatório em PDF' });
+    const field = dialog.getByLabel('Senha para abrir o arquivo');
+    const suggested = await field.inputValue();
+    expect(suggested).toMatch(/^(?:[0-9A-Z]{4}-){5}[0-9A-Z]{4}$/u);
+    if (password === 'none') {
+      await field.fill('curta');
+      await dialog.getByRole('button', { name: 'Baixar PDF com senha' }).click();
+      await expect(dialog.getByRole('alert')).toContainText('pelo menos 12 caracteres');
+      await field.fill('');
+    }
+    const saved = page.waitForEvent('download');
+    await dialog
+      .getByRole('button', {
+        name: password === 'none' ? 'Baixar PDF sem senha' : 'Baixar PDF com senha',
+      })
+      .click();
+    const file = await saved;
+    expect(file.suggestedFilename()).toMatch(/^relatorio-da-familia-\d{4}-\d{2}-\d{2}\.pdf$/u);
+    await expect(dialog).toBeHidden();
+    return { path: await file.path(), suggested };
+  };
+  const open = await download('none');
+  const bytes = (await readFile(open.path)).toString('latin1');
+  expect(bytes).not.toContain('/Encrypt');
+  expect(await openPdf(open.path)).toEqual({
+    text: expect.stringContaining('Situação, taxas, prazos'),
+  });
+  const sealed = await download('suggested');
+  const sealedBytes = (await readFile(sealed.path)).toString('latin1');
+  expect(sealedBytes).toContain('/Filter /Standard');
+  expect(sealedBytes).toMatch(/\/V 5\b/u);
+  // Strings are encrypted too, so even the producer's name is not readable in the bytes.
+  expect(sealedBytes).not.toContain('(pdfmake)');
+  expect(await openPdf(sealed.path)).toEqual({ refused: 'needed' });
+  expect(await openPdf(sealed.path, 'senha-errada-sintetica')).toEqual({ refused: 'wrong' });
+  expect(await openPdf(sealed.path, sealed.suggested)).toEqual({
+    text: expect.stringContaining('Situação, taxas, prazos'),
   });
 
   await report.getByRole('button', { name: 'Colocar no plano' }).first().click();
