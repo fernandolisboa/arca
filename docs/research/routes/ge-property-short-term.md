@@ -10,7 +10,7 @@ The [session rule review](../../runbooks/session-rule-review.md#documents) of th
 
 - **Versions audited:** 3
 - **Outcome:** a correction, version 4 from version 3's date, 2026-09-01, which keeps every item and adds the official document list from the Public Service Development Agency's page and the Rules approved by Ordinance No 520 with their amending ordinances. Brazil's document guide needs no new version. The items, the rounds and the leftover list are in [the review's record](../../../packages/knowledge/reviews/2026-12-ge-documents/README.md).
-- **Watch next:** a later version must keep version 4's documents.
+- **Watch next:** a later version must keep version 4's documents, and should point the Law's sources to publication 24 (Law of 10 December 2026, which changes no cited article). Brazil's document guide lacks `family_relationship_proof`, `parental_authorization`, `medical_certificate` and `photograph`.
 
 ### 2026-11-20
 
