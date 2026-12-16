@@ -97,6 +97,114 @@
     {
       "en": "Blue Card valid for 3 months longer than the term of the employment contract, at most 3 years",
       "text": "Cartão Azul válido por 3 meses além do prazo do contrato de trabalho, no máximo 3 anos"
+    },
+    {
+      "en": "Application on the official form",
+      "text": "Pedido no formulário oficial"
+    },
+    {
+      "en": "Travel document",
+      "text": "Passaporte ou outro documento de viagem"
+    },
+    {
+      "en": "The paper original. For the visa to collect the card or permit: issued in the last 10 years, with at least 2 blank pages, valid at least 3 months beyond the visa",
+      "text": "O original em papel. Para o visto de retirada do cartão ou da autorização: emitido nos últimos 10 anos, com pelo menos 2 páginas em branco e válido pelo menos 3 meses além do visto"
+    },
+    {
+      "en": "Photograph, 35 mm × 45 mm, on a white to light blue or light grey background",
+      "text": "Foto 35 mm × 45 mm, com fundo branco a azul-claro ou cinza-claro"
+    },
+    {
+      "en": "Not needed where an image of the applicant is taken",
+      "text": "Não precisa quando a imagem da pessoa é registrada na hora"
+    },
+    {
+      "en": "Proof of accommodation for the stay: ownership of the flat or house, a right to use it, or its owner's or user's written consent with an officially certified signature",
+      "text": "Comprovante de moradia para a estadia: propriedade do apartamento ou casa, direito de usá-lo ou autorização por escrito do dono ou de quem o usa, com firma reconhecida"
+    },
+    {
+      "en": "Aged 15 or more: a document like a criminal record extract, issued by the state of citizenship",
+      "text": "A partir de 15 anos: documento equivalente a uma certidão de antecedentes criminais, emitido pelo país de cidadania"
+    },
+    {
+      "en": "Where the embassy says so on its notice board and website, a sworn statement of good conduct may replace it, mainly where the state issues no such document",
+      "text": "Quando a embaixada informa no quadro de avisos e no site, uma declaração de bons antecedentes sob compromisso de honra pode substituí-lo, sobretudo se o país não emite esse documento"
+    },
+    {
+      "en": "Employment contract, or a contract to conclude one, for a highly qualified job of at least 6 months at the statutory weekly hours, with gross pay of at least 1.5 times the average gross annual wage",
+      "text": "Contrato de trabalho, ou promessa de contrato, para emprego altamente qualificado de pelo menos 6 meses na jornada semanal legal, com salário bruto de pelo menos 1,5 vez o salário médio bruto anual"
+    },
+    {
+      "en": "Documents proving the high qualification",
+      "text": "Documentos que comprovam a alta qualificação"
+    },
+    {
+      "en": "Not needed for the job by someone who worked at least 2 years with another EU state's Blue Card",
+      "text": "Não precisa, para esse emprego, quem trabalhou pelo menos 2 anos com Cartão Azul de outro país da UE"
+    },
+    {
+      "en": "Possibly: proof of funds for the stay",
+      "text": "Talvez: comprovante de recursos para a estadia"
+    },
+    {
+      "en": "The Blue Card's own list leaves it out; the general rule for long-term residence permits names it",
+      "text": "A lista própria do Cartão Azul não o inclui; a regra geral das autorizações de residência de longa duração o menciona"
+    },
+    {
+      "en": "For a regulated profession: proof of meeting the conditions to practise it",
+      "text": "Para profissão regulamentada: comprovante de que cumpre as condições para exercê-la"
+    },
+    {
+      "en": "Applying in Czechia as the holder of another EU state's Blue Card: that valid Blue Card",
+      "text": "Quem pede na Tchéquia com Cartão Azul de outro país da UE: esse Cartão Azul, válido"
+    },
+    {
+      "en": "Before the visa to collect the card: travel health insurance from entry until public insurance covers the holder, unless publicly insured or covered by a treaty or a written undertaking",
+      "text": "Antes do visto para retirar o cartão: seguro-saúde de viagem da entrada até a cobertura do seguro público, salvo para quem já tem seguro público ou cobertura por tratado ou compromisso por escrito"
+    },
+    {
+      "en": "On request, proof the premium was paid. A policy from abroad comes with certified Czech translations of the policy and the general terms",
+      "text": "Se pedirem, comprovante de pagamento do prêmio. Apólice contratada no exterior vai com tradução certificada para o tcheco da apólice e das condições gerais"
+    },
+    {
+      "en": "If asked: a document like a criminal record extract from each state where the applicant lived over 6 months in total in the last 3 years, or a sworn statement where it issues none",
+      "text": "Se pedirem: documento equivalente a certidão de antecedentes de cada país onde a pessoa morou mais de 6 meses no total nos últimos 3 anos, ou declaração sob compromisso de honra se o país não emite"
+    },
+    {
+      "en": "Not asked of anyone under 15",
+      "text": "Não se pede de quem tem menos de 15 anos"
+    },
+    {
+      "en": "If asked: proof of meeting the measures against bringing in an infectious disease",
+      "text": "Se pedirem: comprovante de que cumpre as medidas contra a entrada de doença infecciosa"
+    },
+    {
+      "en": "Document proving the family relationship",
+      "text": "Documento que comprova o vínculo familiar"
+    },
+    {
+      "en": "A civil-registry document: the original, on paper or electronic, of any date. Other proof: no older than 180 days",
+      "text": "Certidão de registro civil: o original, em papel ou eletrônico, de qualquer data. Outra prova: com no máximo 180 dias"
+    },
+    {
+      "en": "Child under 18: the consent of the parents, or of other legal representatives or guardians, to the child's stay",
+      "text": "Menor de 18 anos: consentimento dos pais, ou de outros representantes legais ou tutores, para a estadia"
+    },
+    {
+      "en": "Not from a parent who files for the child or will live with them there, nor if the child lives there on another long-term visa or permit, or if shown unobtainable for reasons beyond control",
+      "text": "Não precisa do pai ou mãe que faz o pedido pelo filho ou vai morar com ele lá, nem se o filho já mora lá com outro visto ou autorização de longa duração, ou se ficar comprovado que não pode ser obtido por motivos alheios à vontade"
+    },
+    {
+      "en": "Proof that the family's total monthly income after reuniting reaches the members' living minimums plus the housing amounts, or the housing costs shown",
+      "text": "Comprovante de que a renda mensal total da família depois da reunião cobre os mínimos de subsistência dos membros mais os valores de moradia, ou o custo de moradia comprovado"
+    },
+    {
+      "en": "Lived in another EU state as the family member of a Blue Card holder: the residence permit that state issued as such",
+      "text": "Quem morou em outro país da UE como familiar de titular de Cartão Azul: a autorização de residência que esse país emitiu nessa condição"
+    },
+    {
+      "en": "Before the visa to collect the permit: travel health insurance for the stay, unless publicly insured or covered by a treaty or a written undertaking",
+      "text": "Antes do visto para retirar a autorização: seguro-saúde de viagem para a estadia, salvo para quem já tem seguro público ou cobertura por tratado ou compromisso por escrito"
     }
   ]
 }
