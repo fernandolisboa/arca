@@ -17,9 +17,9 @@ import { Page, stickyColumnClass } from '../page.js';
 import { type PlanPerson, MoveEditor } from '../plan/move-editor.js';
 import { type WrittenMove, stagesOf, withMove, withoutMove, writtenMoves } from '../plan/moves.js';
 import { reach, UnreachableError } from '../requests.js';
-import { shownTotals } from '../results/amount.js';
+import { amountText, shownTotals } from '../results/amount.js';
 import { type RouteRow, resultRows } from '../results/group.js';
-import { RouteDetail, amountText, totalShort } from '../results/route-detail.js';
+import { RouteDetail, totalShort } from '../results/route-detail.js';
 import { statusTones } from '../results/status-tone.js';
 import { useMediaQuery } from '../use-media-query.js';
 

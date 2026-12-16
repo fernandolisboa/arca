@@ -8,6 +8,7 @@ import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
 import { Page } from '../page.js';
 import { AdoptStrategy } from '../report/adopt.js';
+import { ReportDownload } from '../report/download.js';
 import { usePrintInLight } from '../report/print.js';
 import { ReportView } from '../report/report-view.js';
 import type { ReportScope } from '../report/sections.js';
@@ -115,14 +116,17 @@ function WrittenReport({
         onStyle={setStyle}
         bleed={shellBleed}
         controls={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              window.print();
-            }}
-          >
-            {t('reports.print')}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.print();
+              }}
+            >
+              {t('reports.print')}
+            </Button>
+            <ReportDownload document={report.document} words={words} />
+          </>
         }
         notices={
           report.outOfDate ? (

@@ -74,7 +74,28 @@ export const reports = {
   documentLabel: 'Relatório da família',
   kicker: 'Relatório da família · {date}',
   untitled: 'Relatório da família',
-  print: 'Imprimir ou salvar PDF',
+  print: 'Imprimir',
+  download: {
+    menu: 'Baixar',
+    title: 'Baixar o relatório em PDF',
+    lead: 'O PDF é montado neste aparelho. Nada sai daqui.',
+    password: 'Senha para abrir o arquivo (opcional)',
+    passwordNote:
+      'Sem senha, qualquer pessoa com o arquivo abre. O Arca não guarda a senha: se você esquecer, ninguém consegue recuperar.',
+    show: 'Mostrar senha',
+    hide: 'Ocultar senha',
+    confirm: 'Baixar PDF',
+    cancel: 'Cancelar',
+    building: 'Montando o PDF…',
+    failure: 'Não deu para montar o PDF. Tente de novo.',
+    fileName: 'relatorio-da-familia-{date}.pdf',
+  },
+  file: {
+    source: 'Fonte: {title} · {url} · conferida em {date}',
+    route: '{title} ({country})',
+    strategy: 'Estratégia',
+    page: 'Página {page} de {pages}',
+  },
   outOfDate:
     'Desde este relatório, alguma regra, resposta ou o relato mudou. Ele continua como foi escrito; para ver com os dados de hoje, escreva de novo.',
   ruleUpdatedNotice:

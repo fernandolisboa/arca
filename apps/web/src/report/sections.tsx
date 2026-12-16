@@ -6,8 +6,8 @@ import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import { stagesOf } from '../plan/moves.js';
-import { rangeForm } from '../results/amount.js';
-import { Sources, amountText, totalsText } from '../results/route-detail.js';
+import { amountText, rangeForm, totalsText } from '../results/amount.js';
+import { Sources } from '../results/route-detail.js';
 import { statusTones } from '../results/status-tone.js';
 import {
   type ReportArgument,
@@ -17,9 +17,11 @@ import {
   concernsOn,
   eligibleMoves,
   flaggedRoutes,
+  nameOf,
   peopleMoved,
   recommendedOf,
   strategiesInOrder,
+  whoLine,
 } from './shape.js';
 
 /**
@@ -57,11 +59,6 @@ const newRoutesSection = 'new-routes';
 
 function moveKey(move: ReportMove): string {
   return `${move.result.routeId}:${move.result.principalId}`;
-}
-
-export function nameOf(document: ReportDocument, words: KnowledgeWords) {
-  const names = new Map(document.people.map(({ id, name }) => [id, name]));
-  return (id: string) => names.get(id) ?? words.t('results.someone');
 }
 
 export function SectionTitle({
@@ -212,21 +209,6 @@ export function RouteName({
       {route.title}
     </>
   );
-}
-
-export function whoLine(move: ReportMove, name: (id: string) => string, words: KnowledgeWords) {
-  const principal = name(move.result.principalId);
-  const namesOf = (fits: readonly string[]) =>
-    move.dependents.filter(({ fit }) => fits.includes(fit)).map(({ personId }) => name(personId));
-  const taken = namesOf(['covered']);
-  const maybe = namesOf(['possible', 'unknown']);
-  const line =
-    taken.length === 0
-      ? words.t('reports.goesAlone', { name: principal })
-      : words.t('reports.takes', { name: principal, names: words.list(taken) });
-  return maybe.length === 0
-    ? line
-    : words.t('reports.maybeTaken', { line, names: words.list(maybe) });
 }
 
 export function MoveLine({

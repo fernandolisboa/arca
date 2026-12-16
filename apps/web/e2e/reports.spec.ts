@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { family, signedIn } from './case-accounts.js';
@@ -110,6 +111,30 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
   await root.evaluate((html) => {
     html.dataset['mode'] = 'light';
   });
+
+  // The PDF is built in this browser from the stored report (#569): open with no password, and
+  // encrypted with one by the standard security handler's AES-256 (version 5).
+  for (const password of ['', 'senha-sintetica']) {
+    await report.getByRole('button', { name: 'Baixar', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Baixar o relatório em PDF' });
+    await dialog.getByLabel('Senha para abrir o arquivo (opcional)').fill(password);
+    const saved = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Baixar PDF' }).click();
+    const file = await saved;
+    expect(file.suggestedFilename()).toMatch(/^relatorio-da-familia-\d{4}-\d{2}-\d{2}\.pdf$/);
+    const bytes = (await readFile(await file.path())).toString('latin1');
+    expect(bytes.startsWith('%PDF-')).toBe(true);
+    if (password === '') {
+      expect(bytes).not.toContain('/Encrypt');
+      expect(bytes).toContain('(pdfmake)');
+    } else {
+      expect(bytes).toContain('/Filter /Standard');
+      expect(bytes).toMatch(/\/V 5\b/);
+      // Strings are encrypted too, so even the producer's name is not readable in the bytes.
+      expect(bytes).not.toContain('(pdfmake)');
+    }
+    await expect(dialog).toBeHidden();
+  }
 
   await report.getByRole('button', { name: 'Colocar no plano' }).first().click();
   await expect(

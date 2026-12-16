@@ -20,6 +20,7 @@
     "@tailwindcss/vite": "catalog:",
     "@tanstack/router-plugin": "catalog:",
     "@types/node": "catalog:",
+    "@types/pdfmake": "catalog:",
     "@types/pg": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
@@ -46,6 +47,7 @@
     "@tanstack/react-router": "catalog:",
     "@vercel/blob": "catalog:",
     "flag-icons": "catalog:",
+    "pdfmake": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-i18next": "catalog:"

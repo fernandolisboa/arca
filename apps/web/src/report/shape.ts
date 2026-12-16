@@ -3,6 +3,7 @@ import {
   type ReportDocument,
   type ReportFailure,
 } from '@arca/api-contract/client';
+import type { DocumentWords } from '../knowledge/document-words.js';
 import { failureOf } from '../requests.js';
 
 export type Strategy = ReportDocument['strategies'][number];
@@ -58,6 +59,28 @@ export function eligibleMoves(strategy: Strategy): {
     eligible: strategy.moves.filter(({ result }) => result.status === 'eligible').length,
     of: strategy.moves.length,
   };
+}
+
+/** A person's name as the document stored it. */
+export function nameOf(document: ReportDocument, words: DocumentWords) {
+  const names = new Map(document.people.map(({ id, name }) => [id, name]));
+  return (id: string) => names.get(id) ?? words.t('results.someone');
+}
+
+/** Who a move takes, and who it may take. */
+export function whoLine(move: ReportMove, name: (id: string) => string, words: DocumentWords) {
+  const principal = name(move.result.principalId);
+  const namesOf = (fits: readonly string[]) =>
+    move.dependents.filter(({ fit }) => fits.includes(fit)).map(({ personId }) => name(personId));
+  const taken = namesOf(['covered']);
+  const maybe = namesOf(['possible', 'unknown']);
+  const line =
+    taken.length === 0
+      ? words.t('reports.goesAlone', { name: principal })
+      : words.t('reports.takes', { name: principal, names: words.list(taken) });
+  return maybe.length === 0
+    ? line
+    : words.t('reports.maybeTaken', { line, names: words.list(maybe) });
 }
 
 /** Who the routes of the recommended strategy concern, for the document checklists' links. */
