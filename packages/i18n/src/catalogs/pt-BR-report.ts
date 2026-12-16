@@ -1,7 +1,7 @@
 /** The family report's screens. Domain terms follow CONTEXT.md. */
 export const reports = {
   title: 'Relatórios',
-  lead: 'Os relatórios da família que você pediu. Cada um fica como foi escrito, com a data.',
+  lead: 'Os relatórios da família que você pediu e os que compartilharam com você. Cada um fica como foi escrito, com a data.',
   signIn: 'Entre para ver os relatórios da família.',
   noCase: 'Os relatórios saem do caso da família, e você ainda não está em um.',
   toFamily: 'Ir para a família',
@@ -10,6 +10,31 @@ export const reports = {
   retry: 'Tentar de novo',
   back: 'Voltar para os relatórios',
   listCaption: 'Seus relatórios da família',
+  mineTitle: 'Seus relatórios',
+  sharedTitle: 'Compartilhados com você',
+  sharedCaption: 'Relatórios que outras pessoas do caso compartilharam com você',
+  sharedEmpty: 'Ninguém compartilhou um relatório com você ainda.',
+  byOn: 'Escrito por {author} em {date}',
+  readers: 'Quem lê',
+  onlyYou: 'Só você',
+  sharedWith: 'Compartilhado com {names}',
+  share: {
+    open: 'Compartilhar',
+    openNamed: 'Compartilhar o relatório {title}',
+    title: 'Compartilhar o relatório',
+    lead: 'Escolha quem do caso vai ler. O relatório aparece na lista da pessoa, sem link.',
+    warning:
+      'Quem você escolher lê o relatório inteiro, inclusive o que ele diz sobre os outros adultos da família.',
+    nobody: 'Ainda não há outra pessoa com conta no caso. Convide alguém na área da família.',
+    loadFailure: 'Não deu para carregar as pessoas do caso. Tente de novo em instantes.',
+    failure: 'Não deu para mudar quem lê agora. Tente de novo.',
+    done: 'Pronto',
+  },
+  reader: {
+    notice:
+      'Escrito por {author} em {date} e compartilhado com você. Fica como foi escrito: só {author} pode reescrever ou excluir o relatório.',
+    notFound: 'Este relatório não existe mais, ou não está mais compartilhado com você.',
+  },
   column: {
     title: 'Relatório',
     author: 'Escrito por',

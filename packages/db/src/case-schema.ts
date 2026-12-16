@@ -42,6 +42,10 @@ const isMember = (caseId: unknown): SQL => sql`cases.is_member(${caseId})`;
 const keeps = (personId: unknown): SQL =>
   sql`EXISTS (SELECT 1 FROM ${person} WHERE ${person.id} = ${personId} AND ${isIdentity(person.keeperAccountId)})`;
 
+/** Whether the report's author shared it with the identity (#568). */
+const grantedReport = (reportId: unknown): SQL =>
+  sql`EXISTS (SELECT 1 FROM ${reportGrant} WHERE ${reportGrant.reportId} = ${reportId} AND ${isIdentity(reportGrant.accountId)})`;
+
 /** Whether the person's keeper shared that scope of the person with the identity. */
 const sharedWith = (personId: unknown, scope: (typeof shareScopes)[number]): SQL =>
   sql`EXISTS (SELECT 1 FROM ${share} WHERE ${share.personId} = ${personId} AND ${isIdentity(share.granteeAccountId)} AND ${share.scope} = ${sql.raw(`'${scope}'`)})`;
@@ -699,8 +703,9 @@ export const reportStyles = ['dossier', 'dashboard', 'journey'] as const;
 /**
  * One family report (spec #560, ticket #564): a dated document a member asked for, frozen when
  * written, with the date, model, prompt version, token usage and dropped-item count of its call
- * and a fingerprint per move. Only its author reads or deletes it; nobody changes it. Deleted with
- * the membership, by its author or by erasure.
+ * and a fingerprint per move. Its author reads or deletes it, and members of the case its author
+ * shared it with read it (#568); nobody changes it. Deleted with the membership, by its author or
+ * by erasure.
  */
 export const familyReport = cases.table(
   'family_report',
@@ -730,6 +735,8 @@ export const familyReport = cases.table(
       foreignColumns: [member.caseId, member.accountId],
     }).onDelete('cascade'),
     index('family_report_account_written_idx').on(table.accountId, table.writtenAt),
+    // What a report grant names, so a grant holds the report's own case and author.
+    unique('family_report_id_case_id_account_id_key').on(table.id, table.caseId, table.accountId),
     check('family_report_style', inList(table.style, reportStyles)),
     jsonShape('family_report_document_shape', table.document, 'object', 524288),
     jsonShape('family_report_fingerprints_shape', table.fingerprints, 'array', 65536),
@@ -747,6 +754,12 @@ export const familyReport = cases.table(
       to: 'app_api',
       using: isIdentity(table.accountId),
     }),
+    // A member the author shared it with, while still in the case (#568).
+    pgPolicy('family_report_select_granted', {
+      for: 'select',
+      to: 'app_api',
+      using: sql`${isMember(table.caseId)} AND ${grantedReport(table.id)}`,
+    }),
     pgPolicy('family_report_insert_own', {
       for: 'insert',
       to: 'app_api',
@@ -760,6 +773,57 @@ export const familyReport = cases.table(
     ...erasedByJobs('family_report', table.accountId),
     // Only for rule_concern_authors, which names an author, never a report, to the deciding admin.
     ...byDefiner('family_report', ['select']),
+  ],
+);
+
+/**
+ * A member of the case a family report's author let read it (#568, glossary "Shared analysis").
+ * The row names the report's case and author, so its policies never read the report itself: only
+ * the author gives or takes it away, to a member of the same case other than themselves, and the
+ * author and the member read it. It goes with the report, and with the member's membership.
+ */
+export const reportGrant = cases.table(
+  'report_grant',
+  {
+    reportId: uuid('report_id').notNull(),
+    caseId: uuid('case_id').notNull(),
+    authorAccountId: uuid('author_account_id').notNull(),
+    accountId: uuid('account_id').notNull(),
+    grantedAt: timestamp('granted_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'report_grant_pkey', columns: [table.reportId, table.accountId] }),
+    foreignKey({
+      name: 'report_grant_report_fkey',
+      columns: [table.reportId, table.caseId, table.authorAccountId],
+      foreignColumns: [familyReport.id, familyReport.caseId, familyReport.accountId],
+    }).onDelete('cascade'),
+    // A member who leaves loses every report shared with them at once.
+    foreignKey({
+      name: 'report_grant_member_fkey',
+      columns: [table.caseId, table.accountId],
+      foreignColumns: [member.caseId, member.accountId],
+    }).onDelete('cascade'),
+    index('report_grant_account_id_idx').on(table.accountId),
+    check('report_grant_not_author', sql`${table.accountId} <> ${table.authorAccountId}`),
+    pgPolicy('report_grant_select_author_or_reader', {
+      for: 'select',
+      to: 'app_api',
+      using: sql`${isIdentity(table.authorAccountId)} OR ${isIdentity(table.accountId)}`,
+    }),
+    pgPolicy('report_grant_insert_author', {
+      for: 'insert',
+      to: 'app_api',
+      withCheck: sql`${isIdentity(table.authorAccountId)} AND ${isMember(table.caseId)}`,
+    }),
+    pgPolicy('report_grant_delete_author', {
+      for: 'delete',
+      to: 'app_api',
+      using: isIdentity(table.authorAccountId),
+    }),
+    // A row belongs to both accounts it names, so erasing either takes it.
+    ...erasedByJobs('report_grant_author', table.authorAccountId),
+    ...erasedByJobs('report_grant_reader', table.accountId),
   ],
 );
 

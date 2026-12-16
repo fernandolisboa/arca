@@ -3192,6 +3192,8 @@
                               "rule_reported",
                               "report_written",
                               "report_deleted",
+                              "report_shared",
+                              "report_unshared",
                               "intake_drafted",
                               "version_activated",
                               "version_rejected",
@@ -49861,7 +49863,7 @@
       },
       "get": {
         "operationId": "listFamilyReports",
-        "summary": "The caller's own family reports, newest first, each with whether it is out of date, and the request being written, if any",
+        "summary": "The caller's own family reports, newest first, each with whether it is out of date and whom it is shared with; the request being written, if any; and the reports other members shared with the caller",
         "responses": {
           "200": {
             "description": "The reports",
@@ -49899,6 +49901,26 @@
                           },
                           "ruleUpdated": {
                             "type": "boolean"
+                          },
+                          "sharedWith": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "accountId": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "accountId",
+                                "name"
+                              ]
+                            },
+                            "maxItems": 30
                           }
                         },
                         "required": [
@@ -49907,7 +49929,8 @@
                           "title",
                           "style",
                           "outOfDate",
-                          "ruleUpdated"
+                          "ruleUpdated",
+                          "sharedWith"
                         ]
                       },
                       "maxItems": 30
@@ -49973,12 +49996,51 @@
                         "failure",
                         "reportId"
                       ]
+                    },
+                    "shared": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reportId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "writtenAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "style": {
+                            "type": "string",
+                            "enum": [
+                              "dossier",
+                              "dashboard",
+                              "journey"
+                            ]
+                          },
+                          "author": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reportId",
+                          "writtenAt",
+                          "title",
+                          "style",
+                          "author"
+                        ]
+                      },
+                      "maxItems": 900
                     }
                   },
                   "required": [
                     "reports",
                     "cap",
-                    "live"
+                    "live",
+                    "shared"
                   ]
                 }
               }
@@ -50166,6 +50228,26 @@
                     },
                     "ruleUpdated": {
                       "type": "boolean"
+                    },
+                    "sharedWith": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "name"
+                        ]
+                      },
+                      "maxItems": 30
                     },
                     "document": {
                       "type": "object",
@@ -52191,6 +52273,7 @@
                     "style",
                     "outOfDate",
                     "ruleUpdated",
+                    "sharedWith",
                     "document",
                     "ruleUpdates"
                   ]
@@ -52258,6 +52341,2343 @@
                 "schema": {
                   "type": "object",
                   "properties": {}
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/case/report/shared": {
+      "get": {
+        "operationId": "getSharedFamilyReport",
+        "summary": "A family report another member of the case shared with the caller, as it was written, with its author and date; 404 not_found for any other",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "reportId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reportId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "writtenAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "style": {
+                      "type": "string",
+                      "enum": [
+                        "dossier",
+                        "dashboard",
+                        "journey"
+                      ]
+                    },
+                    "author": {
+                      "type": "string"
+                    },
+                    "document": {
+                      "type": "object",
+                      "properties": {
+                        "schemaVersion": {
+                          "type": "number",
+                          "enum": [
+                            2
+                          ]
+                        },
+                        "writtenOn": {
+                          "type": "string",
+                          "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                        },
+                        "people": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 200
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 60
+                        },
+                        "understood": {
+                          "type": "object",
+                          "properties": {
+                            "aspirations": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 2400
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "goal",
+                                      "preference",
+                                      "constraint",
+                                      "deal_breaker"
+                                    ]
+                                  },
+                                  "personIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "maxItems": 60
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "kind",
+                                  "personIds"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 12
+                            },
+                            "openPoints": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 2400
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "aspirations",
+                            "openPoints"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "strategies": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "title": {
+                                "type": "string",
+                                "maxLength": 2400
+                              },
+                              "summary": {
+                                "type": "string",
+                                "maxLength": 2400
+                              },
+                              "recommended": {
+                                "type": "boolean"
+                              },
+                              "moves": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "stage": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 6
+                                    },
+                                    "dependents": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "personId": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
+                                          },
+                                          "fit": {
+                                            "type": "string",
+                                            "enum": [
+                                              "covered",
+                                              "possible",
+                                              "not_covered",
+                                              "unknown"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "personId",
+                                          "fit"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 60
+                                    },
+                                    "principalGoesFrom": {
+                                      "type": [
+                                        "integer",
+                                        "null"
+                                      ],
+                                      "minimum": 1,
+                                      "maximum": 6
+                                    },
+                                    "result": {
+                                      "type": "object",
+                                      "properties": {
+                                        "routeId": {
+                                          "type": "string",
+                                          "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                                        },
+                                        "principalId": {
+                                          "type": "string",
+                                          "minLength": 1,
+                                          "maxLength": 64
+                                        },
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "unavailable",
+                                            "not_eligible",
+                                            "missing_information",
+                                            "needs_assessment",
+                                            "eligible",
+                                            "pending_activation"
+                                          ]
+                                        },
+                                        "route": {
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ],
+                                          "properties": {
+                                            "title": {
+                                              "type": "string",
+                                              "maxLength": 400
+                                            },
+                                            "original": {
+                                              "type": [
+                                                "string",
+                                                "null"
+                                              ],
+                                              "maxLength": 200
+                                            },
+                                            "country": {
+                                              "type": "string",
+                                              "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$"
+                                            }
+                                          },
+                                          "required": [
+                                            "title",
+                                            "original",
+                                            "country"
+                                          ]
+                                        },
+                                        "version": {
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ],
+                                          "properties": {
+                                            "number": {
+                                              "type": "integer",
+                                              "minimum": 1
+                                            },
+                                            "hash": {
+                                              "type": "string",
+                                              "pattern": "^[0-9a-f]{64}$"
+                                            }
+                                          },
+                                          "required": [
+                                            "number",
+                                            "hash"
+                                          ]
+                                        },
+                                        "stale": {
+                                          "type": "boolean"
+                                        },
+                                        "newerProposedVersion": {
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ],
+                                          "properties": {
+                                            "number": {
+                                              "type": "integer",
+                                              "minimum": 1
+                                            },
+                                            "from": {
+                                              "type": "string",
+                                              "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                            }
+                                          },
+                                          "required": [
+                                            "number",
+                                            "from"
+                                          ]
+                                        },
+                                        "dependents": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
+                                          },
+                                          "maxItems": 60
+                                        },
+                                        "possibleDependents": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
+                                          },
+                                          "maxItems": 60
+                                        },
+                                        "unitOpen": {
+                                          "type": "boolean"
+                                        },
+                                        "requirements": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "title": {
+                                                "type": "string",
+                                                "maxLength": 400
+                                              },
+                                              "original": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ],
+                                                "maxLength": 200
+                                              },
+                                              "result": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "boolean"
+                                                  },
+                                                  {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "unknown"
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "sources": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "id": {
+                                                      "type": "string",
+                                                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "maxLength": 2000
+                                                    },
+                                                    "title": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 200
+                                                    },
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "official",
+                                                        "secondary"
+                                                      ]
+                                                    },
+                                                    "verifiedAt": {
+                                                      "type": "string",
+                                                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                    },
+                                                    "machineReadableUrl": {
+                                                      "type": "string",
+                                                      "maxLength": 2000,
+                                                      "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "id",
+                                                    "url",
+                                                    "title",
+                                                    "kind",
+                                                    "verifiedAt"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "maxItems": 50
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "title",
+                                              "original",
+                                              "result",
+                                              "sources"
+                                            ]
+                                          },
+                                          "maxItems": 50
+                                        },
+                                        "assessments": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "title": {
+                                                "type": "string",
+                                                "maxLength": 400
+                                              },
+                                              "original": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ],
+                                                "maxLength": 200
+                                              },
+                                              "sources": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "id": {
+                                                      "type": "string",
+                                                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "maxLength": 2000
+                                                    },
+                                                    "title": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 200
+                                                    },
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "official",
+                                                        "secondary"
+                                                      ]
+                                                    },
+                                                    "verifiedAt": {
+                                                      "type": "string",
+                                                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                    },
+                                                    "machineReadableUrl": {
+                                                      "type": "string",
+                                                      "maxLength": 2000,
+                                                      "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "id",
+                                                    "url",
+                                                    "title",
+                                                    "kind",
+                                                    "verifiedAt"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "maxItems": 50
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "title",
+                                              "original",
+                                              "sources"
+                                            ]
+                                          },
+                                          "maxItems": 20
+                                        },
+                                        "costs": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "costId": {
+                                                "type": "string"
+                                              },
+                                              "title": {
+                                                "type": "string",
+                                                "maxLength": 400
+                                              },
+                                              "original": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ],
+                                                "maxLength": 200
+                                              },
+                                              "appliesTo": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "principal",
+                                                  "each_dependent",
+                                                  "unit"
+                                                ]
+                                              },
+                                              "personId": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ],
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                              },
+                                              "applies": {
+                                                "anyOf": [
+                                                  {
+                                                    "type": "boolean"
+                                                  },
+                                                  {
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "unknown"
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "min": {
+                                                "type": [
+                                                  "object",
+                                                  "null"
+                                                ],
+                                                "properties": {
+                                                  "amount": {
+                                                    "type": "string",
+                                                    "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                                  },
+                                                  "currency": {
+                                                    "type": "string",
+                                                    "pattern": "^[A-Z]{3}$"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "amount",
+                                                  "currency"
+                                                ]
+                                              },
+                                              "max": {
+                                                "type": [
+                                                  "object",
+                                                  "null"
+                                                ],
+                                                "properties": {
+                                                  "amount": {
+                                                    "type": "string",
+                                                    "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                                  },
+                                                  "currency": {
+                                                    "type": "string",
+                                                    "pattern": "^[A-Z]{3}$"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "amount",
+                                                  "currency"
+                                                ]
+                                              },
+                                              "sources": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "id": {
+                                                      "type": "string",
+                                                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "maxLength": 2000
+                                                    },
+                                                    "title": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 200
+                                                    },
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "official",
+                                                        "secondary"
+                                                      ]
+                                                    },
+                                                    "verifiedAt": {
+                                                      "type": "string",
+                                                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                    },
+                                                    "machineReadableUrl": {
+                                                      "type": "string",
+                                                      "maxLength": 2000,
+                                                      "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "id",
+                                                    "url",
+                                                    "title",
+                                                    "kind",
+                                                    "verifiedAt"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "maxItems": 50
+                                              }
+                                            },
+                                            "required": [
+                                              "costId",
+                                              "title",
+                                              "original",
+                                              "appliesTo",
+                                              "personId",
+                                              "applies",
+                                              "min",
+                                              "max",
+                                              "sources"
+                                            ]
+                                          },
+                                          "maxItems": 3000
+                                        },
+                                        "durations": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "title": {
+                                                "type": "string",
+                                                "maxLength": 400
+                                              },
+                                              "original": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ],
+                                                "maxLength": 200
+                                              },
+                                              "min": {
+                                                "type": "string",
+                                                "pattern": "^P(?:(\\d{1,4})Y)?(?:(\\d{1,5})M)?(?:(\\d{1,6})D)?$"
+                                              },
+                                              "max": {
+                                                "type": "string",
+                                                "pattern": "^P(?:(\\d{1,4})Y)?(?:(\\d{1,5})M)?(?:(\\d{1,6})D)?$"
+                                              },
+                                              "sources": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "id": {
+                                                      "type": "string",
+                                                      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                    },
+                                                    "url": {
+                                                      "type": "string",
+                                                      "maxLength": 2000
+                                                    },
+                                                    "title": {
+                                                      "type": "string",
+                                                      "minLength": 1,
+                                                      "maxLength": 200
+                                                    },
+                                                    "kind": {
+                                                      "type": "string",
+                                                      "enum": [
+                                                        "official",
+                                                        "secondary"
+                                                      ]
+                                                    },
+                                                    "verifiedAt": {
+                                                      "type": "string",
+                                                      "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                    },
+                                                    "machineReadableUrl": {
+                                                      "type": "string",
+                                                      "maxLength": 2000,
+                                                      "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "id",
+                                                    "url",
+                                                    "title",
+                                                    "kind",
+                                                    "verifiedAt"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "maxItems": 50
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "title",
+                                              "original",
+                                              "min",
+                                              "max",
+                                              "sources"
+                                            ]
+                                          },
+                                          "maxItems": 20
+                                        },
+                                        "totals": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "currency": {
+                                                "type": "string",
+                                                "pattern": "^[A-Z]{3}$"
+                                              },
+                                              "certain": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "min": {
+                                                    "type": [
+                                                      "object",
+                                                      "null"
+                                                    ],
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "string",
+                                                        "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                                      },
+                                                      "currency": {
+                                                        "type": "string",
+                                                        "pattern": "^[A-Z]{3}$"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "amount",
+                                                      "currency"
+                                                    ]
+                                                  },
+                                                  "max": {
+                                                    "type": [
+                                                      "object",
+                                                      "null"
+                                                    ],
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "string",
+                                                        "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                                      },
+                                                      "currency": {
+                                                        "type": "string",
+                                                        "pattern": "^[A-Z]{3}$"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "amount",
+                                                      "currency"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "min",
+                                                  "max"
+                                                ]
+                                              },
+                                              "possibleExtra": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "min": {
+                                                    "type": [
+                                                      "object",
+                                                      "null"
+                                                    ],
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "string",
+                                                        "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                                      },
+                                                      "currency": {
+                                                        "type": "string",
+                                                        "pattern": "^[A-Z]{3}$"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "amount",
+                                                      "currency"
+                                                    ]
+                                                  },
+                                                  "max": {
+                                                    "type": [
+                                                      "object",
+                                                      "null"
+                                                    ],
+                                                    "properties": {
+                                                      "amount": {
+                                                        "type": "string",
+                                                        "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                                      },
+                                                      "currency": {
+                                                        "type": "string",
+                                                        "pattern": "^[A-Z]{3}$"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "amount",
+                                                      "currency"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "min",
+                                                  "max"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "currency",
+                                              "certain",
+                                              "possibleExtra"
+                                            ]
+                                          },
+                                          "maxItems": 50
+                                        },
+                                        "closureSources": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                              },
+                                              "url": {
+                                                "type": "string",
+                                                "maxLength": 2000
+                                              },
+                                              "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 200
+                                              },
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "official",
+                                                  "secondary"
+                                                ]
+                                              },
+                                              "verifiedAt": {
+                                                "type": "string",
+                                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                              },
+                                              "machineReadableUrl": {
+                                                "type": "string",
+                                                "maxLength": 2000,
+                                                "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "url",
+                                              "title",
+                                              "kind",
+                                              "verifiedAt"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "maxItems": 50
+                                        },
+                                        "missingRates": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "from": {
+                                                "type": "string",
+                                                "pattern": "^[A-Z]{3}$"
+                                              },
+                                              "to": {
+                                                "type": "string",
+                                                "pattern": "^[A-Z]{3}$"
+                                              }
+                                            },
+                                            "required": [
+                                              "from",
+                                              "to"
+                                            ]
+                                          },
+                                          "maxItems": 50
+                                        },
+                                        "missingDates": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 96
+                                          },
+                                          "maxItems": 20
+                                        }
+                                      },
+                                      "required": [
+                                        "routeId",
+                                        "principalId",
+                                        "status",
+                                        "route",
+                                        "version",
+                                        "stale",
+                                        "newerProposedVersion",
+                                        "dependents",
+                                        "possibleDependents",
+                                        "unitOpen",
+                                        "requirements",
+                                        "assessments",
+                                        "costs",
+                                        "durations",
+                                        "totals",
+                                        "closureSources",
+                                        "missingRates",
+                                        "missingDates"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "stage",
+                                    "dependents",
+                                    "principalGoesFrom",
+                                    "result"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 20
+                              },
+                              "totals": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "currency": {
+                                      "type": "string",
+                                      "pattern": "^[A-Z]{3}$"
+                                    },
+                                    "certain": {
+                                      "type": "object",
+                                      "properties": {
+                                        "min": {
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "string",
+                                              "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "pattern": "^[A-Z]{3}$"
+                                            }
+                                          },
+                                          "required": [
+                                            "amount",
+                                            "currency"
+                                          ]
+                                        },
+                                        "max": {
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "string",
+                                              "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "pattern": "^[A-Z]{3}$"
+                                            }
+                                          },
+                                          "required": [
+                                            "amount",
+                                            "currency"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "min",
+                                        "max"
+                                      ]
+                                    },
+                                    "possibleExtra": {
+                                      "type": "object",
+                                      "properties": {
+                                        "min": {
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "string",
+                                              "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "pattern": "^[A-Z]{3}$"
+                                            }
+                                          },
+                                          "required": [
+                                            "amount",
+                                            "currency"
+                                          ]
+                                        },
+                                        "max": {
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ],
+                                          "properties": {
+                                            "amount": {
+                                              "type": "string",
+                                              "pattern": "^(-?)(0|[1-9]\\d{0,17})(?:\\.(\\d{1,12}))?$"
+                                            },
+                                            "currency": {
+                                              "type": "string",
+                                              "pattern": "^[A-Z]{3}$"
+                                            }
+                                          },
+                                          "required": [
+                                            "amount",
+                                            "currency"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "min",
+                                        "max"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "currency",
+                                    "certain",
+                                    "possibleExtra"
+                                  ]
+                                },
+                                "maxItems": 50
+                              },
+                              "pros": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string",
+                                      "maxLength": 2400
+                                    },
+                                    "basis": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "routeId": {
+                                            "type": "string",
+                                            "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                                          },
+                                          "itemId": {
+                                            "type": "string",
+                                            "maxLength": 64
+                                          },
+                                          "title": {
+                                            "type": "string",
+                                            "maxLength": 400
+                                          },
+                                          "original": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 200
+                                          },
+                                          "sources": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                },
+                                                "url": {
+                                                  "type": "string",
+                                                  "maxLength": 2000
+                                                },
+                                                "title": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "official",
+                                                    "secondary"
+                                                  ]
+                                                },
+                                                "verifiedAt": {
+                                                  "type": "string",
+                                                  "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                },
+                                                "machineReadableUrl": {
+                                                  "type": "string",
+                                                  "maxLength": 2000,
+                                                  "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "url",
+                                                "title",
+                                                "kind",
+                                                "verifiedAt"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "maxItems": 50
+                                          }
+                                        },
+                                        "required": [
+                                          "routeId",
+                                          "itemId",
+                                          "title",
+                                          "original",
+                                          "sources"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 5
+                                    }
+                                  },
+                                  "required": [
+                                    "text",
+                                    "basis"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 8
+                              },
+                              "cons": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string",
+                                      "maxLength": 2400
+                                    },
+                                    "basis": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "routeId": {
+                                            "type": "string",
+                                            "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                                          },
+                                          "itemId": {
+                                            "type": "string",
+                                            "maxLength": 64
+                                          },
+                                          "title": {
+                                            "type": "string",
+                                            "maxLength": 400
+                                          },
+                                          "original": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 200
+                                          },
+                                          "sources": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                },
+                                                "url": {
+                                                  "type": "string",
+                                                  "maxLength": 2000
+                                                },
+                                                "title": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "official",
+                                                    "secondary"
+                                                  ]
+                                                },
+                                                "verifiedAt": {
+                                                  "type": "string",
+                                                  "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                },
+                                                "machineReadableUrl": {
+                                                  "type": "string",
+                                                  "maxLength": 2000,
+                                                  "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "url",
+                                                "title",
+                                                "kind",
+                                                "verifiedAt"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "maxItems": 50
+                                          }
+                                        },
+                                        "required": [
+                                          "routeId",
+                                          "itemId",
+                                          "title",
+                                          "original",
+                                          "sources"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 5
+                                    }
+                                  },
+                                  "required": [
+                                    "text",
+                                    "basis"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 8
+                              },
+                              "attention": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "text": {
+                                      "type": "string",
+                                      "maxLength": 2400
+                                    },
+                                    "basis": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "routeId": {
+                                            "type": "string",
+                                            "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                                          },
+                                          "itemId": {
+                                            "type": "string",
+                                            "maxLength": 64
+                                          },
+                                          "title": {
+                                            "type": "string",
+                                            "maxLength": 400
+                                          },
+                                          "original": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 200
+                                          },
+                                          "sources": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                },
+                                                "url": {
+                                                  "type": "string",
+                                                  "maxLength": 2000
+                                                },
+                                                "title": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "official",
+                                                    "secondary"
+                                                  ]
+                                                },
+                                                "verifiedAt": {
+                                                  "type": "string",
+                                                  "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                },
+                                                "machineReadableUrl": {
+                                                  "type": "string",
+                                                  "maxLength": 2000,
+                                                  "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "url",
+                                                "title",
+                                                "kind",
+                                                "verifiedAt"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "maxItems": 50
+                                          }
+                                        },
+                                        "required": [
+                                          "routeId",
+                                          "itemId",
+                                          "title",
+                                          "original",
+                                          "sources"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 5
+                                    }
+                                  },
+                                  "required": [
+                                    "text",
+                                    "basis"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 8
+                              },
+                              "serves": {
+                                "type": "array",
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "maxItems": 12
+                              }
+                            },
+                            "required": [
+                              "title",
+                              "summary",
+                              "recommended",
+                              "moves",
+                              "totals",
+                              "pros",
+                              "cons",
+                              "attention",
+                              "serves"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 3
+                        },
+                        "setAside": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "routeId": {
+                                "type": "string",
+                                "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                              },
+                              "route": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "title": {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  "original": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  },
+                                  "country": {
+                                    "type": "string",
+                                    "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "original",
+                                  "country"
+                                ]
+                              },
+                              "reason": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 2400
+                                  },
+                                  "basis": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "routeId": {
+                                          "type": "string",
+                                          "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                                        },
+                                        "itemId": {
+                                          "type": "string",
+                                          "maxLength": 64
+                                        },
+                                        "title": {
+                                          "type": "string",
+                                          "maxLength": 400
+                                        },
+                                        "original": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ],
+                                          "maxLength": 200
+                                        },
+                                        "sources": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "id": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                              },
+                                              "url": {
+                                                "type": "string",
+                                                "maxLength": 2000
+                                              },
+                                              "title": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 200
+                                              },
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "official",
+                                                  "secondary"
+                                                ]
+                                              },
+                                              "verifiedAt": {
+                                                "type": "string",
+                                                "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                              },
+                                              "machineReadableUrl": {
+                                                "type": "string",
+                                                "maxLength": 2000,
+                                                "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "url",
+                                              "title",
+                                              "kind",
+                                              "verifiedAt"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "maxItems": 50
+                                        }
+                                      },
+                                      "required": [
+                                        "routeId",
+                                        "itemId",
+                                        "title",
+                                        "original",
+                                        "sources"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "maxItems": 5
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "basis"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "results": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "principalId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "unavailable",
+                                        "not_eligible",
+                                        "missing_information",
+                                        "needs_assessment",
+                                        "eligible",
+                                        "pending_activation"
+                                      ]
+                                    },
+                                    "failed": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "maxLength": 64
+                                          },
+                                          "title": {
+                                            "type": "string",
+                                            "maxLength": 400
+                                          },
+                                          "original": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 200
+                                          },
+                                          "sources": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                },
+                                                "url": {
+                                                  "type": "string",
+                                                  "maxLength": 2000
+                                                },
+                                                "title": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "official",
+                                                    "secondary"
+                                                  ]
+                                                },
+                                                "verifiedAt": {
+                                                  "type": "string",
+                                                  "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                },
+                                                "machineReadableUrl": {
+                                                  "type": "string",
+                                                  "maxLength": 2000,
+                                                  "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "url",
+                                                "title",
+                                                "kind",
+                                                "verifiedAt"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "maxItems": 50
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "title",
+                                          "original",
+                                          "sources"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 50
+                                    }
+                                  },
+                                  "required": [
+                                    "principalId",
+                                    "status",
+                                    "failed"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 60
+                              }
+                            },
+                            "required": [
+                              "routeId",
+                              "route",
+                              "reason",
+                              "results"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 20
+                        },
+                        "otherRoutes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "unavailable",
+                                  "not_eligible",
+                                  "missing_information",
+                                  "needs_assessment",
+                                  "eligible",
+                                  "pending_activation"
+                                ]
+                              },
+                              "routes": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "routeId": {
+                                      "type": "string",
+                                      "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                                    },
+                                    "route": {
+                                      "type": [
+                                        "object",
+                                        "null"
+                                      ],
+                                      "properties": {
+                                        "title": {
+                                          "type": "string",
+                                          "maxLength": 400
+                                        },
+                                        "original": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ],
+                                          "maxLength": 200
+                                        },
+                                        "country": {
+                                          "type": "string",
+                                          "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$"
+                                        }
+                                      },
+                                      "required": [
+                                        "title",
+                                        "original",
+                                        "country"
+                                      ]
+                                    },
+                                    "principalId": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "failed": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "maxLength": 64
+                                          },
+                                          "title": {
+                                            "type": "string",
+                                            "maxLength": 400
+                                          },
+                                          "original": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ],
+                                            "maxLength": 200
+                                          },
+                                          "sources": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+                                                },
+                                                "url": {
+                                                  "type": "string",
+                                                  "maxLength": 2000
+                                                },
+                                                "title": {
+                                                  "type": "string",
+                                                  "minLength": 1,
+                                                  "maxLength": 200
+                                                },
+                                                "kind": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "official",
+                                                    "secondary"
+                                                  ]
+                                                },
+                                                "verifiedAt": {
+                                                  "type": "string",
+                                                  "pattern": "^(\\d{4})-(\\d{2})-(\\d{2})$"
+                                                },
+                                                "machineReadableUrl": {
+                                                  "type": "string",
+                                                  "maxLength": 2000,
+                                                  "pattern": "^https:\\/\\/[^/?#\\\\@:%\\s\\u3002\\uff0e\\uff61]+(?:[/?#]|$)"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "url",
+                                                "title",
+                                                "kind",
+                                                "verifiedAt"
+                                              ],
+                                              "additionalProperties": false
+                                            },
+                                            "maxItems": 50
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "title",
+                                          "original",
+                                          "sources"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 50
+                                    }
+                                  },
+                                  "required": [
+                                    "routeId",
+                                    "route",
+                                    "principalId",
+                                    "failed"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "maxItems": 5000
+                              }
+                            },
+                            "required": [
+                              "status",
+                              "routes"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 6
+                        },
+                        "leads": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "country": {
+                                "type": "string",
+                                "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$"
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 2400
+                              },
+                              "reason": {
+                                "type": "string",
+                                "maxLength": 2400
+                              }
+                            },
+                            "required": [
+                              "country",
+                              "name",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 5
+                        },
+                        "nextSteps": {
+                          "type": "object",
+                          "properties": {
+                            "questions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "personId": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                  },
+                                  "question": {
+                                    "type": "string",
+                                    "enum": [
+                                      "birthDate",
+                                      "citizenships",
+                                      "residenceCountry",
+                                      "educationLevel",
+                                      "qualifications",
+                                      "studying",
+                                      "languages",
+                                      "workPeriods",
+                                      "registrations",
+                                      "jobOffers",
+                                      "incomes",
+                                      "dependsOn",
+                                      "assets",
+                                      "allAssets",
+                                      "residencePeriods",
+                                      "immigrationHistory",
+                                      "allSpouses",
+                                      "allPartners",
+                                      "allChildren",
+                                      "allParents",
+                                      "relationships"
+                                    ]
+                                  },
+                                  "decides": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  },
+                                  "kept": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "personId",
+                                  "question",
+                                  "decides",
+                                  "kept"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 200
+                            },
+                            "checklists": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                              },
+                              "maxItems": 20
+                            },
+                            "recognitionTracks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "trackId": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "personIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 64
+                                    },
+                                    "maxItems": 60
+                                  }
+                                },
+                                "required": [
+                                  "trackId",
+                                  "personIds"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "maxItems": 50
+                            },
+                            "departureCountries": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$"
+                              },
+                              "maxItems": 50
+                            }
+                          },
+                          "required": [
+                            "questions",
+                            "checklists",
+                            "recognitionTracks",
+                            "departureCountries"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "ruleConcerns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "routeId": {
+                                "type": "string",
+                                "pattern": "^[a-z]{2}-[a-z0-9][a-z0-9-]{0,62}$"
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "route": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "title": {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  "original": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  },
+                                  "country": {
+                                    "type": "string",
+                                    "pattern": "^(?:[A-Z]{2}|[A-Z]{4})$"
+                                  }
+                                },
+                                "required": [
+                                  "title",
+                                  "original",
+                                  "country"
+                                ]
+                              },
+                              "item": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "itemId": {
+                                    "type": "string",
+                                    "maxLength": 64
+                                  },
+                                  "title": {
+                                    "type": "string",
+                                    "maxLength": 400
+                                  },
+                                  "original": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ],
+                                    "maxLength": 200
+                                  }
+                                },
+                                "required": [
+                                  "itemId",
+                                  "title",
+                                  "original"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "reason": {
+                                "type": "string",
+                                "maxLength": 160
+                              }
+                            },
+                            "required": [
+                              "routeId",
+                              "version",
+                              "route",
+                              "item",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 5
+                        }
+                      },
+                      "required": [
+                        "schemaVersion",
+                        "writtenOn",
+                        "people",
+                        "understood",
+                        "strategies",
+                        "setAside",
+                        "otherRoutes",
+                        "leads",
+                        "nextSteps",
+                        "ruleConcerns"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "reportId",
+                    "writtenAt",
+                    "style",
+                    "author",
+                    "document"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/case/report/access": {
+      "get": {
+        "operationId": "getReportAccess",
+        "summary": "The other members of the case, by name, and whether each reads one of the caller's own reports; 404 not_found for any other report",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "reportId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who reads the report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "shared": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "name",
+                          "shared"
+                        ]
+                      },
+                      "maxItems": 30
+                    }
+                  },
+                  "required": [
+                    "people"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "grantReportAccess",
+        "summary": "Lets another member of the case read one of the caller's own reports; counts as a case write (429 rate_limited); 404 not_found for any other report or account",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reportId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "reportId",
+                  "accountId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Who reads the report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "shared": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "name",
+                          "shared"
+                        ]
+                      },
+                      "maxItems": 30
+                    }
+                  },
+                  "required": [
+                    "people"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "revokeReportAccess",
+        "summary": "Takes away a member's access to one of the caller's own reports, at once; counts as a case write (429 rate_limited); 404 not_found for any other report",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reportId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "accountId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "reportId",
+                  "accountId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Who reads the report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "people": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "accountId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "shared": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "name",
+                          "shared"
+                        ]
+                      },
+                      "maxItems": 30
+                    }
+                  },
+                  "required": [
+                    "people"
+                  ]
                 }
               }
             }

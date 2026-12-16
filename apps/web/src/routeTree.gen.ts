@@ -26,6 +26,7 @@ import { Route as RecoveryKitRouteImport } from './routes/recovery-kit'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SharedReportRouteImport } from './routes/shared-report'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as FamilyDocumentsRouteImport } from './routes/family_.documents'
 import { Route as FamilyIntakeRouteImport } from './routes/family_.intake'
@@ -110,6 +111,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SharedReportRoute = SharedReportRouteImport.update({
+  id: '/shared-report',
+  path: '/shared-report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
@@ -162,6 +168,7 @@ export interface FileRoutesByFullPath {
   '/report': typeof ReportRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
+  '/shared-report': typeof SharedReportRoute
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
   '/family/documents': typeof FamilyDocumentsRoute
@@ -186,6 +193,7 @@ export interface FileRoutesByTo {
   '/report': typeof ReportRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
+  '/shared-report': typeof SharedReportRoute
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
   '/family/documents': typeof FamilyDocumentsRoute
@@ -211,6 +219,7 @@ export interface FileRoutesById {
   '/report': typeof ReportRoute
   '/reports': typeof ReportsRoute
   '/settings': typeof SettingsRoute
+  '/shared-report': typeof SharedReportRoute
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
   '/family_/documents': typeof FamilyDocumentsRoute
@@ -237,6 +246,7 @@ export interface FileRouteTypes {
     | '/report'
     | '/reports'
     | '/settings'
+    | '/shared-report'
     | '/sign-in'
     | '/vault'
     | '/family/documents'
@@ -261,6 +271,7 @@ export interface FileRouteTypes {
     | '/report'
     | '/reports'
     | '/settings'
+    | '/shared-report'
     | '/sign-in'
     | '/vault'
     | '/family/documents'
@@ -285,6 +296,7 @@ export interface FileRouteTypes {
     | '/report'
     | '/reports'
     | '/settings'
+    | '/shared-report'
     | '/sign-in'
     | '/vault'
     | '/family_/documents'
@@ -310,6 +322,7 @@ export interface RootRouteChildren {
   ReportRoute: typeof ReportRoute
   ReportsRoute: typeof ReportsRoute
   SettingsRoute: typeof SettingsRoute
+  SharedReportRoute: typeof SharedReportRoute
   SignInRoute: typeof SignInRoute
   VaultLazyRoute: typeof VaultLazyRoute
   FamilyDocumentsRoute: typeof FamilyDocumentsRoute
@@ -426,6 +439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/shared-report': {
+      id: '/shared-report'
+      path: '/shared-report'
+      fullPath: '/shared-report'
+      preLoaderRoute: typeof SharedReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in': {
       id: '/sign-in'
       path: '/sign-in'
@@ -494,6 +514,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportRoute: ReportRoute,
   ReportsRoute: ReportsRoute,
   SettingsRoute: SettingsRoute,
+  SharedReportRoute: SharedReportRoute,
   SignInRoute: SignInRoute,
   VaultLazyRoute: VaultLazyRoute,
   FamilyDocumentsRoute: FamilyDocumentsRoute,

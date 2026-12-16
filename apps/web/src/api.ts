@@ -136,6 +136,26 @@ export const familyReportQuery = (reportId: string) =>
     refetchOnWindowFocus: false,
   });
 
+/** A family report another member shared with the viewer, as it was written (#568). */
+export const sharedFamilyReportQuery = (reportId: string) =>
+  queryOptions({
+    queryKey: ['case', 'reports', 'shared', reportId],
+    queryFn: () => api.call(routes.getSharedFamilyReport, { reportId }),
+    networkMode: 'always',
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+/** Who may read one of the viewer's own reports: the other members of the case (#568). */
+export const reportAccessQuery = (reportId: string) =>
+  queryOptions({
+    queryKey: ['case', 'reports', 'access', reportId],
+    queryFn: () => api.call(routes.getReportAccess, { reportId }),
+    networkMode: 'always',
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
 /** How often the screen asks whether a report being written is done: often at first, then less. */
 const reportPollMs = (polls: number) => (polls < 15 ? 4000 : 15_000);
 

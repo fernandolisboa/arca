@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Icon } from '../icon.js';
 import { fieldControlClass, matchesSearch } from './field.js';
+import { Sheet } from './sheet.js';
 
 export interface SearchPickerOption {
   readonly value: string;
@@ -163,14 +164,10 @@ function PickerDialog({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      {...(labelledBy === undefined ? { 'aria-label': label } : { 'aria-labelledby': labelledBy })}
-      className={`fixed inset-x-0 top-auto bottom-0 m-0 max-h-[85dvh] w-full max-w-none flex-col rounded-t-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40 open:flex sm:top-[10vh] sm:bottom-auto sm:mx-auto sm:max-h-[75vh] sm:rounded-card ${layoutClass[layout].panel}`}
-      onClick={(event) => {
-        // A click on the dialog itself is one on its backdrop: the panel inside fills the box.
-        if (event.target === event.currentTarget) event.currentTarget.close();
-      }}
+    <Sheet
+      dialogRef={dialogRef}
+      name={labelledBy === undefined ? { label } : { labelledBy }}
+      className={layoutClass[layout].panel}
       onClose={() => {
         setOpen(false);
       }}
@@ -263,7 +260,7 @@ function PickerDialog({
           )}
         </div>
       </div>
-    </dialog>
+    </Sheet>
   );
 }
 

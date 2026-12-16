@@ -881,6 +881,10 @@ export const auditEventDetails = {
   }),
   /** Its author deleted a family report (#564). */
   report_deleted: caseEvent.extend({ reportId: z.uuid() }),
+  /** Its author let `accountId`, a member of the case, read a family report (#568). */
+  report_shared: caseEvent.extend({ reportId: z.uuid(), accountId: z.uuid() }),
+  /** Its author took away `accountId`'s access to a family report (#568). */
+  report_unshared: caseEvent.extend({ reportId: z.uuid(), accountId: z.uuid() }),
   /** A free-text draft was made (spec 0008, R3): counts only, never the text or the reply. */
   intake_drafted: caseEvent.extend({
     people: z.int().min(0).max(20),
@@ -1889,6 +1893,7 @@ export const webPathSegments = [
   'reports',
   'results',
   'settings',
+  'shared-report',
   'sign-in',
   'vault',
 ] as const;
