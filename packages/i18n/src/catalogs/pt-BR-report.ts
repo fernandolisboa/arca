@@ -79,15 +79,21 @@ export const reports = {
     menu: 'Baixar',
     title: 'Baixar o relatório em PDF',
     lead: 'O PDF é montado neste aparelho. Nada sai daqui.',
-    password: 'Senha para abrir o arquivo (opcional)',
-    passwordNote:
-      'Sem senha, qualquer pessoa com o arquivo abre. O Arca não guarda a senha: se você esquecer, ninguém consegue recuperar.',
+    password: 'Senha para abrir o arquivo',
+    copy: 'Copiar senha',
+    another: 'Gerar outra',
     show: 'Mostrar senha',
     hide: 'Ocultar senha',
-    confirm: 'Baixar PDF',
+    copied:
+      '{state, select, copied {Senha copiada.} other {Não deu para copiar. Anote a senha à mão.}}',
+    keep: 'O Arca criou uma senha forte. Guarde-a antes de baixar: o Arca não guarda a senha e, se ela se perder, ninguém consegue abrir o arquivo.',
+    own: 'Prefere a sua? Use pelo menos {n} caracteres: senha curta se descobre em minutos. Apagando a senha, o PDF abre sem ela, para qualquer pessoa.',
+    confirm: 'Baixar PDF com senha',
+    confirmOpen: 'Baixar PDF sem senha',
     cancel: 'Cancelar',
     building: 'Montando o PDF…',
-    failure: 'Não deu para montar o PDF. Tente de novo.',
+    failure:
+      '{reason, select, short {A senha precisa de pelo menos {n} caracteres. Use a sugerida ou apague para baixar sem senha.} refused {A senha tem um caractere que o PDF não aceita, como um emoji. Troque e tente de novo.} other {Não deu para montar o PDF. Tente de novo.}}',
     fileName: 'relatorio-da-familia-{date}.pdf',
   },
   file: {
@@ -95,6 +101,7 @@ export const reports = {
     route: '{title} ({country})',
     strategy: 'Estratégia',
     page: 'Página {page} de {pages}',
+    moveLine: '{stage} · {who}',
   },
   outOfDate:
     'Desde este relatório, alguma regra, resposta ou o relato mudou. Ele continua como foi escrito; para ver com os dados de hoje, escreva de novo.',

@@ -1,7 +1,8 @@
 import type { ReportDocument } from '@arca/api-contract/client';
 import type { Content, Margins, TDocumentDefinitions } from 'pdfmake/interfaces.js';
 import type { DocumentWords } from '../knowledge/document-words.js';
-import { amountText, rangeForm, totalsText } from '../results/amount.js';
+import { axes, palettes } from '@arca/ui/theme';
+import { totalsText } from '../results/amount.js';
 import {
   type ReportArgument,
   type ReportMove,
@@ -9,9 +10,14 @@ import {
   checklistLinks,
   concernsOn,
   eligibleMoves,
+  checklistTitle,
   flaggedRoutes,
+  moveOutline,
+  moveRules,
   nameOf,
   peopleMoved,
+  questionLine,
+  recognitionNames,
   recommendedOf,
   strategiesInOrder,
   whoLine,
@@ -26,20 +32,22 @@ import {
 type Source = ReportMove['result']['requirements'][number]['sources'][number];
 type Status = ReportMove['result']['status'];
 
-/** The light palette of the app's default theme: paper is always light. */
-const ink = '#1A1A1D';
-const muted = '#5C5959';
-const line = '#ECEBEA';
-const accent = '#945424';
-const warnBg = '#FFFBEB';
-const okInk = '#166534';
-const dangerInk = '#9B1C1C';
+/** Paper is always light: the default theme's light palette. */
+const { ink, muted, line, accent, warnBg, warnInk, okInk, dangerInk } =
+  palettes[axes.theme.default].light;
+
+/** A4 in points, with the margins the pages keep. */
+const pageWidth = 595.28;
+const sideMargin = 40;
+const contentWidth = pageWidth - 2 * sideMargin;
+/** A move with at most this many rules stays on one page. */
+const unbreakableRules = 5;
 
 const statusColors: Record<Status, string> = {
   eligible: okInk,
-  needs_assessment: accent,
-  missing_information: accent,
-  pending_activation: accent,
+  needs_assessment: warnInk,
+  missing_information: warnInk,
+  pending_activation: warnInk,
   not_eligible: muted,
   unavailable: muted,
 };
@@ -67,8 +75,12 @@ function text(value: string, style: keyof typeof styles, more: object = {}): Con
   return { text: value, style, ...more };
 }
 
-function label(value: string): Content {
-  return text(value.toLocaleUpperCase(), 'label', { margin: edges(0, 0, 0, 2) });
+function upper(value: string, words: DocumentWords): string {
+  return value.toLocaleUpperCase(words.language);
+}
+
+function label(value: string, words: DocumentWords): Content {
+  return text(upper(value, words), 'label', { margin: edges(0, 0, 0, 2) });
 }
 
 function sourceLines(sources: readonly Source[], words: DocumentWords): Content[] {
@@ -85,10 +97,16 @@ function sourceLines(sources: readonly Source[], words: DocumentWords): Content[
   );
 }
 
-function section(title: string, lead: string | null, body: Content[], breakBefore = true): Content {
+/** A section on a page of its own, or right after the previous one when `follows`. */
+function section(
+  title: string,
+  lead: string,
+  body: Content[],
+  { follows = false }: { readonly follows?: boolean } = {},
+): Content {
   return {
-    stack: [text(title, 'section'), ...(lead === null ? [] : [text(lead, 'lead')]), ...body],
-    ...(breakBefore ? { pageBreak: 'before' as const } : { margin: edges(0, 16, 0, 0) }),
+    stack: [text(title, 'section'), text(lead, 'lead'), ...body],
+    ...(follows ? { margin: edges(0, 16, 0, 0) } : { pageBreak: 'before' as const }),
   };
 }
 
@@ -108,7 +126,7 @@ function concernBox(document: ReportDocument, routeId: string, words: DocumentWo
   return [
     box(
       [
-        text(t('reports.concern.route'), 'small', { bold: true, color: accent }),
+        text(t('reports.concern.route'), 'small', { bold: true, color: warnInk }),
         ...concerns.flatMap(({ item, reason }) => [
           ...(item === null
             ? []
@@ -140,37 +158,26 @@ function statusText(status: Status, words: DocumentWords, more: object = {}): Co
   });
 }
 
-function figure(name: string, value: string): Content {
-  return { stack: [label(name), text(value, 'small')] };
+function figure(name: string, value: string, words: DocumentWords): Content {
+  return { stack: [label(name, words), text(value, 'small')] };
 }
 
 function moveBlock(move: ReportMove, document: ReportDocument, words: DocumentWords): Content {
   const { t } = words;
   const name = nameOf(document, words);
   const { result } = move;
-  const left = move.dependents.filter(({ fit }) => fit === 'not_covered');
-  const maybe = move.dependents.filter(({ fit }) => fit === 'possible' || fit === 'unknown');
-  const open = result.requirements.filter(({ result: met }) => met === 'unknown');
-  const failed = result.requirements.filter(({ result: met }) => met === false);
-  const costs = result.costs.filter(({ applies }) => applies !== false);
-  const names = (people: typeof left) => words.list(people.map(({ personId }) => name(personId)));
-  const rules = [
-    ...result.requirements.map((item) => ({ line: item.title, sources: item.sources })),
-    ...costs.map((cost) => ({
-      line: t('reports.costLine', {
-        title: cost.title,
-        amount: amountText(rangeForm(cost.min, cost.max), words),
-      }),
-      sources: cost.sources,
-    })),
-    ...result.durations.map((item) => ({ line: item.title, sources: item.sources })),
-  ];
+  const { notCovered, maybeCovered, unknown, failed } = moveOutline(move);
+  const names = (people: typeof notCovered) =>
+    words.list(people.map(({ personId }) => name(personId)));
+  const rules = moveRules(move, words);
   return {
-    unbreakable: rules.length < 6,
+    unbreakable: rules.length <= unbreakableRules,
     margin: edges(0, 0, 0, 12),
     stack: [
       {
-        canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.5, lineColor: line }],
+        canvas: [
+          { type: 'line', x1: 0, y1: 0, x2: contentWidth, y2: 0, lineWidth: 0.5, lineColor: line },
+        ],
         margin: edges(0, 0, 0, 6),
       },
       {
@@ -180,10 +187,14 @@ function moveBlock(move: ReportMove, document: ReportDocument, words: DocumentWo
         ],
         columnGap: 8,
       },
-      text(`${t('reports.stage', { n: move.stage })} · ${whoLine(move, name, words)}`, 'small', {
-        color: muted,
-        margin: edges(0, 2, 0, 4),
-      }),
+      text(
+        t('reports.file.moveLine', {
+          stage: t('reports.stage', { n: move.stage }),
+          who: whoLine(move, name, words),
+        }),
+        'small',
+        { color: muted, margin: edges(0, 2, 0, 4) },
+      ),
       ...concernBox(document, result.routeId, words),
       ...(move.principalGoesFrom === null
         ? []
@@ -197,15 +208,27 @@ function moveBlock(move: ReportMove, document: ReportDocument, words: DocumentWo
               { color: muted },
             ),
           ]),
-      ...(left.length === 0
+      ...(notCovered.length === 0
         ? []
-        : [text(t('reports.notCovered', { names: names(left) }), 'small', { color: dangerInk })]),
-      ...(maybe.length === 0
+        : [
+            text(t('reports.notCovered', { names: names(notCovered) }), 'small', {
+              color: dangerInk,
+            }),
+          ]),
+      ...(maybeCovered.length === 0
         ? []
-        : [text(t('reports.maybeCovered', { names: names(maybe) }), 'small', { color: accent })]),
+        : [
+            text(t('reports.maybeCovered', { names: names(maybeCovered) }), 'small', {
+              color: warnInk,
+            }),
+          ]),
       {
         columns: [
-          figure(t('reports.fees'), totalsText(result.totals, words) ?? t('reports.noCosts')),
+          figure(
+            t('reports.fees'),
+            totalsText(result.totals, words) ?? t('reports.noCosts'),
+            words,
+          ),
           ...result.durations.map((duration) =>
             figure(
               duration.title,
@@ -213,18 +236,19 @@ function moveBlock(move: ReportMove, document: ReportDocument, words: DocumentWo
                 min: words.duration(duration.min),
                 max: words.duration(duration.max),
               }),
+              words,
             ),
           ),
         ],
         columnGap: 12,
         margin: edges(0, 4, 0, 4),
       },
-      ...(result.stale ? [text(t('reports.stale'), 'small', { color: accent })] : []),
-      ...(open.length === 0
+      ...(result.stale ? [text(t('reports.stale'), 'small', { color: warnInk })] : []),
+      ...(unknown.length === 0
         ? []
         : [
             text(t('reports.unknownTitle'), 'small', { bold: true, margin: edges(0, 4, 0, 0) }),
-            { ul: open.map(({ title }) => text(title, 'small')) },
+            { ul: unknown.map(({ title }) => text(title, 'small')) },
           ]),
       ...(failed.length === 0
         ? []
@@ -297,19 +321,24 @@ function strategyBlock(
   return {
     ...(index > 0 ? { pageBreak: 'before' as const } : {}),
     stack: [
-      label(t(strategy.recommended ? 'reports.recommended' : 'reports.alternative')),
+      label(t(strategy.recommended ? 'reports.recommended' : 'reports.alternative'), words),
       text(strategy.title, 'strategy'),
       text(strategy.summary, 'small', { color: muted, margin: edges(0, 2, 0, 8) }),
       {
         columns: [
-          figure(t('reports.fees'), totalsText(strategy.totals, words) ?? t('reports.noCosts')),
-          figure(t('reports.eligibleMoves'), t('reports.nOf', { n: eligible, of })),
+          figure(
+            t('reports.fees'),
+            totalsText(strategy.totals, words) ?? t('reports.noCosts'),
+            words,
+          ),
+          figure(t('reports.eligibleMoves'), t('reports.nOf', { n: eligible, of }), words),
           figure(
             t('reports.peopleMoved'),
             [
               t('reports.nOf', { n: going.length, of: total }),
               ...(maybe.length === 0 ? [] : [t('reports.maybeGo', { n: maybe.length })]),
             ].join(' '),
+            words,
           ),
         ],
         columnGap: 12,
@@ -338,19 +367,17 @@ function strategyBlock(
   };
 }
 
-function cover(document: ReportDocument, words: DocumentWords): Content[] {
+function cover(document: ReportDocument, words: DocumentWords, notice: string | null): Content[] {
   const { t } = words;
   const name = nameOf(document, words);
   const flagged = flaggedRoutes(document);
   const strategies = strategiesInOrder(document);
   return [
-    text(
-      t('reports.kicker', { date: words.date(document.writtenOn) }).toLocaleUpperCase(),
-      'kicker',
-    ),
+    text(upper(t('reports.kicker', { date: words.date(document.writtenOn) }), words), 'kicker'),
     text(recommendedOf(document)?.title ?? t('reports.untitled'), 'title', {
       margin: edges(0, 8, 0, 12),
     }),
+    ...(notice === null ? [] : [box([text(notice, 'small', { bold: true })], warnBg)]),
     ...(flagged.length === 0
       ? []
       : [
@@ -368,11 +395,11 @@ function cover(document: ReportDocument, words: DocumentWords): Content[] {
           ),
         ]),
     text(t('reports.notice'), 'note', { margin: edges(0, 0, 0, 16) }),
-    label(t('reports.peopleTitle')),
+    label(t('reports.peopleTitle'), words),
     text(words.list(document.people.map(({ id }) => name(id))), 'small', {
       margin: edges(0, 0, 0, 16),
     }),
-    label(t('reports.compareTitle')),
+    label(t('reports.compareTitle'), words),
     {
       table: {
         headerRows: 1,
@@ -417,13 +444,9 @@ function understood(document: ReportDocument, words: DocumentWords): Content {
       ? [text(t('reports.noAspirations'), 'small', { color: muted })]
       : aspirations.map((aspiration) => ({
           stack: [
-            text(
-              t('reports.aspirationKind', { kind: aspiration.kind }).toLocaleUpperCase(),
-              'label',
-              {
-                color: aspiration.kind === 'deal_breaker' ? dangerInk : accent,
-              },
-            ),
+            text(upper(t('reports.aspirationKind', { kind: aspiration.kind }), words), 'label', {
+              color: aspiration.kind === 'deal_breaker' ? dangerInk : accent,
+            }),
             text(aspiration.text, 'small'),
           ],
           margin: edges(0, 0, 0, 6),
@@ -500,17 +523,7 @@ function nextSteps(document: ReportDocument, words: DocumentWords): Content {
       title: t('reports.next.questions', { n: questions.length }),
       body: [
         {
-          ul: questions.map((question) => {
-            const asked = t(`questions.asked.${question.question}`, {
-              name: name(question.personId),
-            });
-            return text(
-              question.kept
-                ? asked
-                : t('results.askKeeper', { name: name(question.personId), question: asked }),
-              'small',
-            );
-          }),
+          ul: questions.map((question) => text(questionLine(question, name, words), 'small')),
         },
       ],
     });
@@ -522,11 +535,7 @@ function nextSteps(document: ReportDocument, words: DocumentWords): Content {
     });
   }
   for (const { routeId } of checklistLinks(document)) {
-    const move = recommended?.moves.find(({ result }) => result.routeId === routeId);
-    steps.push({
-      title: t('reports.next.checklist', { route: move?.result.route?.title ?? routeId }),
-      body: [],
-    });
+    steps.push({ title: checklistTitle(document, routeId, words), body: [] });
   }
   if (recognitionTracks.length > 0) {
     steps.push({
@@ -534,9 +543,7 @@ function nextSteps(document: ReportDocument, words: DocumentWords): Content {
       body: [
         text(
           t('reports.next.recognitionBody', {
-            names: words.list([
-              ...new Set(recognitionTracks.flatMap(({ personIds }) => personIds.map(name))),
-            ]),
+            names: words.list(recognitionNames(document, name)),
           }),
           'small',
         ),
@@ -564,14 +571,21 @@ function nextSteps(document: ReportDocument, words: DocumentWords): Content {
   );
 }
 
-/** The report as a document definition; the same document always gives the same definition. */
-export function reportPdf(document: ReportDocument, words: DocumentWords): TDocumentDefinitions {
+/**
+ * The report as a document definition; the same arguments always give the same definition.
+ * `notice` is what the reader's page says above the report, such as its being out of date.
+ */
+export function reportPdf(
+  document: ReportDocument,
+  words: DocumentWords,
+  notice: string | null = null,
+): TDocumentDefinitions {
   const { t } = words;
   const strategies = strategiesInOrder(document);
   const footerLine = t('reports.kicker', { date: words.date(document.writtenOn) });
   return {
     pageSize: 'A4',
-    pageMargins: edges(40, 48, 40, 56),
+    pageMargins: edges(sideMargin, 48, sideMargin, 56),
     info: { title: t('reports.documentLabel'), creator: t('app.name') },
     defaultStyle: { font: 'Roboto', fontSize: 10, color: ink, lineHeight: 1.25 },
     styles,
@@ -580,10 +594,10 @@ export function reportPdf(document: ReportDocument, words: DocumentWords): TDocu
         text(footerLine, 'note'),
         text(t('reports.file.page', { page, pages }), 'note', { alignment: 'right' }),
       ],
-      margin: edges(40, 16, 40, 0),
+      margin: edges(sideMargin, 16, sideMargin, 0),
     }),
     content: [
-      ...cover(document, words),
+      ...cover(document, words, notice),
       understood(document, words),
       section(
         t('reports.strategiesTitle', { n: strategies.length }),
@@ -591,15 +605,19 @@ export function reportPdf(document: ReportDocument, words: DocumentWords): TDocu
         strategies.map((strategy, index) => strategyBlock(strategy, index, document, words)),
       ),
       section(t('reports.setAsideTitle'), t('reports.setAsideLead'), setAside(document, words)),
-      section(t('reports.leadsTitle'), t('reports.leadsLead'), leads(document, words), false),
+      section(t('reports.leadsTitle'), t('reports.leadsLead'), leads(document, words), {
+        follows: true,
+      }),
       nextSteps(document, words),
     ],
   };
 }
 
 /**
- * The definition with the reader's password, when they set one: AES-256, the strongest method
- * the format offers (PDF 1.7 extension level 3). The password is never kept anywhere else.
+ * The definition with the reader's password, when they set one. PDF 1.7 extension level 3 is the
+ * strongest method pdfmake writes: AES-256 content under security handler revision 5, which checks
+ * the password with a single SHA-256 and has no integrity check, so only a long or random password
+ * protects the file (ADR-0046). The password is never kept anywhere else.
  */
 export function withPassword(
   definition: TDocumentDefinitions,

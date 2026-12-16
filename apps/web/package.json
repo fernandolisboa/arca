@@ -26,6 +26,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "eslint": "catalog:",
+    "pdfjs-dist": "catalog:",
     "pg": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

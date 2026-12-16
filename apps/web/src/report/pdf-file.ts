@@ -16,12 +16,14 @@ export async function downloadReportPdf({
   document,
   words,
   password,
+  notice,
 }: {
   readonly document: ReportDocument;
   readonly words: DocumentWords;
   readonly password: string;
+  readonly notice: string | null;
 }): Promise<void> {
-  const definition = withPassword(reportPdf(document, words), password);
+  const definition = withPassword(reportPdf(document, words, notice), password);
   await pdfMake
     .createPdf(definition)
     .download(words.t('reports.download.fileName', { date: document.writtenOn }));

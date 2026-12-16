@@ -125,7 +125,15 @@ function WrittenReport({
             >
               {t('reports.print')}
             </Button>
-            <ReportDownload document={report.document} words={words} />
+            <ReportDownload
+              document={report.document}
+              words={words}
+              notice={
+                report.outOfDate
+                  ? t(report.ruleUpdated ? 'reports.ruleUpdatedNotice' : 'reports.outOfDate')
+                  : null
+              }
+            />
           </>
         }
         notices={

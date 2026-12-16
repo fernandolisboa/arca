@@ -5,7 +5,7 @@ import { durationParts } from '../src/knowledge/duration.js';
 import type { DocumentWords } from '../src/knowledge/document-words.js';
 import { formatAmount, formatDateValue } from '../src/questions/format.js';
 import { reportPdf, withPassword } from '../src/report/pdf-definition.js';
-import { reportDocument } from './report-document.js';
+import { people, reportDocument } from './report-document.js';
 
 const language = 'pt-BR';
 const missing: string[] = [];
@@ -21,12 +21,11 @@ const words: DocumentWords = {
   country: (code) => regions.of(code) ?? code,
   date: (value) => formatDateValue(value, language),
   money: (amount, currency) => formatAmount({ amount, currency }, language),
-  duration: (value) =>
-    list(
-      (durationParts(value) ?? []).map(({ unit, count }) =>
-        t(`knowledge.duration.${unit}`, { n: count }),
-      ),
-    ),
+  duration: (value) => {
+    const parts = durationParts(value);
+    if (parts === null) return value;
+    return list(parts.map(({ unit, count }) => t(`knowledge.duration.${unit}`, { n: count })));
+  },
 };
 
 const parse = (value: unknown) =>
@@ -48,6 +47,17 @@ function texts(value: unknown): string[] {
       : [],
   );
 }
+
+/** Every link the definition holds. */
+function links(definition: unknown): Set<unknown> {
+  return new Set(
+    nodes(definition).flatMap((node) =>
+      node !== null && typeof node === 'object' && 'link' in node ? [node.link] : [],
+    ),
+  );
+}
+
+const source = reportDocument.strategies[0]?.moves[0]?.result.requirements[0]?.sources[0];
 
 describe('the family report as a PDF definition', () => {
   const definition = reportPdf(document, words);
@@ -88,11 +98,7 @@ describe('the family report as a PDF definition', () => {
     expect(shown).toContain(
       'Fonte: Visa page · https://gov.example/visa · conferida em 20 de novembro de 2026',
     );
-    const links = nodes(definition.content).flatMap((node) =>
-      node !== null && typeof node === 'object' && 'link' in node ? [node.link] : [],
-    );
-    expect(links.length).toBeGreaterThan(0);
-    expect(new Set(links)).toEqual(new Set(['https://gov.example/visa']));
+    expect(links(definition)).toEqual(new Set(['https://gov.example/visa']));
   });
 
   it('keeps leads unverified and next steps as text, with no image or remote file', () => {
@@ -116,6 +122,71 @@ describe('the family report as a PDF definition', () => {
       understood: { ...reportDocument.understood, openPoints: [written] },
     });
     expect(texts(reportPdf(tampered, words).content)).toContain(written);
+  });
+
+  it('writes the set-aside routes, the other next steps and the page notice', () => {
+    const [alternative, recommended] = reportDocument.strategies;
+    if (alternative === undefined || recommended === undefined) throw new Error('Two strategies');
+    const [firstMove, ...otherMoves] = recommended.moves;
+    if (firstMove === undefined) throw new Error('A move');
+    const fuller = parse({
+      ...reportDocument,
+      strategies: [
+        alternative,
+        {
+          ...recommended,
+          moves: [
+            { ...firstMove, principalGoesFrom: 1, result: { ...firstMove.result, stale: true } },
+            ...otherMoves,
+          ],
+        },
+      ],
+      setAside: [
+        {
+          routeId: 'pt-c',
+          route: { title: 'Rota C', original: null, country: 'PT' },
+          reason: { text: 'Pede um investimento alto.', basis: [] },
+          results: [
+            {
+              principalId: people.bruno,
+              status: 'not_eligible',
+              failed: [
+                {
+                  id: 'capital',
+                  title: 'Capital mínimo',
+                  original: null,
+                  sources: [{ ...source, url: 'https://gov.example/capital' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      nextSteps: {
+        ...reportDocument.nextSteps,
+        questions: [{ personId: people.caio, question: 'workPeriods', decides: 1, kept: false }],
+        recognitionTracks: [{ trackId: 'doctor-pt', personIds: [people.ana] }],
+      },
+    });
+    const filed = reportPdf(fuller, words, 'Este relatório está desatualizado.');
+    const shown = texts(filed.content);
+    expect(shown[2]).toBe('Este relatório está desatualizado.');
+    expect(shown).toEqual(
+      expect.arrayContaining([
+        'Rota C (Portugal)',
+        'Pede um investimento alto.',
+        'Capital mínimo',
+        'Fonte: Visa page · https://gov.example/capital · conferida em 20 de novembro de 2026',
+        'Uma fonte desta rota passou do prazo de conferência.',
+        'Revalidação profissional',
+        'Para exercer a profissão lá fora: Ana.',
+      ]),
+    );
+    expect(shown.some((line) => line.includes('Caio') && line !== 'Ana, Bruno e Caio')).toBe(true);
+    expect(links(filed)).toEqual(
+      new Set(['https://gov.example/visa', 'https://gov.example/capital']),
+    );
+    expect(missing).toEqual([]);
   });
 
   it('is the same definition for the same document', () => {

@@ -629,6 +629,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.15.0(jiti@2.7.0)(supports-color@10.2.2)
+      pdfjs-dist:
+        specifier: 'catalog:'
+        version: 6.5.438
       pg:
         specifier: 'catalog:'
         version: 8.23.1
