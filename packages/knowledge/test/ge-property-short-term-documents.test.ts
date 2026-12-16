@@ -29,7 +29,7 @@ interface RawSnapshot {
 
 async function checklist(
   caseId: string,
-  adjust: (snapshot: RawSnapshot) => void = () => {},
+  adjust?: (snapshot: RawSnapshot) => void,
 ): Promise<Record<string, Record<string, Applies>>> {
   const review = sessionReviews.find(({ id }) => id === reviewId);
   if (review === undefined) throw new Error(`No review ${reviewId}`);
@@ -40,7 +40,7 @@ async function checklist(
   ) as { cases: { id: string; snapshot: RawSnapshot }[] };
   const raw = cases.cases.find(({ id }) => id === caseId)?.snapshot;
   if (raw === undefined) throw new Error(`No case ${caseId}`);
-  adjust(raw);
+  adjust?.(raw);
   const snapshot = caseSnapshotSchema.parse(raw);
   const result = documentChecklist(snapshot, version.entry, 'p1', {
     rulesAsOf: parseCalendarDate('2026-10-01'),
