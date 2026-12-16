@@ -6,8 +6,8 @@ import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import { stagesOf } from '../plan/moves.js';
-import { rangeForm } from '../results/amount.js';
-import { Sources, amountText, totalsText } from '../results/route-detail.js';
+import { totalsText } from '../results/amount.js';
+import { Sources } from '../results/route-detail.js';
 import { statusTones } from '../results/status-tone.js';
 import {
   type ReportArgument,
@@ -16,10 +16,17 @@ import {
   checklistLinks,
   concernsOn,
   eligibleMoves,
+  checklistTitle,
   flaggedRoutes,
+  moveOutline,
+  moveRules,
+  nameOf,
+  questionLine,
+  recognitionNames,
   peopleMoved,
   recommendedOf,
   strategiesInOrder,
+  whoLine,
 } from './shape.js';
 
 /**
@@ -57,11 +64,6 @@ const newRoutesSection = 'new-routes';
 
 function moveKey(move: ReportMove): string {
   return `${move.result.routeId}:${move.result.principalId}`;
-}
-
-export function nameOf(document: ReportDocument, words: KnowledgeWords) {
-  const names = new Map(document.people.map(({ id, name }) => [id, name]));
-  return (id: string) => names.get(id) ?? words.t('results.someone');
 }
 
 export function SectionTitle({
@@ -214,21 +216,6 @@ export function RouteName({
   );
 }
 
-export function whoLine(move: ReportMove, name: (id: string) => string, words: KnowledgeWords) {
-  const principal = name(move.result.principalId);
-  const namesOf = (fits: readonly string[]) =>
-    move.dependents.filter(({ fit }) => fits.includes(fit)).map(({ personId }) => name(personId));
-  const taken = namesOf(['covered']);
-  const maybe = namesOf(['possible', 'unknown']);
-  const line =
-    taken.length === 0
-      ? words.t('reports.goesAlone', { name: principal })
-      : words.t('reports.takes', { name: principal, names: words.list(taken) });
-  return maybe.length === 0
-    ? line
-    : words.t('reports.maybeTaken', { line, names: words.list(maybe) });
-}
-
 export function MoveLine({
   move,
   scope,
@@ -265,11 +252,7 @@ export function MoveCard({
   const { t } = words;
   const name = nameOf(document, words);
   const { result } = move;
-  const left = move.dependents.filter(({ fit }) => fit === 'not_covered');
-  const maybe = move.dependents.filter(({ fit }) => fit === 'possible' || fit === 'unknown');
-  const open = result.requirements.filter((requirement) => requirement.result === 'unknown');
-  const failed = result.requirements.filter((requirement) => requirement.result === false);
-  const costs = result.costs.filter((cost) => cost.applies !== false);
+  const { notCovered: left, maybeCovered: maybe, unknown: open, failed } = moveOutline(move);
   return (
     <article className={`${cardClass} flex min-w-0 flex-col gap-3 p-4 break-inside-avoid`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -356,26 +339,7 @@ export function MoveCard({
         className="report-print-open rounded-card border border-line px-3 print:border-0 print:px-0"
       >
         <div className="flex flex-col gap-3 pb-3 text-small">
-          {[
-            ...result.requirements.map((item) => ({
-              key: `r:${item.id}`,
-              line: item.title,
-              sources: item.sources,
-            })),
-            ...costs.map((cost) => ({
-              key: `c:${cost.costId}:${cost.personId ?? ''}`,
-              line: t('reports.costLine', {
-                title: cost.title,
-                amount: amountText(rangeForm(cost.min, cost.max), words),
-              }),
-              sources: cost.sources,
-            })),
-            ...result.durations.map((item) => ({
-              key: `d:${item.id}`,
-              line: item.title,
-              sources: item.sources,
-            })),
-          ].map((item) => (
+          {moveRules(move, words).map((item) => (
             <div key={item.key} className="flex flex-col gap-0.5">
               <p>{item.line}</p>
               <Sources sources={item.sources} words={words} />
@@ -949,12 +913,7 @@ export function NextSteps({
       body: (
         <ul className="flex flex-col gap-1">
           {questions.map((question) => {
-            const asked = t(`questions.asked.${question.question}`, {
-              name: name(question.personId),
-            });
-            const line = question.kept
-              ? asked
-              : t('results.askKeeper', { name: name(question.personId), question: asked });
+            const line = questionLine(question, name, words);
             return (
               <li key={`${question.personId}:${question.question}`}>
                 {actions !== null && question.kept ? (
@@ -985,12 +944,9 @@ export function NextSteps({
     });
   }
   for (const { routeId, personId } of checklists) {
-    const move = recommended?.moves.find(({ result }) => result.routeId === routeId);
     steps.push({
       key: `checklist:${routeId}`,
-      title: t('reports.next.checklist', {
-        route: move?.result.route?.title ?? routeId,
-      }),
+      title: checklistTitle(document, routeId, words),
       action:
         actions === null ? null : (
           <Link
@@ -1008,9 +964,7 @@ export function NextSteps({
       key: 'recognition',
       title: t('reports.next.recognition'),
       body: t('reports.next.recognitionBody', {
-        names: words.list([
-          ...new Set(recognitionTracks.flatMap(({ personIds }) => personIds.map(name))),
-        ]),
+        names: words.list(recognitionNames(document, name)),
       }),
       action:
         actions === null ? null : (

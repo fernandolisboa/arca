@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { sharedFamilyReportQuery } from '../api.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
 import { reportRouteSearch } from '../report/links.js';
+import { ReportDownload } from '../report/download.js';
 import { usePrintInLight } from '../report/print.js';
 import { ReportView } from '../report/report-view.js';
 import { ReportSessionGate } from '../report/session-gate.js';
@@ -67,14 +68,17 @@ function ReadReport({
         onStyle={setStyle}
         bleed={reportShellBleed}
         controls={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              window.print();
-            }}
-          >
-            {t('reports.print')}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.print();
+              }}
+            >
+              {t('reports.print')}
+            </Button>
+            <ReportDownload document={report.document} words={words} notice={null} />
+          </>
         }
         notices={
           <p role="status" className="rounded-card bg-soft p-3 text-small">

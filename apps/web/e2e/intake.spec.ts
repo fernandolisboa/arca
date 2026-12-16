@@ -21,6 +21,7 @@ test('keeps the brief, then saves the facts the member kept from it', async ({ p
   await page.goto(`${databaseServer.origin}/family`);
   await page.getByLabel('Seu nome').fill('Ana');
   await page.getByRole('button', { name: 'Começar o caso' }).click();
+  await expect(page.getByText('Ana (você)')).toBeVisible();
 
   // With only the member in the case and no brief, the home leads with the story.
   await page.goto(databaseServer.origin);
@@ -96,6 +97,7 @@ test('deletes the brief, and the home asks for it again', async ({ page }) => {
   await page.goto(`${databaseServer.origin}/family`);
   await page.getByLabel('Seu nome').fill('Caio');
   await page.getByRole('button', { name: 'Começar o caso' }).click();
+  await expect(page.getByText('Caio (você)')).toBeVisible();
   await page.goto(`${databaseServer.origin}/family/intake`);
   const brief = page.getByLabel('O relato da sua família');
   await brief.fill('Queremos abrir um negócio da família fora do Brasil.');

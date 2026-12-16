@@ -5,7 +5,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { type AmountForm, rangeForm, shownTotals } from './amount.js';
+import { amountText, rangeForm, shownTotals, totalsText } from './amount.js';
 import type { RouteRow } from './group.js';
 import { ReportRule } from './report-rule.js';
 import { statusTones } from './status-tone.js';
@@ -18,40 +18,9 @@ type Rule =
   | RouteResult['costs'][number]
   | RouteResult['durations'][number];
 
-/** The words a range of amounts reads as, in the screen's language. */
-export function amountText(form: AmountForm, words: KnowledgeWords): string {
-  const { t, money } = words;
-  switch (form.kind) {
-    case 'exact':
-      return money(form.amount.amount, form.amount.currency);
-    case 'range':
-      return t('results.amountRange', {
-        min: money(form.min.amount, form.min.currency),
-        max: money(form.max.amount, form.max.currency),
-      });
-    case 'from':
-      return t('results.amountFrom', { min: money(form.min.amount, form.min.currency) });
-    case 'upTo':
-      return t('results.amountUpTo', { max: money(form.max.amount, form.max.currency) });
-    case 'unknown':
-      return t('results.amountUnknown');
-  }
-}
-
 /** A route's total for one principal, in one short line, for the table's cells. */
 export function totalShort(result: RouteResult, words: KnowledgeWords): string | null {
   return totalsText(result.totals, words);
-}
-
-/** Totals per currency in one short line, certain first, or null when there are none. */
-export function totalsText(totals: RouteResult['totals'], words: KnowledgeWords): string | null {
-  const { certain, extra } = shownTotals(totals);
-  if (certain.length === 0 && extra.length === 0) return null;
-  const amounts = certain.map((form) => amountText(form, words)).join(' + ');
-  return words.t('results.totalShort', {
-    amount: amounts === '' ? words.t('results.totalMaybeOnly') : amounts,
-    more: certain.length > 0 && extra.length > 0 ? 'yes' : 'no',
-  });
 }
 
 /**

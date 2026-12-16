@@ -56,9 +56,19 @@ const isOptionalFont = (file: string) =>
 /** Country flags load from the network when first shown; a screen shows a handful of some 270. */
 const isFlag = (file: string) => file.startsWith('assets/flags/');
 
-/** Never precached: what the server does not publish, the worker itself, optional fonts and flags. */
+/** The PDF builder and its fonts load from the network when a reader first asks for a file. */
+const isPdfBuilder = (file: string) => file.startsWith('assets/pdf/');
+
+/**
+ * Never precached: what the server does not publish, the worker itself, optional fonts, flags and
+ * the PDF builder.
+ */
 const notPrecached = (file: string) =>
-  file === serviceWorkerFile || isUnpublishedFile(file) || isOptionalFont(file) || isFlag(file);
+  file === serviceWorkerFile ||
+  isUnpublishedFile(file) ||
+  isOptionalFont(file) ||
+  isFlag(file) ||
+  isPdfBuilder(file);
 
 async function precacheManifest(outDir: string) {
   const files = (await readdir(outDir, { recursive: true, withFileTypes: true }))
@@ -167,6 +177,11 @@ export default defineConfig({
           originalFileNames.some((file) => file.includes('flag-icons/flags/'))
             ? 'assets/flags/[name]-[hash][extname]'
             : 'assets/[name]-[hash][extname]',
+        // pdfmake gets a folder of its own, which the precache list leaves out by name (ADR-0046).
+        chunkFileNames: ({ moduleIds }) =>
+          moduleIds.some((id) => id.includes('/node_modules/pdfmake/'))
+            ? 'assets/pdf/[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
       },
     },
   },
