@@ -1,0 +1,605 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "85c24a20-e84d-4afa-8b3f-cb5fa88f7deb",
+  "prevIds": [
+    "b57a17a8-5ea3-45e0-b0ff-8b3fb4875a75"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|tbl|cases.report_grant",
+        "n|tbl|cases.report_grant",
+        "e|tbl|cases.report_grant",
+        "n|rel|cases.report_grant",
+        "n|type|cases.report_grant",
+        "n|rel|cases.report_grant_pkey"
+      ],
+      "reads": [
+        "n|sch|cases"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|uq|cases.family_report.family_report_id_case_id_account_id_key",
+        "n|uq|cases.family_report.family_report_id_case_id_account_id_key",
+        "e|uq|cases.family_report.family_report_id_case_id_account_id_key",
+        "n|con|cases.family_report.family_report_id_case_id_account_id_key",
+        "n|rel|cases.family_report_id_case_id_account_id_key"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|col|cases.family_report.id",
+        "n|col|cases.family_report.case_id",
+        "n|col|cases.family_report.account_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "cases",
+        "report_grant",
+        "report_grant_account_id_idx"
+      ],
+      "writes": [
+        "s|idx|cases.report_grant_account_id_idx",
+        "n|idx|cases.report_grant_account_id_idx",
+        "e|idx|cases.report_grant_account_id_idx",
+        "n|rel|cases.report_grant_account_id_idx"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|col|cases.report_grant.account_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|fk|cases.report_grant.report_grant_report_fkey",
+        "n|fk|cases.report_grant.report_grant_report_fkey",
+        "e|fk|cases.report_grant.report_grant_report_fkey",
+        "n|con|cases.report_grant.report_grant_report_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|col|cases.report_grant.report_id",
+        "n|col|cases.report_grant.case_id",
+        "n|col|cases.report_grant.author_account_id",
+        "n|col|cases.family_report.id",
+        "n|col|cases.family_report.case_id",
+        "n|col|cases.family_report.account_id",
+        "e|uniqueness|cases.family_report.account_id.case_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|fk|cases.report_grant.report_grant_member_fkey",
+        "n|fk|cases.report_grant.report_grant_member_fkey",
+        "e|fk|cases.report_grant.report_grant_member_fkey",
+        "n|con|cases.report_grant.report_grant_member_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|tbl|cases.member",
+        "n|sch|cases",
+        "n|col|cases.report_grant.case_id",
+        "n|col|cases.report_grant.account_id",
+        "n|col|cases.member.case_id",
+        "n|col|cases.member.account_id",
+        "e|uniqueness|cases.member.account_id.case_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "family_report"
+      ],
+      "writes": [
+        "s|pol|cases.family_report.family_report_select_granted",
+        "n|pol|cases.family_report.family_report_select_granted",
+        "e|pol|cases.family_report.family_report_select_granted"
+      ],
+      "reads": [
+        "n|tbl|cases.family_report",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.family_report"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|pol|cases.report_grant.report_grant_select_author_or_reader",
+        "n|pol|cases.report_grant.report_grant_select_author_or_reader",
+        "e|pol|cases.report_grant.report_grant_select_author_or_reader"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_grant"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|pol|cases.report_grant.report_grant_insert_author",
+        "n|pol|cases.report_grant.report_grant_insert_author",
+        "e|pol|cases.report_grant.report_grant_insert_author"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_grant"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|pol|cases.report_grant.report_grant_delete_author",
+        "n|pol|cases.report_grant.report_grant_delete_author",
+        "e|pol|cases.report_grant.report_grant_delete_author"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.report_grant"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|pol|cases.report_grant.report_grant_author_select_own_by_jobs",
+        "n|pol|cases.report_grant.report_grant_author_select_own_by_jobs",
+        "e|pol|cases.report_grant.report_grant_author_select_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_grant"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|pol|cases.report_grant.report_grant_author_delete_own_by_jobs",
+        "n|pol|cases.report_grant.report_grant_author_delete_own_by_jobs",
+        "e|pol|cases.report_grant.report_grant_author_delete_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_grant"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|pol|cases.report_grant.report_grant_reader_select_own_by_jobs",
+        "n|pol|cases.report_grant.report_grant_reader_select_own_by_jobs",
+        "e|pol|cases.report_grant.report_grant_reader_select_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_grant"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "report_grant"
+      ],
+      "writes": [
+        "s|pol|cases.report_grant.report_grant_reader_delete_own_by_jobs",
+        "n|pol|cases.report_grant.report_grant_reader_delete_own_by_jobs",
+        "e|pol|cases.report_grant.report_grant_reader_delete_own_by_jobs"
+      ],
+      "reads": [
+        "n|tbl|cases.report_grant",
+        "n|sch|cases",
+        "n|role|app_jobs",
+        "e|rls|cases.report_grant"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "name": "report_grant",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "case_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "author_account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "account_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "granted_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_account_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "account_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_report_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "report_id",
+          "case_id",
+          "author_account_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "family_report",
+        "columnsTo": [
+          "id",
+          "case_id",
+          "account_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_member_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "case_id",
+          "account_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "member",
+        "columnsTo": [
+          "case_id",
+          "account_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_pkey",
+        "columns": [
+          "report_id",
+          "account_id"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_id_case_id_account_id_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "case_id",
+          "account_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_not_author",
+        "value": "\"account_id\" <> \"author_account_id\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "family_report",
+        "name": "family_report_select_granted",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "cases.is_member(\"cases\".\"family_report\".\"case_id\") AND EXISTS (SELECT 1 FROM \"cases\".\"report_grant\" WHERE \"cases\".\"report_grant\".\"report_id\" = \"cases\".\"family_report\".\"id\" AND \"cases\".\"report_grant\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_select_author_or_reader",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"report_grant\".\"author_account_id\" = nullif(current_setting('app.account_id', true), '')::uuid OR \"cases\".\"report_grant\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_insert_author",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "app_api"
+        ],
+        "using": null,
+        "withCheck": "\"cases\".\"report_grant\".\"author_account_id\" = nullif(current_setting('app.account_id', true), '')::uuid AND cases.is_member(\"cases\".\"report_grant\".\"case_id\")",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_delete_author",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_api"
+        ],
+        "using": "\"cases\".\"report_grant\".\"author_account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_author_select_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_grant\".\"author_account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_author_delete_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_grant\".\"author_account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_reader_select_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_grant\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "report_grant",
+        "name": "report_grant_reader_delete_own_by_jobs",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_jobs"
+        ],
+        "using": "\"cases\".\"report_grant\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

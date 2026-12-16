@@ -13,6 +13,8 @@ import { ReportView } from '../report/report-view.js';
 import type { ReportScope } from '../report/sections.js';
 import { reportRouteSearch } from '../report/links.js';
 import { RewriteReport } from '../report/rewrite.js';
+import { recommendedOf } from '../report/shape.js';
+import { ReportReaders, ShareReport } from '../report/share.js';
 import { ReportSessionGate } from '../report/session-gate.js';
 
 /** The Journey's opening band reaches the shell's edges, past its main padding. */
@@ -108,21 +110,34 @@ function WrittenReport({
   usePrintInLight();
   return (
     <div className="flex flex-col gap-6">
-      {back}
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        {back}
+        <p className="text-small text-muted">
+          <ReportReaders readers={report.sharedWith} words={words} />
+        </p>
+      </div>
       <ReportView
         scope={scope}
         style={style}
         onStyle={setStyle}
         bleed={shellBleed}
         controls={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              window.print();
-            }}
-          >
-            {t('reports.print')}
-          </Button>
+          <>
+            <ShareReport
+              reportId={report.reportId}
+              title={recommendedOf(report.document)?.title ?? ''}
+              words={words}
+              variant="button"
+            />
+            <Button
+              variant="secondary"
+              onClick={() => {
+                window.print();
+              }}
+            >
+              {t('reports.print')}
+            </Button>
+          </>
         }
         notices={
           report.outOfDate ? (

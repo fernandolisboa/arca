@@ -38,6 +38,13 @@ import { readBrief } from '../case/brief.js';
 import { readPlan, snapshotMoves } from '../case/plan.js';
 import { readEffectiveCase } from '../case/proposals.js';
 import { type CaseRows, lockCase, memberCase } from '../case/view.js';
+import {
+  type ReportSharing,
+  createReportSharing,
+  memberNames,
+  readersOfOwnReports,
+  reportsSharedWith,
+} from './report-sharing.js';
 import { type RuleRequests, flaggedRouteUpdates } from './rule-requests.js';
 import { type Strategist, StrategistError, type StrategistReply } from './strategist.js';
 
@@ -59,8 +66,11 @@ export interface ReportEvaluation {
 
 export type StartRefusal = 'not_found' | 'report_live' | 'report_cap' | 'not_started';
 
-/** A member's family reports (#564), on the app_api pool under the member's identity. */
-export interface FamilyReportsService {
+/**
+ * A member's family reports (#564) and the reports other members shared with them (#568), on the
+ * app_api pool under the member's identity.
+ */
+export interface FamilyReportsService extends ReportSharing {
   /** Stores a request and starts the workflow that writes it. */
   readonly start: (
     accountId: string,
@@ -71,7 +81,7 @@ export interface FamilyReportsService {
     accountId: string,
     requestId: string,
   ) => Promise<FamilyReportRequestState | null>;
-  /** The member's reports, newest first; null outside a case. */
+  /** The member's reports, newest first, and those shared with them; null outside a case. */
   readonly list: (accountId: string) => Promise<FamilyReports | null>;
   /** One of the member's reports as written; null for any other, or outside a case. */
   readonly read: (accountId: string, reportId: string) => Promise<FamilyReport | null>;
@@ -120,7 +130,7 @@ const fingerprintsSchema = z.array(moveFingerprintSchema);
 
 /** A stored report as its author's screens show it today, with the flagged routes updated since. */
 interface Judged {
-  readonly shown: Omit<FamilyReport, 'ruleUpdates'>;
+  readonly shown: Omit<FamilyReport, 'ruleUpdates' | 'sharedWith'>;
   readonly updated: ReadonlySet<string>;
 }
 
@@ -207,6 +217,8 @@ export function createFamilyReports({
   };
 
   return {
+    ...createReportSharing({ db, audit }),
+
     async start(accountId, { style, locale }) {
       const outcome = await withIdentity(db(), { accountId }, async (tx) => {
         const caseId = await memberCase(tx, accountId);
@@ -263,6 +275,8 @@ export function createFamilyReports({
             FROM cases.family_report WHERE account_id = ${accountId}
            ORDER BY written_at DESC, id`);
         const judge = await freshness(tx, accountId, rows);
+        const names = await memberNames(tx, rows.caseId);
+        const readers = await readersOfOwnReports(tx, accountId, names);
         const { rows: live } = await tx.execute<StoredRequest>(sql`
           SELECT ${requestColumns} FROM cases.report_request
            WHERE account_id = ${accountId} AND ended_at IS NULL
@@ -272,10 +286,15 @@ export function createFamilyReports({
           reports: reports.map((report): FamilyReportListed => {
             const { document, ...shown } = judge(report).shown;
             const recommended = document.strategies.find((strategy) => strategy.recommended);
-            return { ...shown, title: recommended?.title ?? '' };
+            return {
+              ...shown,
+              title: recommended?.title ?? '',
+              sharedWith: [...(readers.get(report.id) ?? [])],
+            };
           }),
           cap: maxReportsPerAuthor,
           live: live[0] === undefined ? null : requestState(live[0]),
+          shared: await reportsSharedWith(tx, accountId, names),
         };
       }),
 
@@ -285,12 +304,15 @@ export function createFamilyReports({
         if (rows === undefined) return null;
         const { rows: found } = await tx.execute<StoredReport>(sql`
           SELECT id, written_at, style, document, fingerprints, brief_updated_at
-            FROM cases.family_report WHERE id = ${reportId}`);
+            FROM cases.family_report WHERE id = ${reportId} AND account_id = ${accountId}`);
         const [report] = found;
         if (report === undefined) return null;
         const { shown, updated } = (await freshness(tx, accountId, rows))(report);
+        const names = await memberNames(tx, rows.caseId);
+        const readers = await readersOfOwnReports(tx, accountId, names);
         return {
           ...shown,
+          sharedWith: [...(readers.get(report.id) ?? [])],
           ruleUpdates: await flaggedRouteUpdates(tx, report.id, now(), (routeId) =>
             updated.has(routeId),
           ),

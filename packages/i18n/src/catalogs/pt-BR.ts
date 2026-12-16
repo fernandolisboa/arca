@@ -2825,6 +2825,7 @@ export const ptBR = {
       familyBrief: 'O relato da família que você escreveu',
       answerProposals: 'Respostas que você deu no questionário de outras pessoas da família',
       familyReports: 'Os relatórios da família que você pediu',
+      reportGrants: 'Relatórios da família compartilhados entre você e outra pessoa do caso',
       reportRequests: 'Seus pedidos de relatório da família',
       reportRuleRequests: 'Pedidos de atualização de regra feitos pelos seus relatórios',
     },
