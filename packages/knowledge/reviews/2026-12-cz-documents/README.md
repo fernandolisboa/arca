@@ -71,6 +71,11 @@ The documents of the Czech Republic's one stored route, `cz-eu-blue-card` ([#527
   - `funds` gets the quote that the Blue Card is a long-term residence permit;
   - the consent's note says the reasons must be beyond the applicant's control;
   - two pt-BR wordings.
+- **The repository's reviewers**, also after round 3:
+  - proof of funds gets the 180-day limit;
+  - the "if asked" items cite a source titled for § 42j(1)(e);
+  - more pt-BR wordings;
+  - a test of the age cut-offs.
 
 The proposal check passes on the final files. The quote check (`ARCA_REVIEW_QUOTES=2026-12-cz-documents`, in `apps/api`) passes for every page on `e-sbirka.gov.cz`. In this session it could not read `ipc.gov.cz` (503), which version 5's items also cite; CI's `review-quotes` job reads it from GitHub. `test/cz-eu-blue-card-documents.test.ts` checks the items by person and age on the review's main case, and on variants of that case living in Brazil and in Germany.
 
@@ -86,6 +91,7 @@ The proposal check passes on the final files. The quote check (`ARCA_REVIEW_QUOT
    - whether a job is regulated;
    - another EU state's Blue Card;
    - the photograph is not needed where an image is taken (§ 31(1)(e)), which the note says.
-6. **Fingerprints, image and interview** (§ 55(6), § 169k) are steps, not documents, so they are not listed.
-7. **Version 7, from 2027-05-01, is owed** with the new average wage, and must keep version 6's documents.
-8. **Production rows were not read.** This session has no database credentials. The proof of publishing is the production build, which runs the migration.
+6. **Another EU state's permits** are tested against the `eu-free-movement` set, which also holds Iceland, Liechtenstein, Norway and Switzerland, so someone living there reads as "may apply" rather than "no".
+7. **Fingerprints, image and interview** (§ 55(6), § 169k) are steps, not documents, so they are not listed.
+8. **Version 7, from 2027-05-01, is owed** with the new average wage, and must keep version 6's documents.
+9. **Production rows were not read.** This session has no database credentials. The proof of publishing is the production build, which runs the migration.

@@ -63,7 +63,7 @@ async function checklist(
   );
 }
 
-const forEveryone = ['application', 'passport', 'photographs', 'accommodation'] as const;
+const dependentDocumentIds = ['application', 'passport', 'photographs', 'accommodation'] as const;
 
 /** Residence, a regulated job, another EU permit and what the office asks are not all recorded, so those read as may apply. */
 describe('cz-eu-blue-card v6 documents by person and age (spec #519)', () => {
@@ -85,7 +85,7 @@ describe('cz-eu-blue-card v6 documents by person and age (spec #519)', () => {
       'infection-measures': 'unknown',
     });
     for (const person of ['p2', 'p3', 'p5', 'p7']) {
-      for (const id of forEveryone) expect(lists[person]?.[`${id}-dependent`]).toBe(true);
+      for (const id of dependentDocumentIds) expect(lists[person]?.[`${id}-dependent`]).toBe(true);
       expect(lists[person]?.['family-tie-dependent']).toBe(true);
       expect(lists[person]?.['family-income-dependent']).toBe(true);
     }
@@ -120,5 +120,23 @@ describe('cz-eu-blue-card v6 documents by person and age (spec #519)', () => {
     expect(lists['p1']?.['other-eu-blue-card']).toBe('unknown');
     expect(lists['p1']?.['travel-health-insurance']).toBe('unknown');
     expect(lists['p2']?.['other-eu-permit-dependent']).toBe('unknown');
+  }, 120_000);
+
+  it('the age cut-offs: a criminal record from 15, a consent only under 18 (the possible adult child turns 18)', async () => {
+    const lists = await checklist('brazilian-family-with-children-and-parents', (snapshot) => {
+      for (const [id, birthDate] of [
+        ['p3', '2011-10-01'],
+        ['p4', '2008-10-01'],
+      ] as const) {
+        const person = snapshot.people.find((found) => found.id === id);
+        if (person === undefined) throw new Error(`No ${id}`);
+        person.birthDate = birthDate;
+        for (const citizenship of person.citizenships) citizenship.acquired = birthDate;
+      }
+    });
+    expect(lists['p3']?.['criminal-record-dependent']).toBe(true);
+    expect(lists['p3']?.['child-consent-dependent']).toBe('unknown');
+    expect(lists['p4']?.['child-consent-dependent']).toBe(false);
+    expect(lists['p4']?.['criminal-record-dependent']).toBe('unknown');
   }, 120_000);
 });

@@ -233,6 +233,14 @@
       "machineReadableUrl": "https://e-sbirka.gov.cz/sbr-cache/dokumenty-sbirky/%2Fsb%2F1999%2F326%2F2026-06-12/fragmenty?cisloStranky={0..3}"
     },
     {
+      "id": "aliens-act-on-request",
+      "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_42j",
+      "title": "Aliens Act, § 42j(1)(e): on request, the Blue Card applicant hands in the documents of § 31(3)",
+      "kind": "official",
+      "verifiedAt": "2026-12-16",
+      "machineReadableUrl": "https://e-sbirka.gov.cz/sbr-cache/dokumenty-sbirky/%2Fsb%2F1999%2F326%2F2026-06-12/fragmenty?cisloStranky={0..3}"
+    },
+    {
       "id": "aliens-act-language",
       "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_169",
       "title": "Aliens Act, § 169(2): a document in a language other than Czech, with no certified Czech translation even when asked for one, counts as not handed in",
@@ -870,18 +878,20 @@
     },
     {
       "id": "funds",
-      "title": "Possibly: proof of funds for the stay",
+      "title": "Proof of funds for the stay",
       "kind": "means_of_subsistence_proof",
       "appliesTo": "principal",
       "condition": {
         "op": "unmodeled"
       },
+      "validity": "P180D",
       "note": "The Blue Card's own list leaves it out; the general rule for long-term residence permits names it",
       "sources": [
         "aliens-act-long-term-permits",
         "aliens-act-visa-documents-general",
         "aliens-act-blue-card-documents",
-        "aliens-act-blue-card-permit"
+        "aliens-act-blue-card-permit",
+        "aliens-act-document-age"
       ]
     },
     {
@@ -989,7 +999,7 @@
       "note": "Not asked of anyone under 15",
       "sources": [
         "aliens-act-visa-documents-general",
-        "aliens-act-blue-card-contract",
+        "aliens-act-on-request",
         "aliens-act-language",
         "aliens-act-long-term-permits",
         "aliens-act-document-age"
@@ -1007,7 +1017,7 @@
       "validity": "P180D",
       "sources": [
         "aliens-act-visa-documents-general",
-        "aliens-act-blue-card-contract",
+        "aliens-act-on-request",
         "aliens-act-language",
         "aliens-act-long-term-permits",
         "aliens-act-document-age"

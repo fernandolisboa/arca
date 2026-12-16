@@ -112,7 +112,7 @@
     },
     {
       "en": "Photograph, 35 mm × 45 mm, on a white to light blue or light grey background",
-      "text": "Foto 35 mm × 45 mm, com fundo branco a azul-claro ou cinza-claro"
+      "text": "Foto 35 mm × 45 mm, com fundo branco, azul-claro ou cinza-claro"
     },
     {
       "en": "Not needed where an image of the applicant is taken",
@@ -143,8 +143,8 @@
       "text": "Não precisa, para esse emprego, quem trabalhou pelo menos 2 anos com Cartão Azul de outro país da UE"
     },
     {
-      "en": "Possibly: proof of funds for the stay",
-      "text": "Talvez: comprovante de recursos para a estadia"
+      "en": "Proof of funds for the stay",
+      "text": "Comprovante de recursos para a estadia"
     },
     {
       "en": "The Blue Card's own list leaves it out; the general rule for long-term residence permits names it",
@@ -192,7 +192,7 @@
     },
     {
       "en": "Not from a parent who files for the child or will live with them there, nor if the child lives there on another long-term visa or permit, or if shown unobtainable for reasons beyond control",
-      "text": "Não precisa do pai ou mãe que faz o pedido pelo filho ou vai morar com ele lá, nem se o filho já mora lá com outro visto ou autorização de longa duração, ou se ficar comprovado que não pode ser obtido por motivos alheios à vontade"
+      "text": "Não precisa do consentimento do pai ou da mãe que faz o pedido pelo filho ou vai morar com ele lá, nem se o filho já mora lá com outro visto ou autorização de longa duração, ou se ficar comprovado que não pode ser obtido por motivos alheios à sua vontade"
     },
     {
       "en": "Proof that the family's total monthly income after reuniting reaches the members' living minimums plus the housing amounts, or the housing costs shown",
