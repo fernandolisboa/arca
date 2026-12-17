@@ -8,19 +8,22 @@ import { pageIntroId } from './tour/tours.js';
 /**
  * A page with its header, across the shell's full width so a wide screen lays panels side by
  * side. The header names the area the route belongs to and shows its drawing (spec 0006, Page
- * header). `narrow` keeps a centered column with a plain title, for short forms such as signing
- * in.
+ * header), in every state of the page. `narrow` keeps a centered column for short forms; a page
+ * outside the areas, such as signing in, then gets a plain title, and `compactHeader` asks for
+ * one inside an area, for the vault's set-up and unlock steps.
  */
 export function Page({
   title,
   lead,
   narrow = false,
+  compactHeader = false,
   actions,
   children,
 }: {
   readonly title: string;
   readonly lead?: string;
   readonly narrow?: boolean;
+  readonly compactHeader?: boolean;
   /** Controls for the whole screen, at the top right beside the title. */
   readonly actions?: ReactNode;
   readonly children?: ReactNode;
@@ -28,7 +31,7 @@ export function Page({
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const titleId = useId();
-  const area = narrow ? undefined : areaAt(pathname);
+  const area = compactHeader ? undefined : areaAt(pathname);
   return (
     <section
       aria-labelledby={titleId}
@@ -41,7 +44,7 @@ export function Page({
         title={title}
         lead={lead}
         actions={actions}
-        compact={narrow}
+        compact={compactHeader || (narrow && area === undefined)}
         areaLabel={area === undefined ? undefined : t(`shell.areas.${area.id}`)}
         spot={area?.spot}
       />

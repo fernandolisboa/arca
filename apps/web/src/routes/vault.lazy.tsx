@@ -160,7 +160,12 @@ function Section({
 }) {
   const { t } = useTranslation();
   return (
-    <Page narrow={!wide} title={t('vault.title')} lead={lead ?? t('vault.lead')}>
+    <Page
+      narrow={!wide}
+      compactHeader={!wide}
+      title={t('vault.title')}
+      lead={lead ?? t('vault.lead')}
+    >
       {children}
     </Page>
   );

@@ -30,7 +30,9 @@ export function PageHeader({
   compact = false,
 }: PageHeaderProps) {
   return (
-    <header className={`flex items-start ${compact ? 'gap-3' : 'gap-4 sm:gap-6'}`}>
+    <header
+      className={`flex flex-col sm:flex-row sm:items-start ${compact ? 'gap-3' : 'gap-4 sm:gap-6'}`}
+    >
       <div
         id={introId}
         tabIndex={introId === undefined ? undefined : -1}
