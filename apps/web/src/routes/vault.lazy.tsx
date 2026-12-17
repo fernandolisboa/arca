@@ -125,7 +125,7 @@ function Vault() {
   if (accountId === undefined || !status.isSuccess) return <Section />;
   if (secret !== undefined) {
     return (
-      <Section lead={t('vault.kit.lead')}>
+      <Section step lead={t('vault.kit.lead')}>
         <RecoveryCodeSheet
           part="vault"
           code={secret}
@@ -151,9 +151,12 @@ function Vault() {
 function Section({
   lead,
   wide = false,
+  step = false,
   children,
 }: {
   readonly lead?: string;
+  /** A set-up, unlock or secret step: a short form under a plain title. */
+  readonly step?: boolean;
   /** The opened vault lists documents; every other step is a short form. */
   readonly wide?: boolean;
   readonly children?: ReactNode;
@@ -162,7 +165,7 @@ function Section({
   return (
     <Page
       narrow={!wide}
-      compactHeader={!wide}
+      compactHeader={step}
       title={t('vault.title')}
       lead={lead ?? t('vault.lead')}
     >
@@ -196,7 +199,7 @@ function SetUp({
   const { t } = useTranslation();
   const { waiting, failure, runForSecret } = useSecretStep(onSecret);
   return (
-    <Section>
+    <Section step>
       <p>{t('vault.setUpLead')}</p>
       <Button
         disabled={waiting}
@@ -224,7 +227,7 @@ function Locked({
   const [needed, setNeeded] = useState<SecretNeeded>();
   if (needed !== undefined) return <EnterSecret needed={needed} />;
   return (
-    <Section>
+    <Section step>
       {resealDue && <p>{t('vault.resealPending')}</p>}
       <p>{t('vault.unlockLead')}</p>
       <Button
@@ -252,7 +255,7 @@ function EnterSecret({ needed }: { readonly needed: SecretNeeded }) {
     run(() => needed.openWithSecret(secret));
   };
   return (
-    <Section>
+    <Section step>
       <p>{t('vault.secretLead')}</p>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <TextField
@@ -290,7 +293,7 @@ function NewSecret({ vault, rotationDue, onSecret }: VaultStepProps) {
     runForSecret(() => replaceVaultSecret(vaultDevice, vault));
   };
   return (
-    <Section>
+    <Section step>
       {rotationDue ? (
         <>
           <p>{t('vault.resealRotateLead')}</p>
