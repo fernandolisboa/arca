@@ -1,4 +1,4 @@
-import type { IconName, NavCurrent } from '@arca/ui';
+import type { IconName, NavCurrent, SpotName } from '@arca/ui';
 import type { FileRoutesByFullPath } from './routeTree.gen.js';
 
 /** A path the router has a screen for, so the typecheck fails on a menu entry with no page. */
@@ -16,6 +16,8 @@ export interface MenuPage {
 export interface MenuArea {
   readonly id: string;
   readonly icon: IconName;
+  /** The drawing at the top of the area's pages. */
+  readonly spot: SpotName;
   readonly pages: readonly [MenuPage, ...MenuPage[]];
 }
 
@@ -25,10 +27,11 @@ export interface MenuArea {
  * URLs never change for the menu: a page keeps the path its screen already has.
  */
 export const menuAreas = [
-  { id: 'home', icon: 'home', pages: [{ id: 'home', path: '/', icon: 'home' }] },
+  { id: 'home', icon: 'home', spot: 'ark', pages: [{ id: 'home', path: '/', icon: 'home' }] },
   {
     id: 'family',
     icon: 'family',
+    spot: 'people',
     pages: [
       { id: 'people', path: '/family', icon: 'family' },
       { id: 'brief', path: '/family/intake', icon: 'brief' },
@@ -38,6 +41,7 @@ export const menuAreas = [
   {
     id: 'destinations',
     icon: 'countries',
+    spot: 'places',
     pages: [
       { id: 'compare', path: '/compare', icon: 'countries' },
       { id: 'routes', path: '/family/results', icon: 'routes' },
@@ -46,6 +50,7 @@ export const menuAreas = [
   {
     id: 'plan',
     icon: 'plan',
+    spot: 'logbook',
     pages: [
       { id: 'familyPlan', path: '/family/plan', icon: 'plan' },
       { id: 'reports', path: '/reports', icon: 'reports', also: ['/report', '/shared-report'] },
@@ -54,7 +59,12 @@ export const menuAreas = [
       { id: 'departure', path: '/departure', icon: 'departure' },
     ],
   },
-  { id: 'vault', icon: 'vault', pages: [{ id: 'vault', path: '/vault', icon: 'vault' }] },
+  {
+    id: 'vault',
+    icon: 'vault',
+    spot: 'chest',
+    pages: [{ id: 'vault', path: '/vault', icon: 'vault' }],
+  },
 ] as const satisfies readonly MenuArea[];
 
 export type AreaId = (typeof menuAreas)[number]['id'];
@@ -112,4 +122,10 @@ export function locate(pathname: string): MenuPlace | undefined {
 export function areaCurrent(area: MenuArea, place: MenuPlace | undefined): NavCurrent {
   if (place?.area !== area.id) return false;
   return place.page === area.pages[0].id ? 'page' : 'area';
+}
+
+/** The area a path belongs to, for the top of its page; undefined outside the menu. */
+export function areaAt(pathname: string): (typeof menuAreas)[number] | undefined {
+  const place = locate(pathname);
+  return place === undefined ? undefined : menuAreas.find((area) => area.id === place.area);
 }

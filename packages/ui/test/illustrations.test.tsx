@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Spot, spotNames } from '../src/illustrations/spot.js';
 import { EmptyState } from '../src/patterns/empty-state.js';
+import { PageHeader } from '../src/patterns/page-header.js';
 
 /** The text a screen reader could reach: every text node outside tags. */
 const text = (html: string) =>
@@ -89,5 +90,55 @@ describe('EmptyState', () => {
     );
     expect(bare).toMatch(/<h3 id=/);
     expect(text(bare)).toBe('VazioNada aqui.');
+  });
+});
+
+const header = {
+  titleId: 'page-title',
+  introId: 'page-intro',
+  area: 'Plano',
+  title: 'Saída do país',
+  lead: 'O que resolver ao deixar o país.',
+  action: 'Imprimir',
+  bareId: 'settings-title',
+  bareTitle: 'Configurações',
+};
+
+describe('PageHeader', () => {
+  const full = renderToStaticMarkup(
+    <PageHeader
+      titleId={header.titleId}
+      introId={header.introId}
+      area={header.area}
+      title={header.title}
+      lead={header.lead}
+      spot="logbook"
+      actions={<button type="button">{header.action}</button>}
+    />,
+  );
+
+  it('reads the area, the title and the lead in that order, with one second-level title', () => {
+    expect(text(full)).toBe(`${header.area}${header.title}${header.lead}${header.action}`);
+    expect(full.match(/<h2 /g)).toHaveLength(1);
+    expect(full).toContain(`<h2 id="${header.titleId}"`);
+    expect(full).toContain(`<div id="${header.introId}" tabindex="-1"`);
+  });
+
+  it('sets the title at the display step from 640 px and the page-title step below', () => {
+    expect(full).toMatch(/<h2[^>]*class="[^"]*text-page-title[^"]*sm:text-display/);
+  });
+
+  it('shows the drawing only on a wide screen and moves only the drawing', () => {
+    expect(full).toMatch(/<svg[^>]*data-spot="logbook"[^>]*class="[^"]*hidden[^"]*md:block/);
+    expect(full).not.toMatch(/<(header|div|h2|p)[^>]*animate-/);
+  });
+
+  it('leaves out the area and the drawing for a page outside the areas', () => {
+    const bare = renderToStaticMarkup(
+      <PageHeader titleId={header.bareId} title={header.bareTitle} />,
+    );
+    expect(text(bare)).toBe(header.bareTitle);
+    expect(bare).not.toContain('<svg');
+    expect(bare).not.toContain('tabindex');
   });
 });

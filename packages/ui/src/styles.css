@@ -77,6 +77,8 @@
   --text-page-title--line-height: 1.2;
   --text-hero: 2.25rem;
   --text-hero--line-height: 1.15;
+  --text-display: 2.75rem;
+  --text-display--line-height: 1.08;
 
   /* The next action card's dot travelling the route; the motion axis stops it at the start. */
   --animate-route-dot: arca-route-dot 2.4s ease-in-out infinite;

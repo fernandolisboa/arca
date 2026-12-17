@@ -1,9 +1,15 @@
+import { PageHeader } from '@arca/ui';
+import { useLocation } from '@tanstack/react-router';
 import { useId, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { areaAt } from './navigation.js';
 import { pageIntroId } from './tour/tours.js';
 
 /**
- * A page with its title and lead, across the shell's full width so a wide screen lays panels side
- * by side. `narrow` keeps a centered column, for short forms such as signing in.
+ * A page with its header, across the shell's full width so a wide screen lays panels side by
+ * side. The header names the area the route belongs to and shows its drawing (spec 0006, Page
+ * header). `narrow` keeps a centered column with a plain title, for short forms such as signing
+ * in.
  */
 export function Page({
   title,
@@ -19,8 +25,45 @@ export function Page({
   readonly actions?: ReactNode;
   readonly children?: ReactNode;
 }) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
   const titleId = useId();
-  // A screen hint returns focus here when it closes, so the place is not lost.
+  const area = narrow ? undefined : areaAt(pathname);
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={`flex flex-col gap-5 ${narrow ? 'mx-auto max-w-md' : 'w-full'}`}
+    >
+      {narrow ? (
+        <NarrowIntro titleId={titleId} title={title} lead={lead} actions={actions} />
+      ) : (
+        // A screen hint returns focus to the intro when it closes, so the place is not lost.
+        <PageHeader
+          introId={pageIntroId}
+          titleId={titleId}
+          title={title}
+          lead={lead}
+          actions={actions}
+          area={area === undefined ? undefined : t(`shell.areas.${area.id}`)}
+          spot={area?.spot}
+        />
+      )}
+      {children}
+    </section>
+  );
+}
+
+function NarrowIntro({
+  titleId,
+  title,
+  lead,
+  actions,
+}: {
+  readonly titleId: string;
+  readonly title: string;
+  readonly lead: string | undefined;
+  readonly actions: ReactNode;
+}) {
   const intro = (
     <div id={pageIntroId} tabIndex={-1} className="flex flex-col gap-2 outline-none">
       <h2 id={titleId} className="font-display text-title">
@@ -29,21 +72,13 @@ export function Page({
       {lead !== undefined && <p className="max-w-prose text-muted">{lead}</p>}
     </div>
   );
-  return (
-    <section
-      aria-labelledby={titleId}
-      className={`flex flex-col gap-5 ${narrow ? 'mx-auto max-w-md' : 'w-full'}`}
-    >
-      {actions === undefined ? (
-        intro
-      ) : (
-        <div className="flex items-start justify-between gap-3">
-          {intro}
-          {actions}
-        </div>
-      )}
-      {children}
-    </section>
+  return actions === undefined ? (
+    intro
+  ) : (
+    <div className="flex items-start justify-between gap-3">
+      {intro}
+      {actions}
+    </div>
   );
 }
 

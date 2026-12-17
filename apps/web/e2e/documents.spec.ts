@@ -414,7 +414,7 @@ test('shows an illustrated empty state, still and complete with reduced motion, 
   await page.reload();
   await expect(empty).toBeVisible();
   const still = await page.evaluate(() => {
-    const section = document.querySelector('section:has(svg[data-spot])');
+    const section = document.querySelector('section:has(> svg[data-spot="documents"])');
     const parts = [section, ...(section?.querySelectorAll('svg *') ?? [])].filter(
       (part): part is Element => part !== null,
     );
