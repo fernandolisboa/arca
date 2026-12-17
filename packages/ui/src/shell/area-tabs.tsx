@@ -2,8 +2,8 @@ import { NavLink, hasPages, type NavArea, type ShellLink } from './nav.js';
 
 interface AreaTabsProps {
   readonly area: NavArea | undefined;
-  /** The accessible name of the row, such as "Páginas de Plano". */
-  readonly label: string;
+  /** The accessible name of the row from the area's name, such as "Páginas de Plano". */
+  readonly label: (area: string) => string;
   readonly link: ShellLink;
   /** Where the row shows: below 768 px, from 768 px, or both, as `display` classes. */
   readonly className: string;
@@ -19,7 +19,7 @@ export function AreaTabs({ area, label, link, className, inert }: AreaTabsProps)
   if (area === undefined || !hasPages(area)) return null;
   return (
     <nav
-      aria-label={label}
+      aria-label={label(area.label)}
       inert={inert}
       data-area-tabs=""
       className={`${className} overflow-x-auto border-b border-line bg-surface`}

@@ -36,8 +36,8 @@ export interface AppShellLabels {
   readonly expandMenu: string;
   /** The tooltip of the mark and the name. */
   readonly home: string;
-  /** The accessible name of the current area's tab row, such as "Páginas de Plano". */
-  readonly areaPages: string;
+  /** The accessible name of an area's tab row from the area's name, such as "Páginas de Plano". */
+  readonly areaPages: (area: string) => string;
 }
 
 export interface AppShellProps {

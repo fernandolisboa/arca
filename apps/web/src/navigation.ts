@@ -1,4 +1,4 @@
-import type { IconName } from '@arca/ui';
+import type { IconName, NavCurrent } from '@arca/ui';
 import type { FileRoutesByFullPath } from './routeTree.gen.js';
 
 /** A path the router has a screen for, so the typecheck fails on a menu entry with no page. */
@@ -64,11 +64,12 @@ export type PageId = (typeof menuAreas)[number]['pages'][number]['id'];
 export type ListedPageId = Exclude<PageId, AreaId>;
 type ListedPage = MenuPage & { readonly id: ListedPageId };
 
-const areaIds: ReadonlySet<string> = new Set(menuAreas.map((area) => area.id));
-const isListed = (page: MenuPage): page is ListedPage => !areaIds.has(page.id);
-
+/**
+ * The pages an area with more than one lists. Their ids never repeat an area's id (a test holds
+ * that), which is what lets their labels sit in `shell.pages`.
+ */
 export function listedPages(area: MenuArea): readonly ListedPage[] {
-  return area.pages.length > 1 ? area.pages.filter(isListed) : [];
+  return area.pages.length > 1 ? (area.pages as readonly ListedPage[]) : [];
 }
 
 export interface MenuPlace {
@@ -77,7 +78,7 @@ export interface MenuPlace {
 }
 
 /** Whether `path` covers `pathname`: the path itself or anything below it; the home only itself. */
-function covers(path: string, pathname: string): boolean {
+export function covers(path: string, pathname: string): boolean {
   if (path === '/') return pathname === '/';
   return pathname === path || pathname.startsWith(`${path}/`);
 }
@@ -102,4 +103,13 @@ export function locate(pathname: string): MenuPlace | undefined {
     }
   }
   return best === undefined ? undefined : { area: best.area, page: best.page };
+}
+
+/**
+ * Where an area's link stands to the page on screen: it leads to the area's first page, so it is
+ * that page there, and the current area on its other pages.
+ */
+export function areaCurrent(area: MenuArea, place: MenuPlace | undefined): NavCurrent {
+  if (place?.area !== area.id) return false;
+  return place.page === area.pages[0].id ? 'page' : 'area';
 }

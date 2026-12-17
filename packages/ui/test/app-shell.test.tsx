@@ -66,7 +66,7 @@ const text = {
     collapseMenu: 'Recolher menu',
     expandMenu: 'Expandir menu',
     home: 'Página inicial',
-    areaPages: 'Páginas de Plano',
+    areaPages: (area: string) => `Páginas de ${area}`,
   },
 };
 

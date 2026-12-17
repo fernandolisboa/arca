@@ -137,7 +137,7 @@ for (const [width, baseLayouts] of sizes) {
   });
 }
 
-/** Pages that no other page of their area leads to from the menu before ADR-0047. */
+/** The pages the flat menu left out, which the five areas bring in (ADR-0047). */
 const journeyPages = [
   { area: 'Família', page: 'Questionário', path: '/family/questions' },
   { area: 'Destinos', page: 'Rotas', path: '/family/results' },

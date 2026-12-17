@@ -11,24 +11,18 @@ import { Link, Outlet, createRootRoute, useLocation } from '@tanstack/react-rout
 import { useTranslation } from 'react-i18next';
 import { sessionQuery } from '../api.js';
 import { appearance, useAppearance } from '../appearance/store.js';
-import { listedPages, locate, menuAreas, type MenuPlace } from '../navigation.js';
+import { areaCurrent, covers, listedPages, locate, menuAreas } from '../navigation.js';
 import { TourGuide } from '../tour/guide.js';
 
 export const Route = createRootRoute({ component: Root });
 
 const homePath = '/';
-/** Outside the five areas, where they were before them: an admin's Regras after the areas. */
-const rulesPage = { id: 'knowledge', to: '/knowledge', icon: 'knowledge' } as const;
-const settingsPage = { id: 'settings', to: '/settings', icon: 'settings' } as const;
+/** Outside the five areas: an admin's Regras follows them (ADR-0047). */
+const rulesPage = { id: 'knowledge', href: '/knowledge', icon: 'knowledge' } as const;
+const settingsPage = { id: 'settings', href: '/settings', icon: 'settings' } as const;
 
 const isAt = (path: string, pathname: string): NavCurrent =>
-  pathname === path || pathname.startsWith(`${path}/`) ? 'page' : false;
-
-/** An area's link leads to its first page, so it is that page when the person is there. */
-function areaCurrent(area: (typeof menuAreas)[number], place: MenuPlace | undefined): NavCurrent {
-  if (place?.area !== area.id) return false;
-  return place.page === area.pages[0].id ? 'page' : 'area';
-}
+  covers(path, pathname) ? 'page' : false;
 
 function ShellLink({ href, ...props }: ShellLinkProps) {
   return <Link to={href} activeOptions={{ exact: true }} {...props} />;
@@ -62,12 +56,11 @@ function Root() {
       id: rulesPage.id,
       label: t('shell.nav.knowledge'),
       icon: rulesPage.icon,
-      href: rulesPage.to,
-      current: isAt(rulesPage.to, pathname),
+      href: rulesPage.href,
+      current: isAt(rulesPage.href, pathname),
       pages: [],
     });
   }
-  const currentArea = areas.find((area) => area.current !== false);
 
   function onDockEdgeChange(dockEdge: DockEdge) {
     appearance.set('dockEdge', dockEdge);
@@ -88,8 +81,8 @@ function Root() {
           id: settingsPage.id,
           label: t('shell.nav.settings'),
           icon: settingsPage.icon,
-          href: settingsPage.to,
-          current: isAt(settingsPage.to, pathname),
+          href: settingsPage.href,
+          current: isAt(settingsPage.href, pathname),
         }}
         layout={{
           wide: resolved.navWide,
@@ -109,7 +102,7 @@ function Root() {
           collapseMenu: t('shell.collapseMenu'),
           expandMenu: t('shell.expandMenu'),
           home: t('shell.home'),
-          areaPages: t('shell.areaPages', { area: currentArea?.label ?? '' }),
+          areaPages: (area) => t('shell.areaPages', { area }),
         }}
         link={ShellLink}
       >

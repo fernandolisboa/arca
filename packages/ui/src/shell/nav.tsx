@@ -77,7 +77,7 @@ const places = ['bar', 'side', 'dock', 'floating-dock', 'menu', 'tabs'] as const
 
 export type NavPlace = (typeof places)[number];
 
-export const navLinkId = (place: NavPlace, itemId: string) => `nav-${place}-${itemId}`;
+const navLinkId = (place: NavPlace, itemId: string) => `nav-${place}-${itemId}`;
 
 export const menuToggleId = 'nav-menu-toggle';
 
@@ -119,7 +119,7 @@ const tabTone = (current: NavCurrent) =>
     ? 'border-transparent text-muted hover:text-ink'
     : 'border-primary font-medium text-primary';
 
-export function ariaCurrent(current: NavCurrent): { 'aria-current'?: 'page' | 'true' } {
+function ariaCurrent(current: NavCurrent): { 'aria-current'?: 'page' | 'true' } {
   if (current === false) return {};
   return { 'aria-current': current === 'page' ? 'page' : 'true' };
 }

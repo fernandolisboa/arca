@@ -1,6 +1,6 @@
 import { createI18n } from '@arca/i18n';
 import { describe, expect, it } from 'vitest';
-import { listedPages, locate, menuAreas, type MenuPage } from '../src/navigation.js';
+import { areaCurrent, listedPages, locate, menuAreas, type MenuPage } from '../src/navigation.js';
 
 describe('locate', () => {
   it.each([
@@ -69,6 +69,15 @@ describe('menuAreas', () => {
     expect(new Set(pages.map((page) => page.path)).size).toBe(pages.length);
   });
 
+  it('never repeats an area id as a page id of an area with more than one page', () => {
+    const areaIds = menuAreas.map((area) => area.id);
+    const listed = menuAreas.flatMap((area) => listedPages(area).map((page) => page.id));
+    expect(listed.filter((id) => (areaIds as readonly string[]).includes(id))).toEqual([]);
+    for (const area of menuAreas) {
+      expect(listedPages(area)).toHaveLength(area.pages.length > 1 ? area.pages.length : 0);
+    }
+  });
+
   it('has a pt-BR label for every area and every page of an area with more than one', async () => {
     const i18n = await createI18n();
     const keys = menuAreas.flatMap((area) => [
@@ -76,5 +85,22 @@ describe('menuAreas', () => {
       ...listedPages(area).map((page) => `shell.pages.${page.id}`),
     ]);
     expect(keys.filter((key) => !i18n.exists(key))).toEqual([]);
+  });
+});
+
+describe('areaCurrent', () => {
+  it.each([
+    ['/family/plan', 'plan', 'page'],
+    ['/reports', 'plan', 'area'],
+    ['/report', 'plan', 'area'],
+    ['/family', 'family', 'page'],
+    ['/family/questions', 'family', 'area'],
+    ['/family/plan', 'family', false],
+    ['/', 'home', 'page'],
+    ['/settings', 'home', false],
+    ['/family/results', 'destinations', 'area'],
+  ] as const)('on %s marks %s as %s', (path, id, current) => {
+    const area = menuAreas.find((candidate) => candidate.id === id);
+    expect(area === undefined ? 'missing' : areaCurrent(area, locate(path))).toBe(current);
   });
 });
