@@ -9,6 +9,7 @@ import {
 } from '@arca/api-contract/client';
 import {
   Button,
+  EmptyState,
   ProgressBar,
   StatusChip,
   Tabs,
@@ -91,8 +92,24 @@ function Documents() {
       </Page>
     );
   }
+  if (route === '' || person === '') {
+    return (
+      <Page title={title}>
+        <EmptyState
+          spot="documents"
+          title={t('checklist.noRouteTitle')}
+          body={t('checklist.noRoute')}
+          action={
+            <Link to="/family/results" className={buttonClass()}>
+              {t('checklist.toRoutes')}
+            </Link>
+          }
+        />
+      </Page>
+    );
+  }
   const status = checklist.error instanceof ApiError ? checklist.error.status : undefined;
-  if (route === '' || person === '' || status === 404 || status === 400) {
+  if (status === 404 || status === 400) {
     return (
       <Page narrow title={title}>
         <p>{t('checklist.missing')}</p>

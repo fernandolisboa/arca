@@ -29,6 +29,20 @@
   --color-danger-bg: var(--arca-danger-bg);
   --color-danger-ink: var(--arca-danger-ink);
 
+  /* The illustration set and the area accents (spec 0006, Illustrations): decoration only. */
+  --color-il-line: var(--arca-il-line);
+  --color-il-wood-dark: var(--arca-il-wood-dark);
+  --color-il-wood: var(--arca-il-wood);
+  --color-il-wood-light: var(--arca-il-wood-light);
+  --color-il-sea: var(--arca-il-sea);
+  --color-il-sky: var(--arca-il-sky);
+  --color-il-light: var(--arca-il-light);
+  --color-il-paper: var(--arca-il-paper);
+  --color-area-family: var(--arca-area-family);
+  --color-area-destinations: var(--arca-area-destinations);
+  --color-area-plan: var(--arca-area-plan);
+  --color-area-vault: var(--arca-area-vault);
+
   --font-sans: var(--arca-font-body);
 
   --radius-card: var(--arca-radius-card);
@@ -73,6 +87,48 @@
   /* A running stage's dot breathes, and a row that just arrived settles in (spec 0006, Motion). */
   --animate-stage-pulse: arca-stage-pulse calc(var(--arca-duration-slow) * 3) ease-in-out infinite;
   --animate-row-land: arca-row-land var(--arca-duration-base) var(--arca-ease-out) both;
+
+  /*
+   * The illustrations' movement (spec 0006, Illustrations), on transform and opacity only. Each
+   * one rests at its visible state, so when the motion rule zeroes it the picture stays complete:
+   * entrances hold their last frame, and a loop's last frame is its first. Rise and stamp play
+   * once; bob and drift are the idle loops of the home scenes.
+   */
+  --animate-rise: arca-rise var(--arca-duration-slow) var(--arca-ease-out) both;
+  --animate-stamp: arca-stamp var(--arca-duration-slow) var(--arca-duration-slow)
+    cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  --animate-bob: arca-bob 5s ease-in-out infinite;
+  --animate-drift: arca-drift 9s linear infinite;
+
+  @keyframes arca-rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+
+  @keyframes arca-stamp {
+    from {
+      opacity: 0;
+      transform: scale(1.8) rotate(-18deg);
+    }
+  }
+
+  @keyframes arca-bob {
+    25% {
+      transform: translateY(-3%) rotate(-1.5deg);
+    }
+    75% {
+      transform: translateY(1%) rotate(1.5deg);
+    }
+  }
+
+  /* Waves and clouds sway sideways and come back, so the loop needs no seamless tile. */
+  @keyframes arca-drift {
+    50% {
+      transform: translateX(-3%);
+    }
+  }
 
   @keyframes arca-stage-pulse {
     50% {

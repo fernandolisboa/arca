@@ -56,7 +56,7 @@ export const reports = {
   deleteFailure: 'Não deu para excluir agora. Tente de novo.',
   emptyTitle: 'Nenhum relatório ainda',
   emptyBody:
-    'O relatório junta o relato da família, as respostas do questionário e as regras conferidas num plano com estratégias, prós e contras. Comece pelo relato: quanto mais ele conta, melhor o relatório.',
+    'Comece pelo relato da família: é dele que o Arca tira o plano, com estratégias, prós e contras.',
   toBrief: 'Abrir o relato da família',
   newTitle: 'Novo relatório',
   newLead:

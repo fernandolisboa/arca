@@ -374,3 +374,56 @@ test('marks an item, links a vault document and finds it under the route’s cou
   ).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('shows an illustrated empty state, still and complete with reduced motion, when no route is chosen (spec #605)', async ({
+  page,
+}, testInfo) => {
+  const problems = watchProblems(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await signedIn(page);
+  await family(page);
+  await page.goto(`${databaseServer.origin}/family/documents`);
+
+  const empty = page.getByRole('region', { name: 'Escolha uma rota primeiro' });
+  await expect(empty).toBeVisible();
+  await expect(empty.getByRole('link', { name: 'Ver as rotas da família' })).toBeVisible();
+  // The drawing is decoration: hidden from screen readers, never a tab stop.
+  const drawing = empty.locator('svg[data-spot="documents"]');
+  await expect(drawing).toHaveAttribute('aria-hidden', 'true');
+  await expect(drawing).toHaveAttribute('focusable', 'false');
+  expect(await empty.getByRole('img').count()).toBe(0);
+  if (testInfo.project.name !== 'phone') {
+    // On a wide screen the drawing sits beside the words, not above them.
+    const [art, title] = await Promise.all([
+      drawing.boundingBox(),
+      empty.getByRole('heading').boundingBox(),
+    ]);
+    expect((art?.x ?? 0) + (art?.width ?? 0)).toBeLessThanOrEqual(title?.x ?? 0);
+  }
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  expect(violations.map(({ id: rule, nodes }) => [rule, nodes.map((node) => node.target)])).toEqual(
+    [],
+  );
+
+  // With reduced motion asked for (the motion setting shares its rule), nothing runs and every
+  // part of the drawing shows at its resting place from the first frame.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(empty).toBeVisible();
+  const still = await page.evaluate(() => {
+    const section = document.querySelector('section:has(svg[data-spot])');
+    const parts = [section, ...(section?.querySelectorAll('svg *') ?? [])].filter(
+      (part): part is Element => part !== null,
+    );
+    return {
+      running: document.getAnimations().filter((animation) => animation.playState === 'running')
+        .length,
+      hidden: parts.filter((part) => Number(getComputedStyle(part).opacity) < 1).length,
+    };
+  });
+  expect(still).toEqual({ running: 0, hidden: 0 });
+  expect(problems).toEqual([]);
+});

@@ -96,7 +96,7 @@ test('keeps documents encrypted on the server, and changes one only after a vaul
   await signIn(page, email);
   await openVaultPage(page);
   await setUp(page);
-  await expect(page.getByText(/^Ainda não há documentos no cofre\./)).toBeVisible();
+  await expect(page.getByText('O cofre está vazio')).toBeVisible();
 
   const fileName = 'certidao-exemplo.txt';
   const contents = 'synthetic birth certificate';
@@ -156,7 +156,7 @@ test('keeps documents encrypted on the server, and changes one only after a vaul
 
   await documents.getByRole('button', { name: 'Apagar' }).click();
   await expect(page.getByText('Documento apagado.')).toBeVisible();
-  await expect(page.getByText(/^Ainda não há documentos no cofre\./)).toBeVisible();
+  await expect(page.getByText('O cofre está vazio')).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -302,7 +302,7 @@ test('shares a document with a linked account and takes the access back', async 
 
   await relativePage.reload();
   await relativePage.getByRole('button', { name: 'Abrir o cofre' }).click();
-  await expect(relativePage.getByText(/^Ainda não há documentos no cofre\./)).toBeVisible();
+  await expect(relativePage.getByText('O cofre está vazio')).toBeVisible();
   await relativeContext.close();
   expect(problems).toEqual([]);
 });
@@ -372,7 +372,7 @@ test('never encrypts to a recipient the server added, and asks before using a re
   await expect(page.getByText('Compartilhamento salvo.')).toBeVisible();
   await relativePage.reload();
   await relativePage.getByRole('button', { name: 'Abrir o cofre' }).click();
-  await expect(relativePage.getByText(/^Ainda não há documentos no cofre\./)).toBeVisible();
+  await expect(relativePage.getByText('O cofre está vazio')).toBeVisible();
 
   // A restored older list waits for the owner, who sees what it shares first.
   const highest = (await sharingStateOf(owner.userId)).version;

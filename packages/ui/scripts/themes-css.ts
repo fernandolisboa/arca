@@ -2,13 +2,16 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   type FontRole,
-  type Palette,
+  type IllustrationPalette,
   type ResolvedMode,
   type ThemeId,
   axes,
   fontFaces,
   fontPairs,
   highContrast,
+  illustrationHighContrast,
+  illustrations,
+  illustrationWithHighContrast,
   mark,
   motion,
   palettes,
@@ -38,18 +41,42 @@ function prefixed(values: Readonly<Record<string, string>>, group = ''): Record<
   );
 }
 
-function paletteDeclarations(palette: Palette, mode: ResolvedMode): Declarations {
+/** The drawings' tokens: `--arca-il-*`, and the area accents as `--arca-area-*`. */
+function illustrationDeclarations(illustration: IllustrationPalette): Declarations {
+  const { areaFamily, areaDestinations, areaPlan, areaVault, ...drawing } = illustration;
+  return {
+    ...prefixed({ ...drawing }, 'il-'),
+    ...prefixed({ areaFamily, areaDestinations, areaPlan, areaVault }),
+  };
+}
+
+function paletteDeclarations(theme: ThemeId, mode: ResolvedMode): Declarations {
   return {
     'color-scheme': mode,
-    ...prefixed({ ...palette }),
+    ...prefixed({ ...palettes[theme][mode] }),
     ...prefixed({ ...mark[mode] }, 'mark-'),
+    ...illustrationDeclarations(illustrations[theme][mode]),
   };
 }
 
 function highContrastDeclarations(theme: ThemeId, mode: ResolvedMode): Declarations {
   const palette = withHighContrast(palettes[theme][mode], highContrast[theme][mode]);
   const { muted, line, second, primary, accent, okInk, warnInk, dangerInk } = palette;
-  return prefixed({ muted, line, second, primary, accent, okInk, warnInk, dangerInk });
+  const { line: ilLine, ...areas } = illustrationHighContrastFor(theme, mode, palette.ink);
+  return {
+    ...prefixed({ muted, line, second, primary, accent, okInk, warnInk, dangerInk }),
+    ...prefixed({ line: ilLine }, 'il-'),
+    ...prefixed(areas),
+  };
+}
+
+function illustrationHighContrastFor(theme: ThemeId, mode: ResolvedMode, ink: string) {
+  const { line, areaFamily, areaDestinations, areaPlan, areaVault } = illustrationWithHighContrast(
+    illustrations[theme][mode],
+    illustrationHighContrast[theme][mode],
+    ink,
+  );
+  return { line, areaFamily, areaDestinations, areaPlan, areaVault };
 }
 
 const stack = (role: FontRole) => `'${role.family}', ${role.fallback}`;
@@ -140,7 +167,7 @@ export function renderThemesCss(): string {
     '/* Generated from packages/ui/src/theme by `pnpm --filter @arca/ui themes`. Do not edit. */',
     ...fontFaceRules(),
     block(':root', {
-      ...paletteDeclarations(palettes[defaults.theme][defaults.mode], defaults.mode),
+      ...paletteDeclarations(defaults.theme, defaults.mode),
       ...fontDeclarations(defaults.font),
       ...prefixed({ ...radii[defaults.corners] }, 'radius-'),
       ...prefixed({ ...shadows }, 'shadow-'),
@@ -149,8 +176,8 @@ export function renderThemesCss(): string {
   ];
 
   for (const theme of axes.theme.values) {
-    const light = paletteDeclarations(palettes[theme].light, 'light');
-    const dark = paletteDeclarations(palettes[theme].dark, 'dark');
+    const light = paletteDeclarations(theme, 'light');
+    const dark = paletteDeclarations(theme, 'dark');
     const on = (mode: string) => `${attr('theme', theme)}${attr('mode', mode)}`;
     const high = attr('contrast', 'high');
     parts.push(

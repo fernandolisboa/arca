@@ -1,5 +1,5 @@
 import { ApiError, documentQuota, maxDocumentBytes } from '@arca/api-contract/client';
-import { Button } from '@arca/ui';
+import { Button, EmptyState } from '@arca/ui';
 import { WrongRecoverySecret } from '@arca/vault';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
@@ -360,7 +360,26 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
           </Button>
         </div>
       )}
-      {documents.isSuccess && (
+      {documents.isSuccess && opened.length === 0 && (
+        <div className="w-full">
+          <EmptyState
+            spot="chest"
+            headingLevel={4}
+            title={t('vault.documents.emptyTitle')}
+            body={t('vault.documents.empty')}
+            action={
+              filePicking === undefined ? (
+                <p className="text-muted">{t('vault.documents.cannotPick')}</p>
+              ) : (
+                <Button disabled={waiting} aria-busy={waiting} onClick={add}>
+                  {t('vault.documents.add')}
+                </Button>
+              )
+            }
+          />
+        </div>
+      )}
+      {documents.isSuccess && opened.length > 0 && (
         <div className="grid w-full grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
           <CountryRail
             shelves={shelves}
@@ -431,11 +450,9 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
             {shown.length === 0 ? (
               <p className="text-muted">
                 {t(
-                  country !== undefined
-                    ? 'vault.documents.countries.emptyCountry'
-                    : view === unfiledDocuments
-                      ? 'vault.documents.countries.emptyUnfiled'
-                      : 'vault.documents.empty',
+                  country === undefined
+                    ? 'vault.documents.countries.emptyUnfiled'
+                    : 'vault.documents.countries.emptyCountry',
                 )}
               </p>
             ) : (

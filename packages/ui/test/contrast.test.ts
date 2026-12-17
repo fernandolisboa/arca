@@ -3,6 +3,9 @@ import {
   type Palette,
   axes,
   highContrast,
+  illustrationHighContrast,
+  illustrations,
+  illustrationWithHighContrast,
   palettes,
   withHighContrast,
 } from '../src/theme/index.js';
@@ -127,6 +130,36 @@ describe.each(cases)('$theme $mode', ({ theme, mode }) => {
   it.each(cuePairs)('%s on %s reaches 3:1 with high contrast', (foreground, background) => {
     expect(contrast(high[foreground], high[background])).toBeGreaterThanOrEqual(3);
   });
+});
+
+const areaAccents = ['areaFamily', 'areaDestinations', 'areaPlan', 'areaVault'] as const;
+const grounds = ['bg', 'surface'] as const;
+
+describe.each(cases)('$theme $mode drawings', ({ theme, mode }) => {
+  const palette = palettes[theme][mode];
+  const high = withHighContrast(palette, highContrast[theme][mode]);
+  const drawing = illustrations[theme][mode];
+  const highDrawing = illustrationWithHighContrast(
+    drawing,
+    illustrationHighContrast[theme][mode],
+    high.ink,
+  );
+
+  it.each(grounds)('outline and area accents reach 3:1 on %s', (ground) => {
+    for (const key of ['line', ...areaAccents] as const) {
+      expect(contrast(drawing[key], palette[ground]), key).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it.each(grounds)(
+    'with high contrast, the outline reaches 7:1 and accents 4.5:1 on %s',
+    (ground) => {
+      expect(contrast(highDrawing.line, high[ground])).toBeGreaterThanOrEqual(7);
+      for (const key of areaAccents) {
+        expect(contrast(highDrawing[key], high[ground]), key).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 });
 
 describe('mix()', () => {

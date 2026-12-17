@@ -311,6 +311,18 @@
   --arca-mark-roof: #5B4033;
   --arca-mark-ramp: #AD7853;
   --arca-mark-windows: #F1DCA9;
+  --arca-il-wood-dark: #5B4033;
+  --arca-il-wood: #805840;
+  --arca-il-wood-light: #AE8546;
+  --arca-il-line: #5C5959;
+  --arca-il-sea: #A3C6C8;
+  --arca-il-sky: #F5F4F3;
+  --arca-il-light: #E9A23B;
+  --arca-il-paper: #FFFDF8;
+  --arca-area-family: #C7623A;
+  --arca-area-destinations: #2F7A86;
+  --arca-area-plan: #945424;
+  --arca-area-vault: #6B5B95;
   --arca-font-display: 'Inter', sans-serif;
   --arca-font-display-weight: 700;
   --arca-font-body: 'Inter', sans-serif;
@@ -355,6 +367,18 @@
   --arca-mark-roof: #5B4033;
   --arca-mark-ramp: #AD7853;
   --arca-mark-windows: #F1DCA9;
+  --arca-il-wood-dark: #5B4033;
+  --arca-il-wood: #805840;
+  --arca-il-wood-light: #AE8546;
+  --arca-il-line: #5C5959;
+  --arca-il-sea: #A3C6C8;
+  --arca-il-sky: #F5F4F3;
+  --arca-il-light: #E9A23B;
+  --arca-il-paper: #FFFDF8;
+  --arca-area-family: #C7623A;
+  --arca-area-destinations: #2F7A86;
+  --arca-area-plan: #945424;
+  --arca-area-vault: #6B5B95;
 }
 
 [data-theme="paper"][data-mode="dark"] {
@@ -382,6 +406,18 @@
   --arca-mark-roof: #C7845F;
   --arca-mark-ramp: #C59770;
   --arca-mark-windows: #F5E2B8;
+  --arca-il-wood-dark: #A67C63;
+  --arca-il-wood: #C59770;
+  --arca-il-wood-light: #E9CB88;
+  --arca-il-line: #B5AFA9;
+  --arca-il-sea: #2A6875;
+  --arca-il-sky: #24221F;
+  --arca-il-light: #F2B866;
+  --arca-il-paper: #3A3632;
+  --arca-area-family: #E58A60;
+  --arca-area-destinations: #6CC0D0;
+  --arca-area-plan: #F2B866;
+  --arca-area-vault: #B9A6E8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -410,6 +446,18 @@
     --arca-mark-roof: #C7845F;
     --arca-mark-ramp: #C59770;
     --arca-mark-windows: #F5E2B8;
+    --arca-il-wood-dark: #A67C63;
+    --arca-il-wood: #C59770;
+    --arca-il-wood-light: #E9CB88;
+    --arca-il-line: #B5AFA9;
+    --arca-il-sea: #2A6875;
+    --arca-il-sky: #24221F;
+    --arca-il-light: #F2B866;
+    --arca-il-paper: #3A3632;
+    --arca-area-family: #E58A60;
+    --arca-area-destinations: #6CC0D0;
+    --arca-area-plan: #F2B866;
+    --arca-area-vault: #B9A6E8;
   }
 }
 
@@ -423,6 +471,11 @@
   --arca-ok-ink: #14532D;
   --arca-warn-ink: #7A4419;
   --arca-danger-ink: #961819;
+  --arca-il-line: #1A1A1D;
+  --arca-area-family: #A8461F;
+  --arca-area-destinations: #2F7A86;
+  --arca-area-plan: #945424;
+  --arca-area-vault: #6B5B95;
 }
 
 [data-theme="paper"][data-mode="dark"][data-contrast="high"] {
@@ -434,6 +487,11 @@
   --arca-ok-ink: #86EFAC;
   --arca-warn-ink: #F2C47E;
   --arca-danger-ink: #FFB4A8;
+  --arca-il-line: #F3F1EE;
+  --arca-area-family: #E58A60;
+  --arca-area-destinations: #6CC0D0;
+  --arca-area-plan: #F2B866;
+  --arca-area-vault: #B9A6E8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -446,6 +504,11 @@
     --arca-ok-ink: #86EFAC;
     --arca-warn-ink: #F2C47E;
     --arca-danger-ink: #FFB4A8;
+    --arca-il-line: #F3F1EE;
+    --arca-area-family: #E58A60;
+    --arca-area-destinations: #6CC0D0;
+    --arca-area-plan: #F2B866;
+    --arca-area-vault: #B9A6E8;
   }
 }
 
@@ -475,6 +538,18 @@
   --arca-mark-roof: #5B4033;
   --arca-mark-ramp: #AD7853;
   --arca-mark-windows: #F1DCA9;
+  --arca-il-wood-dark: #5B4033;
+  --arca-il-wood: #805840;
+  --arca-il-wood-light: #AE8546;
+  --arca-il-line: #6B5F55;
+  --arca-il-sea: #A9CBC6;
+  --arca-il-sky: #F1E8DA;
+  --arca-il-light: #E9A23B;
+  --arca-il-paper: #FFFDF8;
+  --arca-area-family: #C7623A;
+  --arca-area-destinations: #3F8A8C;
+  --arca-area-plan: #A8461F;
+  --arca-area-vault: #805840;
 }
 
 [data-theme="notebook"][data-mode="dark"] {
@@ -502,6 +577,18 @@
   --arca-mark-roof: #C7845F;
   --arca-mark-ramp: #C59770;
   --arca-mark-windows: #F5E2B8;
+  --arca-il-wood-dark: #A67C63;
+  --arca-il-wood: #C59770;
+  --arca-il-wood-light: #E9CB88;
+  --arca-il-line: #C2B6A8;
+  --arca-il-sea: #2A6875;
+  --arca-il-sky: #352D27;
+  --arca-il-light: #E9A23B;
+  --arca-il-paper: #4A3F37;
+  --arca-area-family: #E58A60;
+  --arca-area-destinations: #7FC4C0;
+  --arca-area-plan: #F4BE9F;
+  --arca-area-vault: #C59770;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -530,6 +617,18 @@
     --arca-mark-roof: #C7845F;
     --arca-mark-ramp: #C59770;
     --arca-mark-windows: #F5E2B8;
+    --arca-il-wood-dark: #A67C63;
+    --arca-il-wood: #C59770;
+    --arca-il-wood-light: #E9CB88;
+    --arca-il-line: #C2B6A8;
+    --arca-il-sea: #2A6875;
+    --arca-il-sky: #352D27;
+    --arca-il-light: #E9A23B;
+    --arca-il-paper: #4A3F37;
+    --arca-area-family: #E58A60;
+    --arca-area-destinations: #7FC4C0;
+    --arca-area-plan: #F4BE9F;
+    --arca-area-vault: #C59770;
   }
 }
 
@@ -543,6 +642,11 @@
   --arca-ok-ink: #34491F;
   --arca-warn-ink: #7B3113;
   --arca-danger-ink: #961819;
+  --arca-il-line: #2B2622;
+  --arca-area-family: #A8461F;
+  --arca-area-destinations: #2E6E70;
+  --arca-area-plan: #A8461F;
+  --arca-area-vault: #805840;
 }
 
 [data-theme="notebook"][data-mode="dark"][data-contrast="high"] {
@@ -554,6 +658,11 @@
   --arca-ok-ink: #BFD8A5;
   --arca-warn-ink: #F4BE9F;
   --arca-danger-ink: #FFB4A8;
+  --arca-il-line: #F3EDE4;
+  --arca-area-family: #E58A60;
+  --arca-area-destinations: #7FC4C0;
+  --arca-area-plan: #F4BE9F;
+  --arca-area-vault: #C59770;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -566,6 +675,11 @@
     --arca-ok-ink: #BFD8A5;
     --arca-warn-ink: #F4BE9F;
     --arca-danger-ink: #FFB4A8;
+    --arca-il-line: #F3EDE4;
+    --arca-area-family: #E58A60;
+    --arca-area-destinations: #7FC4C0;
+    --arca-area-plan: #F4BE9F;
+    --arca-area-vault: #C59770;
   }
 }
 
@@ -595,6 +709,18 @@
   --arca-mark-roof: #5B4033;
   --arca-mark-ramp: #AD7853;
   --arca-mark-windows: #F1DCA9;
+  --arca-il-wood-dark: #5B4033;
+  --arca-il-wood: #805840;
+  --arca-il-wood-light: #AE8546;
+  --arca-il-line: #4A5F65;
+  --arca-il-sea: #7FB0AE;
+  --arca-il-sky: #E6EDEE;
+  --arca-il-light: #E9CB88;
+  --arca-il-paper: #FFFFFF;
+  --arca-area-family: #C7623A;
+  --arca-area-destinations: #1D5B69;
+  --arca-area-plan: #8A6D1F;
+  --arca-area-vault: #5E4B8B;
 }
 
 [data-theme="serene"][data-mode="dark"] {
@@ -622,6 +748,18 @@
   --arca-mark-roof: #C7845F;
   --arca-mark-ramp: #C59770;
   --arca-mark-windows: #F5E2B8;
+  --arca-il-wood-dark: #A67C63;
+  --arca-il-wood: #C59770;
+  --arca-il-wood-light: #E9CB88;
+  --arca-il-line: #A3B6BA;
+  --arca-il-sea: #1D5B69;
+  --arca-il-sky: #1D3338;
+  --arca-il-light: #E9CB88;
+  --arca-il-paper: #2A4247;
+  --arca-area-family: #F0A07A;
+  --arca-area-destinations: #6CC0D0;
+  --arca-area-plan: #E9CB88;
+  --arca-area-vault: #B9A6E8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -650,6 +788,18 @@
     --arca-mark-roof: #C7845F;
     --arca-mark-ramp: #C59770;
     --arca-mark-windows: #F5E2B8;
+    --arca-il-wood-dark: #A67C63;
+    --arca-il-wood: #C59770;
+    --arca-il-wood-light: #E9CB88;
+    --arca-il-line: #A3B6BA;
+    --arca-il-sea: #1D5B69;
+    --arca-il-sky: #1D3338;
+    --arca-il-light: #E9CB88;
+    --arca-il-paper: #2A4247;
+    --arca-area-family: #F0A07A;
+    --arca-area-destinations: #6CC0D0;
+    --arca-area-plan: #E9CB88;
+    --arca-area-vault: #B9A6E8;
   }
 }
 
@@ -663,6 +813,11 @@
   --arca-ok-ink: #125A34;
   --arca-warn-ink: #6B4A00;
   --arca-danger-ink: #961819;
+  --arca-il-line: #14262B;
+  --arca-area-family: #A8461F;
+  --arca-area-destinations: #1D5B69;
+  --arca-area-plan: #8A6D1F;
+  --arca-area-vault: #5E4B8B;
 }
 
 [data-theme="serene"][data-mode="dark"][data-contrast="high"] {
@@ -674,6 +829,11 @@
   --arca-ok-ink: #A6E2C1;
   --arca-warn-ink: #F5D58A;
   --arca-danger-ink: #FFB4A8;
+  --arca-il-line: #E8F0F1;
+  --arca-area-family: #F0A07A;
+  --arca-area-destinations: #6CC0D0;
+  --arca-area-plan: #E9CB88;
+  --arca-area-vault: #B9A6E8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -686,6 +846,11 @@
     --arca-ok-ink: #A6E2C1;
     --arca-warn-ink: #F5D58A;
     --arca-danger-ink: #FFB4A8;
+    --arca-il-line: #E8F0F1;
+    --arca-area-family: #F0A07A;
+    --arca-area-destinations: #6CC0D0;
+    --arca-area-plan: #E9CB88;
+    --arca-area-vault: #B9A6E8;
   }
 }
 
@@ -715,6 +880,18 @@
   --arca-mark-roof: #5B4033;
   --arca-mark-ramp: #AD7853;
   --arca-mark-windows: #F1DCA9;
+  --arca-il-wood-dark: #5B4033;
+  --arca-il-wood: #805840;
+  --arca-il-wood-light: #AE8546;
+  --arca-il-line: #5A6470;
+  --arca-il-sea: #9DC3E6;
+  --arca-il-sky: #E9ECF1;
+  --arca-il-light: #F2B33D;
+  --arca-il-paper: #FFFFFF;
+  --arca-area-family: #C2410C;
+  --arca-area-destinations: #0F766E;
+  --arca-area-plan: #2457D6;
+  --arca-area-vault: #7C3AED;
 }
 
 [data-theme="panel"][data-mode="dark"] {
@@ -742,6 +919,18 @@
   --arca-mark-roof: #C7845F;
   --arca-mark-ramp: #C59770;
   --arca-mark-windows: #F5E2B8;
+  --arca-il-wood-dark: #A67C63;
+  --arca-il-wood: #C59770;
+  --arca-il-wood-light: #E9CB88;
+  --arca-il-line: #9AA4B0;
+  --arca-il-sea: #2C4F7A;
+  --arca-il-sky: #222831;
+  --arca-il-light: #F2B33D;
+  --arca-il-paper: #2C323A;
+  --arca-area-family: #FB923C;
+  --arca-area-destinations: #5EEAD4;
+  --arca-area-plan: #7AA2FF;
+  --arca-area-vault: #C4B5FD;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -770,6 +959,18 @@
     --arca-mark-roof: #C7845F;
     --arca-mark-ramp: #C59770;
     --arca-mark-windows: #F5E2B8;
+    --arca-il-wood-dark: #A67C63;
+    --arca-il-wood: #C59770;
+    --arca-il-wood-light: #E9CB88;
+    --arca-il-line: #9AA4B0;
+    --arca-il-sea: #2C4F7A;
+    --arca-il-sky: #222831;
+    --arca-il-light: #F2B33D;
+    --arca-il-paper: #2C323A;
+    --arca-area-family: #FB923C;
+    --arca-area-destinations: #5EEAD4;
+    --arca-area-plan: #7AA2FF;
+    --arca-area-vault: #C4B5FD;
   }
 }
 
@@ -783,6 +984,11 @@
   --arca-ok-ink: #155E38;
   --arca-warn-ink: #893906;
   --arca-danger-ink: #961819;
+  --arca-il-line: #1B1F24;
+  --arca-area-family: #C2410C;
+  --arca-area-destinations: #0F766E;
+  --arca-area-plan: #2457D6;
+  --arca-area-vault: #7C3AED;
 }
 
 [data-theme="panel"][data-mode="dark"][data-contrast="high"] {
@@ -794,6 +1000,11 @@
   --arca-ok-ink: #9FDDB9;
   --arca-warn-ink: #FFC49E;
   --arca-danger-ink: #FFB4A8;
+  --arca-il-line: #E9ECF0;
+  --arca-area-family: #FB923C;
+  --arca-area-destinations: #5EEAD4;
+  --arca-area-plan: #7AA2FF;
+  --arca-area-vault: #C4B5FD;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -806,6 +1017,11 @@
     --arca-ok-ink: #9FDDB9;
     --arca-warn-ink: #FFC49E;
     --arca-danger-ink: #FFB4A8;
+    --arca-il-line: #E9ECF0;
+    --arca-area-family: #FB923C;
+    --arca-area-destinations: #5EEAD4;
+    --arca-area-plan: #7AA2FF;
+    --arca-area-vault: #C4B5FD;
   }
 }
 
