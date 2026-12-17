@@ -1,9 +1,9 @@
 import { ApiError } from '@arca/api-contract/client';
-import { Button, ChoiceGroup, Icon, menuItemClass, type Choice } from '@arca/ui';
+import { Button, ChoiceGroup, Icon, menuItemClass, PageHeader, type Choice } from '@arca/ui';
 import { axes, type AxisName, type AxisValue } from '@arca/ui/theme/ids';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccountDeletionSection, DeletionPendingNotice } from '../account-deletion.js';
 import { sessionQuery } from '../api.js';
@@ -260,10 +260,11 @@ function Settings() {
   const current = asked !== undefined && visible.includes(asked) ? asked : settingsSections[0];
   const { intro, Panel } = panels[current];
   const sectionLabel = (section: SettingsSection) => t(`settings.sections.${section}`);
+  const titleId = useId();
 
   return (
-    <div className="flex flex-col gap-6">
-      <h2 className="font-display text-page-title">{t('settings.title')}</h2>
+    <section aria-labelledby={titleId} className="flex flex-col gap-6">
+      <PageHeader titleId={titleId} title={t('settings.title')} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
         <nav aria-label={t('settings.sections.label')}>
           <ul className="flex flex-wrap gap-2 lg:sticky lg:top-4 lg:flex-col lg:gap-1">
@@ -299,6 +300,6 @@ function Settings() {
           <Panel />
         </section>
       </div>
-    </div>
+    </section>
   );
 }

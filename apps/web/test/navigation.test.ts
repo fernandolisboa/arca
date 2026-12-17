@@ -1,6 +1,13 @@
 import { createI18n } from '@arca/i18n';
 import { describe, expect, it } from 'vitest';
-import { areaCurrent, listedPages, locate, menuAreas, type MenuPage } from '../src/navigation.js';
+import {
+  areaAt,
+  areaCurrent,
+  listedPages,
+  locate,
+  menuAreas,
+  type MenuPage,
+} from '../src/navigation.js';
 
 describe('locate', () => {
   it.each([
@@ -102,5 +109,26 @@ describe('areaCurrent', () => {
   ] as const)('on %s marks %s as %s', (path, id, current) => {
     const area = menuAreas.find((candidate) => candidate.id === id);
     expect(area === undefined ? 'missing' : areaCurrent(area, locate(path))).toBe(current);
+  });
+});
+
+describe('areaAt', () => {
+  it.each([
+    ['/family/questions', 'family', 'people'],
+    ['/family/results', 'destinations', 'places'],
+    ['/departure', 'plan', 'logbook'],
+    ['/report', 'plan', 'logbook'],
+    ['/vault', 'vault', 'chest'],
+  ] as const)('gives %s the area %s and its drawing %s', (path, id, spot) => {
+    expect(areaAt(path)).toMatchObject({ id, spot });
+  });
+
+  it.each(['/settings', '/devices', '/invites', '/knowledge'])('gives %s no area', (path) => {
+    expect(areaAt(path)).toBeUndefined();
+  });
+
+  it('draws each area differently', () => {
+    const spots = menuAreas.map((area) => area.spot);
+    expect(new Set(spots).size).toBe(spots.length);
   });
 });
