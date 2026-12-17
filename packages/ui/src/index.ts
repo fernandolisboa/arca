@@ -19,6 +19,8 @@ export { formatCalendarDate, SourceLine, type SourceLineProps } from './patterns
 export { Icon, iconNames, type IconName, type IconProps } from './icon.js';
 export { Mark, type MarkProps } from './mark.js';
 export { cardClass } from './patterns/card.js';
+export { EmptyState, type EmptyStateProps } from './patterns/empty-state.js';
+export { Spot, spotNames, type SpotName, type SpotProps } from './illustrations/spot.js';
 export {
   LayoutToggle,
   type LayoutOption,

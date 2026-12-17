@@ -1442,6 +1442,10 @@ export const ptBR = {
     signIn: 'Entre para ver os documentos.',
     noCase: 'Comece o caso na área da família para ver os documentos.',
     missing: 'Esta lista não existe mais. Volte para as rotas e escolha de novo.',
+    noRouteTitle: 'Escolha uma rota primeiro',
+    noRoute:
+      'Cada rota pede documentos diferentes: abra as rotas da família e escolha a que quer seguir.',
+    toRoutes: 'Ver as rotas da família',
     loadFailure: 'Não conseguimos montar a lista de documentos agora.',
     tooMany: 'Você abriu esta tela muitas vezes na última hora. Espere um pouco e tente de novo.',
     retry: 'Tentar de novo',
@@ -2452,8 +2456,9 @@ export const ptBR = {
       cannotPick:
         'Este navegador não deixa escolher arquivos. Abra o Arca em um navegador atualizado.',
       working: 'Aguarde um instante…',
+      emptyTitle: 'O cofre está vazio',
       empty:
-        'Ainda não há documentos no cofre. Os que você adicionar ficam trancados aqui, e só a chave do cofre abre.',
+        'Passaportes, certidões e diplomas guardados aqui ficam trancados, e só a chave do cofre abre.',
       listFailure: 'Não conseguimos carregar os documentos agora.',
       retry: 'Tentar de novo',
       details: '{size} · adicionado em {created}',

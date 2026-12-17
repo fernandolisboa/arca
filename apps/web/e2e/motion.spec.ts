@@ -101,3 +101,49 @@ test('transitions the properties the menu toggle actually changes', async ({ pag
   expect(style.rotate).toBe('45deg');
   expect(style.transform).toBe('none');
 });
+
+/** Adds the illustrations' entrances and reads where they stand at once. */
+async function entrancesAtStart(page: Page) {
+  return page.evaluate(() =>
+    ['animate-rise', 'animate-stamp'].map((name) => {
+      const probe = document.createElement('div');
+      probe.className = name;
+      document.body.append(probe);
+      const style = getComputedStyle(probe);
+      const result = { name, opacity: style.opacity, transform: style.transform };
+      probe.remove();
+      return result;
+    }),
+  );
+}
+
+const atRest = [
+  { name: 'animate-rise', opacity: '1', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+  { name: 'animate-stamp', opacity: '1', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+];
+
+test('leaves the illustrations’ entrances at their final, visible state when motion is off', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-motion', 'off');
+  });
+  expect(await entrancesAtStart(page)).toEqual(atRest);
+});
+
+test('leaves the illustrations’ entrances at their final, visible state with reduced motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  expect(await entrancesAtStart(page)).toEqual(atRest);
+});
+
+test('plays the illustrations’ entrances while motion is on', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const start = await entrancesAtStart(page);
+  expect(start.map(({ opacity }) => opacity)).toEqual(['0', '0']);
+});

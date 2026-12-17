@@ -1,5 +1,5 @@
 import { ApiError, documentQuota, maxDocumentBytes } from '@arca/api-contract/client';
-import { Button } from '@arca/ui';
+import { Button, EmptyState } from '@arca/ui';
 import { WrongRecoverySecret } from '@arca/vault';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
@@ -225,7 +225,10 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
   const [outcome, setOutcome] = useState<{ done: Done } | { failure: DocumentFailure }>();
   const statusRef = useRef<HTMLParagraphElement>(null);
   const names = useNames();
-  const [view, setView] = useState<CountryView>(allDocuments);
+  const [chosenView, setView] = useState<CountryView>(allDocuments);
+  // The empty vault shows no shelves, so it files a new document under none of them.
+  const view =
+    documents.isSuccess && documents.data.opened.length === 0 ? allDocuments : chosenView;
   const [bringing, setBringing] = useState(false);
   const country = view === allDocuments || view === unfiledDocuments ? undefined : view;
   const show = (next: CountryView) => {
@@ -258,20 +261,36 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
     })();
   };
 
-  const add = () => {
+  /** Adds a document, filed under `into`; the empty vault shows no shelf, so it files none. */
+  const add = (into: string | undefined) => {
     if (filePicking === undefined) return;
     const picker = filePicking;
     change(
       async () => {
         const [file] = await picker.pick();
         if (file === undefined) return false;
-        await addDocument(passkeys, vault, file, t('vault.documents.fallbackName'), country);
+        await addDocument(passkeys, vault, file, t('vault.documents.fallbackName'), into);
         return true;
       },
       'added',
       true,
     );
   };
+
+  const addControl = (into: string | undefined) =>
+    filePicking === undefined ? (
+      <p className="text-muted">{t('vault.documents.cannotPick')}</p>
+    ) : (
+      <Button
+        disabled={waiting}
+        aria-busy={waiting}
+        onClick={() => {
+          add(into);
+        }}
+      >
+        {t('vault.documents.add')}
+      </Button>
+    );
 
   const message = waiting
     ? t('vault.documents.working')
@@ -360,7 +379,18 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
           </Button>
         </div>
       )}
-      {documents.isSuccess && (
+      {documents.isSuccess && opened.length === 0 && (
+        <div className="w-full">
+          <EmptyState
+            spot="chest"
+            headingLevel={4}
+            title={t('vault.documents.emptyTitle')}
+            body={t('vault.documents.empty')}
+            action={addControl(country)}
+          />
+        </div>
+      )}
+      {documents.isSuccess && opened.length > 0 && (
         <div className="grid w-full grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
           <CountryRail
             shelves={shelves}
@@ -392,13 +422,7 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
               )}
             </p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              {filePicking === undefined ? (
-                <p className="text-muted">{t('vault.documents.cannotPick')}</p>
-              ) : (
-                <Button disabled={waiting} aria-busy={waiting} onClick={add}>
-                  {t('vault.documents.add')}
-                </Button>
-              )}
+              {addControl(country)}
               {country !== undefined && !bringing && (
                 <button
                   type="button"
@@ -431,11 +455,9 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
             {shown.length === 0 ? (
               <p className="text-muted">
                 {t(
-                  country !== undefined
-                    ? 'vault.documents.countries.emptyCountry'
-                    : view === unfiledDocuments
-                      ? 'vault.documents.countries.emptyUnfiled'
-                      : 'vault.documents.empty',
+                  country === undefined
+                    ? 'vault.documents.countries.emptyUnfiled'
+                    : 'vault.documents.countries.emptyCountry',
                 )}
               </p>
             ) : (

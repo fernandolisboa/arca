@@ -7,7 +7,7 @@ import {
   reportStyles,
   routes,
 } from '@arca/api-contract/client';
-import { Button, ChoiceGroup, StatusChip, cardClass } from '@arca/ui';
+import { Button, ChoiceGroup, EmptyState, StatusChip, buttonClass, cardClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useState } from 'react';
@@ -165,13 +165,17 @@ function ReportsBoard({
 function EmptyReports({ words }: { readonly words: KnowledgeWords }) {
   const { t } = words;
   return (
-    <div className={`${cardClass} flex flex-col gap-3 p-6`}>
-      <h3 className="font-display text-lead">{t('reports.emptyTitle')}</h3>
-      <p className="text-muted">{t('reports.emptyBody')}</p>
-      <Link to="/family/intake" className={`${textLinkClass} self-start`}>
-        {t('reports.toBrief')}
-      </Link>
-    </div>
+    <EmptyState
+      spot="logbook"
+      headingLevel={4}
+      title={t('reports.emptyTitle')}
+      body={t('reports.emptyBody')}
+      action={
+        <Link to="/family/intake" className={buttonClass()}>
+          {t('reports.toBrief')}
+        </Link>
+      }
+    />
   );
 }
 
