@@ -54,6 +54,16 @@ describe('homeSummary', () => {
       people: [],
     },
     {
+      name: 'no case, with questions still cached from one',
+      caseView: null,
+      asked: questions({ id: me, kept: true, asked: [answered, open] }),
+      briefSaved: false,
+      stepKey: 'start',
+      briefCallLeads: false,
+      stages: ['current', 'later', 'later'],
+      people: [],
+    },
+    {
       name: 'a case where nobody answered',
       caseView: view,
       asked: questions(

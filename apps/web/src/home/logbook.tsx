@@ -106,7 +106,7 @@ export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: Home
       )}
       <div className="grid gap-6 lg:grid-cols-3">
         {summary !== undefined && <Crossing summary={summary} />}
-        <div className={`grid ${summary === undefined ? 'lg:col-span-3' : ''}`}>
+        <div className={`grid min-w-0 ${summary === undefined ? 'lg:col-span-3' : ''}`}>
           {cards[besideCrossing]}
         </div>
       </div>
