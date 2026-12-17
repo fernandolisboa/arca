@@ -3,20 +3,37 @@ import type { AxisValue } from '../theme/ids.js';
 import { iconButtonClass } from '../button.js';
 import { Icon, type IconName } from '../icon.js';
 
+/**
+ * Where a link stands to the page on screen: `page` when it is that page (`aria-current="page"`),
+ * `area` when it leads to the area that holds it (`aria-current="true"`), otherwise `false`.
+ */
+export type NavCurrent = 'page' | 'area' | false;
+
 /** One destination. The app builds the list, so only pages that exist appear (spec 0006, R8). */
 export interface NavItem {
   readonly id: string;
   readonly label: string;
   readonly icon: IconName;
   readonly href: string;
-  readonly current: boolean;
+  readonly current: NavCurrent;
 }
+
+/**
+ * A navigation area (ADR-0047): the link that leads to it, which bars and docks show, and its pages,
+ * which the side column and the menu list beneath its name, and the other layouts show as tabs.
+ * An entry with fewer than two pages, such as the home or an admin's Regras, is a plain link.
+ */
+export interface NavArea extends NavItem {
+  readonly pages: readonly NavItem[];
+}
+
+export const hasPages = (area: NavArea): boolean => area.pages.length > 1;
 
 export interface ShellLinkProps {
   readonly id?: string;
   readonly href: string;
   readonly className: string;
-  readonly 'aria-current'?: 'page';
+  readonly 'aria-current'?: 'page' | 'true';
   readonly 'aria-label'?: string;
   readonly title?: string;
   readonly onClick?: () => void;
@@ -49,12 +66,14 @@ const shapes = {
   row: navRowClass,
   /** A dock cell: icon over the label. */
   cell: 'flex min-h-dock-cell min-w-touch flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-caption',
+  /** A page in the area's tab row: the label alone, underlined while it is the page on screen. */
+  tab: 'flex min-h-touch min-w-touch items-center justify-center border-b-2 px-3 whitespace-nowrap',
 } as const;
 
 export type NavShape = keyof typeof shapes;
 
 /** The copies of the navigation a layout may render; a link's id names its copy, so ids stay unique. */
-const places = ['bar', 'side', 'dock', 'floating-dock', 'menu'] as const;
+const places = ['bar', 'side', 'dock', 'floating-dock', 'menu', 'tabs'] as const;
 
 export type NavPlace = (typeof places)[number];
 
@@ -68,7 +87,9 @@ export const menuToggleId = 'nav-menu-toggle';
  */
 export function navTargetIds(itemId: string): string[] {
   return [
-    ...places.filter((place) => place !== 'menu').map((place) => navLinkId(place, itemId)),
+    ...places
+      .filter((place) => place !== 'menu' && place !== 'tabs')
+      .map((place) => navLinkId(place, itemId)),
     menuToggleId,
   ];
 }
@@ -90,6 +111,19 @@ interface NavLinkProps {
   readonly onNavigate?: () => void;
 }
 
+const rowTone = (current: NavCurrent) =>
+  current === false ? 'text-ink hover:bg-soft' : 'bg-soft text-primary';
+
+const tabTone = (current: NavCurrent) =>
+  current === false
+    ? 'border-transparent text-muted hover:text-ink'
+    : 'border-primary font-medium text-primary';
+
+function ariaCurrent(current: NavCurrent): { 'aria-current'?: 'page' | 'true' } {
+  if (current === false) return {};
+  return { 'aria-current': current === 'page' ? 'page' : 'true' };
+}
+
 function labelClass(compact: boolean, hideLabel: boolean): string {
   if (hideLabel) return 'sr-only';
   return compact ? 'sr-only @6xl:not-sr-only @6xl:truncate' : 'max-w-full truncate';
@@ -105,7 +139,8 @@ export function NavLink({
   hideLabel = false,
   onNavigate,
 }: NavLinkProps) {
-  const tone = item.current ? 'bg-soft text-primary' : 'text-ink hover:bg-soft';
+  const tab = shape === 'tab';
+  const tone = tab ? tabTone(item.current) : rowTone(item.current);
   return (
     <Link
       id={navLinkId(place, item.id)}
@@ -116,12 +151,12 @@ export function NavLink({
         tone,
         'transition-colors',
       ].join(' ')}
-      {...(item.current ? { 'aria-current': 'page' as const } : {})}
+      {...ariaCurrent(item.current)}
       {...(iconOnly ? { 'aria-label': item.label } : {})}
       {...(iconOnly || hideLabel ? { title: item.label } : {})}
       {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
     >
-      <Icon name={item.icon} />
+      {!tab && <Icon name={item.icon} />}
       {!iconOnly && <span className={labelClass(compact, hideLabel)}>{item.label}</span>}
     </Link>
   );
@@ -163,6 +198,52 @@ export function NavList({
           />
         </li>
       ))}
+    </ul>
+  );
+}
+
+interface NavTreeProps {
+  readonly areas: readonly NavArea[];
+  readonly link: ShellLink;
+  readonly place: 'side' | 'menu';
+  readonly onNavigate?: () => void;
+}
+
+/**
+ * The areas with their pages beneath (the expanded side column and the menu panel): an area with
+ * pages is its name over their links, an area with one page is a link. The group carries the
+ * area's id, so the tour can point at it.
+ */
+export function NavTree({ areas, link, place, onNavigate }: NavTreeProps) {
+  const navigate = onNavigate === undefined ? {} : { onNavigate };
+  return (
+    <ul className="flex flex-col gap-1">
+      {areas.map((area) =>
+        hasPages(area) ? (
+          <li key={area.id} id={navLinkId(place, area.id)} className="pt-2">
+            <span
+              id={`${navLinkId(place, area.id)}-name`}
+              className={`block px-3 pb-1 text-caption font-medium tracking-wide uppercase ${area.current === false ? 'text-muted' : 'text-primary'}`}
+            >
+              {area.label}
+            </span>
+            <ul
+              aria-labelledby={`${navLinkId(place, area.id)}-name`}
+              className="flex flex-col gap-1"
+            >
+              {area.pages.map((page) => (
+                <li key={page.id}>
+                  <NavLink item={page} link={link} place={place} shape="row" {...navigate} />
+                </li>
+              ))}
+            </ul>
+          </li>
+        ) : (
+          <li key={area.id}>
+            <NavLink item={area} link={link} place={place} shape="row" {...navigate} />
+          </li>
+        ),
+      )}
     </ul>
   );
 }

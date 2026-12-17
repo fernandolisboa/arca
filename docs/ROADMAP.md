@@ -40,7 +40,7 @@ Domain-only Phase 1 code (consultancy core, slice 1) runs in parallel with Phase
 - `platform` port with web adapters: passkeys, vault envelopes, camera capture, file picking, notifications, secure key storage, sharing, receiving shared files, deep links.
 - Notification service with per-device channels (web push first).
 - Vault encryption format documented and platform-neutral; key recovery designed and tested.
-- Responsive, touch-first layouts from phone to tablet to desktop, safe-area aware, with the themes and navigation layouts of [spec 0006](specs/0006-design-system-and-theming.md).
+- Responsive, touch-first layouts from phone to tablet to desktop, safe-area aware, with the themes and navigation layouts of [spec 0006](specs/0006-design-system-and-theming.md); since 2026-12-17 the menu groups the pages in five areas in the order of the journey ([#605](https://github.com/fernandolisboa/arca/issues/605), [ADR-0047](adr/0047-menu-by-journey-and-home-styles.md)).
 - CI running unit tests, and the synthetic AI evaluation run by hand from a manual workflow (the `intake-eval` workflow for the AI evaluations), never as a required check; the multi-reviewer pass runs in the authoring session ([ADR-0019](adr/0019-reviewers-in-the-authoring-session.md)).
 
 **Epic: consultancy core** (slices and dependencies in [specs/0002-rules-engine-and-knowledge-base.md](specs/0002-rules-engine-and-knowledge-base.md#the-epic-consultancy-core); the case model and intake wait for the foundations' identity and data-protection work above)

@@ -46,9 +46,12 @@ This repo keeps its glossary as a table, not the `**Term**:` list of the `domain
 | Delegated | Delegado | The step goes to a professional or partner, with the case summary ready |
 | Family (mode) | Em família | The step is assigned to a relative in the case who offered to help |
 | Action point | Ponto de ação | Where a step actually happens: link, phone, office, partner; says whether the step can be done online |
-| Family area | Área da família | The screen with the people in a case, who has an account, invites and who may upload documents for whom; grants no access by itself |
+| Family area | Área da família | The screen with the people in a case, who has an account, invites and who may upload documents for whom; grants no access by itself; shown in the menu as "Pessoas" |
+| Navigation area | Área | One of the five groups of the menu, in the order of the journey: Início, Família, Destinos, Plano, Cofre, each with its pages; `NavArea` in `packages/ui`, `menuAreas` in the web app ([ADR-0047](docs/adr/0047-menu-by-journey-and-home-styles.md)); not the Family area |
+| Home style | Estilo do início | How the home shows the journey: Diário de bordo (`logbook`, default), Mapa da travessia (`map`) or Painel sereno (`dashboard`); an appearance axis ([ADR-0047](docs/adr/0047-menu-by-journey-and-home-styles.md)) |
+| Look | Visual pronto | A named set of theme, font, corners, wide menu and home style applied in one tap; derived from those five choices, never stored ([ADR-0047](docs/adr/0047-menu-by-journey-and-home-styles.md)) |
 | Guided questions | Questionário | The step-by-step questions per person that fill the case, each setting one part of it (a fact, a completeness marker, dependence, an asset or a relationship's details); "Não sei" leaves it unknown |
-| Family brief | Relato da família | A member's own text about the family, wishes included; kept, private to its writer, read by the intake draft and the family report ([ADR-0043](docs/adr/0043-family-brief-is-kept.md)) |
+| Family brief | Relato da família | A member's own text about the family, wishes included; kept, private to its writer, read by the intake draft and the family report ([ADR-0043](docs/adr/0043-family-brief-is-kept.md)); shown in the menu as "Relato" |
 | Free-text intake | Fatos do relato | Filling the case from the member's family brief, through an intake draft the member reviews (spec 0008, [ADR-0043](docs/adr/0043-family-brief-is-kept.md)) |
 | Intake draft | Rascunho | The answers proposed from a member's own description of the family, which the member reviews person by person and fact by fact before anything is saved (spec 0008); the draft route stores nothing of its request or reply, and the text it reads is the family brief |
 | Playback | Resumo do caso | The case read back in plain sentences, each linked to the question that sets it, so the person can correct it |

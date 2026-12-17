@@ -5,6 +5,7 @@ import { nextScrolledAway } from '../src/shell/auto-hide.js';
 import { nearestEdge } from '../src/shell/dock.js';
 import {
   navTargetIds,
+  type NavArea,
   type NavItem,
   type ShellLayout,
   type ShellLinkProps,
@@ -18,7 +19,14 @@ function Anchor({ href, className, children, ...rest }: ShellLinkProps) {
   );
 }
 
-const home: NavItem = { id: 'home', label: 'Início', icon: 'home', href: '/', current: true };
+const home: NavArea = {
+  id: 'home',
+  label: 'Início',
+  icon: 'home',
+  href: '/',
+  current: 'page',
+  pages: [],
+};
 const settings: NavItem = {
   id: 'settings',
   label: 'Configurações',
@@ -26,6 +34,26 @@ const settings: NavItem = {
   href: '/configuracoes',
   current: false,
 };
+
+/** The plan area while its second page, the reports, is on screen. */
+const plan: NavArea = {
+  id: 'plan',
+  label: 'Plano',
+  icon: 'plan',
+  href: '/family/plan',
+  current: 'area',
+  pages: [
+    {
+      id: 'familyPlan',
+      label: 'Plano da família',
+      icon: 'plan',
+      href: '/family/plan',
+      current: false,
+    },
+    { id: 'reports', label: 'Relatórios', icon: 'reports', href: '/reports', current: 'page' },
+  ],
+};
+const away = (area: NavArea): NavArea => ({ ...area, current: false });
 const text = {
   title: 'Arca',
   skip: 'Pular para o conteúdo',
@@ -38,6 +66,7 @@ const text = {
     collapseMenu: 'Recolher menu',
     expandMenu: 'Expandir menu',
     home: 'Página inicial',
+    areaPages: (area: string) => `Páginas de ${area}`,
   },
 };
 
@@ -47,7 +76,7 @@ function render(layout: Partial<ShellLayout>, extra: Partial<AppShellProps> = {}
       title={text.title}
       homeHref="/"
       skipToContentLabel={text.skip}
-      items={[home]}
+      areas={[home]}
       settings={settings}
       layout={layout}
       labels={text.labels}
@@ -60,6 +89,91 @@ function render(layout: Partial<ShellLayout>, extra: Partial<AppShellProps> = {}
 }
 
 const count = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].length;
+
+const inPlan = (layout: Partial<ShellLayout>) => render(layout, { areas: [away(home), plan] });
+const tabRow = (html: string) =>
+  /<nav aria-label="Páginas de Plano"[^>]*class="([^"]*)"[^]*?<\/nav>/.exec(html);
+
+describe('navigation areas', () => {
+  it('shows the areas, not their pages, in the top bar and marks the area of the page on screen', () => {
+    const html = inPlan({ wide: 'top' });
+    const bar = /<header[^]*?<\/header>/.exec(html)?.[0] ?? '';
+    expect(bar).toMatch(/href="\/family\/plan"[^>]*aria-current="true"/);
+    expect(bar).not.toContain('href="/reports"');
+  });
+
+  it('lists each area with its pages beneath in the expanded side column', () => {
+    const html = inPlan({ wide: 'side' });
+    const column = /<nav[^>]*class="[^"]*w-\[calc\(240px[^]*?<\/nav>/.exec(html)?.[0] ?? '';
+    expect(column).toMatch(/<li id="nav-side-plan"[^>]*><span id="nav-side-plan-name"[^>]*>Plano</);
+    expect(column).toMatch(/aria-labelledby="nav-side-plan-name"/);
+    expect(column).toMatch(/href="\/reports"[^>]*aria-current="page"/);
+    expect(column).toContain('href="/family/plan"');
+    expect(tabRow(html)).toBeNull();
+  });
+
+  it.each([
+    ['the top bar', { wide: 'top' }, 'hidden md:flex'],
+    ['the collapsed side column', { wide: 'side', collapse: 'collapsed' }, 'hidden md:flex'],
+    ['a wide floating dock', { wide: 'floating-dock' }, 'hidden md:flex'],
+    ['a phone dock with the top bar', { narrow: 'fixed-dock', wide: 'top' }, 'flex'],
+    ['a phone dock with the side column', { narrow: 'fixed-dock', wide: 'side' }, 'flex md:hidden'],
+  ] as const)('shows the pages as tabs in %s', (_, layout, shown) => {
+    const row = tabRow(inPlan(layout));
+    expect(row?.[1]).toContain(shown);
+    expect(row?.[0]).toMatch(/href="\/reports"[^>]*aria-current="page"/);
+    expect(row?.[0]).toMatch(/href="\/family\/plan"/);
+  });
+
+  it.each([
+    ['the menu at both widths', { narrow: 'menu', wide: 'menu' }],
+    ['the menu and the expanded side column', { narrow: 'menu', wide: 'side' }],
+  ] as const)('shows no tabs where the menu lists the pages: %s', (_, layout) => {
+    expect(tabRow(inPlan(layout))).toBeNull();
+  });
+
+  it("keeps an admin's Regras after the areas, before Configurações, with no tabs", () => {
+    const rules: NavArea = {
+      id: 'knowledge',
+      label: 'Regras',
+      icon: 'knowledge',
+      href: '/knowledge',
+      current: 'page',
+      pages: [],
+    };
+    const order = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    const withRules = { areas: [away(home), away(plan), rules] };
+    const bar = /<header[^]*?<\/header>/.exec(render({ wide: 'top' }, withRules))?.[0] ?? '';
+    expect(order(bar).slice(-3)).toEqual(['/family/plan', '/knowledge', '/configuracoes']);
+    const dock =
+      /<nav[^>]*data-dock="fixed"[^]*?<\/nav>/.exec(
+        render({ narrow: 'fixed-dock' }, withRules),
+      )?.[0] ?? '';
+    expect(order(dock).slice(-2)).toEqual(['/knowledge', '/configuracoes']);
+    const side = render({ wide: 'side' }, withRules);
+    const column = /<nav[^>]*class="[^"]*w-\[calc\(240px[^]*?<\/nav>/.exec(side)?.[0] ?? '';
+    expect(order(column).slice(-2)).toEqual(['/knowledge', '/configuracoes']);
+    expect(column).toMatch(/href="\/knowledge"[^>]*aria-current="page"/);
+    expect(render({ narrow: 'fixed-dock', wide: 'top' }, withRules)).not.toContain(
+      'data-area-tabs',
+    );
+    expect(navTargetIds('knowledge').some((id) => side.includes(`id="${id}"`))).toBe(true);
+  });
+
+  it('shows no tabs for an area with one page', () => {
+    expect(render({ narrow: 'fixed-dock', wide: 'top' })).not.toContain('data-area-tabs');
+  });
+
+  it('puts the areas in the phone dock, with the Settings entry last', () => {
+    const html = inPlan({ narrow: 'fixed-dock' });
+    const dock = /<nav[^>]*data-dock="fixed"[^]*?<\/nav>/.exec(html)?.[0] ?? '';
+    expect([...dock.matchAll(/href="([^"]+)"/g)].map((match) => match[1])).toEqual([
+      '/',
+      '/family/plan',
+      '/configuracoes',
+    ]);
+  });
+});
 
 describe('AppShell', () => {
   it('shows the top bar on wide screens and the menu button on phones by default', () => {
@@ -102,10 +216,10 @@ describe('AppShell', () => {
 
   it('renders the side column with the Settings entry at its foot', () => {
     const html = render({ wide: 'side' });
-    const column = /<nav[^>]*class="[^"]*w-\[calc\(216px[^]*?<\/nav>/.exec(html)?.[0] ?? '';
+    const column = /<nav[^>]*class="[^"]*w-\[calc\(240px[^]*?<\/nav>/.exec(html)?.[0] ?? '';
     expect(column.indexOf('href="/"')).toBeGreaterThan(-1);
     expect(column.lastIndexOf('href=')).toBe(column.indexOf('href="/configuracoes"'));
-    expect(html).toContain('md:pl-[216px]');
+    expect(html).toContain('md:pl-[240px]');
   });
 
   it('says how tall a bottom dock is, for a bar that sits above it', () => {
@@ -129,7 +243,7 @@ describe('AppShell', () => {
     );
   });
 
-  it('gives every layout a unique target for each destination: its link or the menu button', () => {
+  it('gives every layout a unique target for each area: its link, its group or the menu button', () => {
     const layouts: Partial<ShellLayout>[] = [
       {},
       { wide: 'menu' },
@@ -138,8 +252,15 @@ describe('AppShell', () => {
       { wide: 'floating-dock', narrow: 'floating-dock' },
     ];
     for (const layout of layouts) {
+      for (const side of [{}, { collapse: 'collapsed' as const }]) {
+        const html = render({ ...layout, ...side }, { areas: [away(home), plan] });
+        const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+        expect(new Set(ids).size).toBe(ids.length);
+        for (const item of [home, plan, settings]) {
+          expect(navTargetIds(item.id).some((id) => ids.includes(id))).toBe(true);
+        }
+      }
       const ids = [...render(layout).matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
-      expect(new Set(ids).size).toBe(ids.length);
       for (const item of [home, settings]) {
         expect(navTargetIds(item.id).some((id) => ids.includes(id))).toBe(true);
       }
@@ -163,7 +284,7 @@ describe('collapsed navigation', () => {
     expect(column).toMatch(/href="\/"[^>]*title="Início"/);
     expect(column).toContain('<span class="sr-only">Início</span>');
     expect(html).toContain('md:pl-[72px]');
-    expect(html).not.toContain('md:pl-[216px]');
+    expect(html).not.toContain('md:pl-[240px]');
   });
 
   it('shows the names in a top bar wide enough for them, until collapsed', () => {
@@ -195,7 +316,7 @@ describe('auto-hidden navigation', () => {
     expect(html).toMatch(
       /<nav[^>]*data-hidden=""[^>]*-translate-x-full has-\[:focus-visible\]:translate-x-0/,
     );
-    expect(html).not.toContain('md:pl-[216px]');
+    expect(html).not.toContain('md:pl-[240px]');
   });
 
   it('keeps everything in view with auto-hide off', () => {

@@ -25,9 +25,11 @@ describe('tours', () => {
     expect(screenHints.every((hint) => hint.steps.length === 1)).toBe(true);
   });
 
-  it('point each first-run step at a destination the navigation names', async () => {
+  it('point each first-run step at an area or entry the navigation names', async () => {
     const i18n = await createI18n();
-    const unnamed = appTour.steps.filter((step) => !i18n.exists(`shell.nav.${step.id}`));
+    const unnamed = appTour.steps.filter(
+      (step) => !i18n.exists(`shell.areas.${step.id}`) && !i18n.exists(`shell.nav.${step.id}`),
+    );
     expect(unnamed).toEqual([]);
   });
 

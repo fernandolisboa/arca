@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { Icon } from '../icon.js';
-import { NavList, type NavItem, type ShellLink } from './nav.js';
+import { NavList, NavTree, type NavArea, type NavItem, type ShellLink } from './nav.js';
 
 export interface MenuGroup {
   readonly id: string;
@@ -15,6 +15,10 @@ export interface SignOut {
 
 interface MenuPanelProps {
   readonly id: string;
+  /** The areas with their pages, under a heading only screen readers hear. */
+  readonly areas: readonly NavArea[];
+  readonly navigationLabel: string;
+  /** Groups after the areas, such as the account. */
   readonly groups: readonly MenuGroup[];
   readonly signOut?: SignOut;
   readonly link: ShellLink;
@@ -34,6 +38,8 @@ const focusable = 'a[href], button:not([disabled])';
  */
 export function MenuPanel({
   id,
+  areas,
+  navigationLabel,
   groups,
   signOut,
   link,
@@ -80,6 +86,12 @@ export function MenuPanel({
         ref={panelRef}
         className="fixed inset-x-0 top-[calc(var(--spacing-bar)+env(safe-area-inset-top))] bottom-0 z-30 overflow-y-auto border-t border-line bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:inset-x-auto md:right-4 md:bottom-auto md:max-h-[calc(100dvh-5rem)] md:w-[340px] md:rounded-card md:border md:shadow-lg md:shadow-ink/15"
       >
+        <section aria-labelledby={`${id}-navigation`} className="mb-4">
+          <h2 id={`${id}-navigation`} className="sr-only">
+            {navigationLabel}
+          </h2>
+          <NavTree areas={areas} link={link} place="menu" onNavigate={onNavigate} />
+        </section>
         {groups.map((group) => (
           <section key={group.id} aria-labelledby={`${id}-${group.id}`} className="mb-4">
             <h2
