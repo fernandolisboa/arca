@@ -5,15 +5,18 @@ import { Icon } from './icon.js';
 import { Mark } from './mark.js';
 import { MenuToggle } from './menu-toggle.js';
 import { slideClass, useScrolledAway } from './shell/auto-hide.js';
+import { AreaTabs } from './shell/area-tabs.js';
 import { Dock } from './shell/dock.js';
 import { MenuPanel, type MenuGroup, type SignOut } from './shell/menu-panel.js';
 import {
   NavLink,
   NavList,
+  NavTree,
   focusRing,
   navRowClass,
   menuToggleId,
   type DockEdge,
+  type NavArea,
   type NavCollapse,
   type NavItem,
   type ShellLayout,
@@ -33,6 +36,8 @@ export interface AppShellLabels {
   readonly expandMenu: string;
   /** The tooltip of the mark and the name. */
   readonly home: string;
+  /** The accessible name of the current area's tab row, such as "Páginas de Plano". */
+  readonly areaPages: string;
 }
 
 export interface AppShellProps {
@@ -41,8 +46,11 @@ export interface AppShellProps {
   /** Where the mark and the name lead. */
   readonly homeHref: string;
   readonly skipToContentLabel: string;
-  /** The navigation items whose page exists, in order. */
-  readonly items: readonly NavItem[];
+  /**
+   * The navigation areas in the order of the journey, then any entry outside them (an admin's
+   * Regras), each with the pages whose screen exists (ADR-0047).
+   */
+  readonly areas: readonly NavArea[];
   /** The Settings entry, once its page exists: last in a dock, a gear in the top bar. */
   readonly settings?: NavItem;
   readonly signOut?: SignOut;
@@ -90,7 +98,7 @@ const narrowClearance = {
 } as const;
 
 const sideClearance = {
-  expanded: 'md:pl-[216px]',
+  expanded: 'md:pl-[240px]',
   collapsed: 'md:pl-[72px]',
 } as const;
 
@@ -143,7 +151,7 @@ export function AppShell({
   title,
   homeHref,
   skipToContentLabel,
-  items,
+  areas,
   settings,
   signOut,
   layout: chosen,
@@ -211,7 +219,7 @@ export function AppShell({
     };
   }, [sideOpenOverPage]);
 
-  const withSettings = settings === undefined ? items : [...items, settings];
+  const withSettings: readonly NavItem[] = settings === undefined ? areas : [...areas, settings];
   const narrowMenu = narrowMenuOf(layout);
   const wideMenu = wideMenuOf(layout);
   const fixedDock = layout.narrow === 'fixed-dock';
@@ -266,12 +274,15 @@ export function AppShell({
       </button>
     );
 
-  const groups: MenuGroup[] = [
-    { id: 'navigation', label: labels.navigationGroup, items },
-    ...(settings === undefined
+  const groups: MenuGroup[] =
+    settings === undefined
       ? []
-      : [{ id: 'account', label: labels.accountGroup, items: [settings] }]),
-  ];
+      : [{ id: 'account', label: labels.accountGroup, items: [settings] }];
+
+  // The pages show as tabs wherever the menu shows only the areas: bars, docks, the collapsed column.
+  const narrowTabs = !narrowMenu;
+  const wideTabs = top || wideFloating || (side && collapsed);
+  const currentArea = areas.find((area) => area.current !== false);
 
   return (
     <div
@@ -298,7 +309,7 @@ export function AppShell({
               className={`${at(false, true)} items-center gap-2`}
             >
               <NavList
-                items={items}
+                items={areas}
                 link={Link}
                 place="bar"
                 shape="row"
@@ -349,21 +360,30 @@ export function AppShell({
           aria-label={labels.navigation}
           inert={menuOpen}
           data-hidden={autoHide && !sideShown ? '' : undefined}
-          className={`fixed inset-y-0 left-0 z-20 hidden ${collapsed ? 'w-[calc(72px+env(safe-area-inset-left))]' : 'w-[calc(216px+env(safe-area-inset-left))]'} flex-col gap-6 border-r border-line bg-surface pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] pr-3 md:flex ${slideClass} ${autoHide ? 'shadow-lg shadow-ink/15' : ''} ${autoHide && !sideShown ? '-translate-x-full has-[:focus-visible]:translate-x-0' : ''}`}
+          className={`fixed inset-y-0 left-0 z-20 hidden ${collapsed ? 'w-[calc(72px+env(safe-area-inset-left))]' : 'w-[calc(240px+env(safe-area-inset-left))]'} flex-col gap-6 border-r border-line bg-surface pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] pl-[calc(0.75rem+env(safe-area-inset-left))] pr-3 md:flex ${slideClass} ${autoHide ? 'shadow-lg shadow-ink/15' : ''} ${autoHide && !sideShown ? '-translate-x-full has-[:focus-visible]:translate-x-0' : ''}`}
         >
           <div className={collapsed ? 'flex justify-center' : 'px-1'}>
             {brandLink(collapsed, autoHide ? leaveSide : undefined)}
           </div>
-          <div className="flex-1">
-            <NavList
-              items={items}
-              link={Link}
-              place="side"
-              shape="row"
-              direction="column"
-              hideLabel={collapsed}
-              {...(autoHide ? { onNavigate: leaveSide } : {})}
-            />
+          <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+            {collapsed ? (
+              <NavList
+                items={areas}
+                link={Link}
+                place="side"
+                shape="row"
+                direction="column"
+                hideLabel
+                {...(autoHide ? { onNavigate: leaveSide } : {})}
+              />
+            ) : (
+              <NavTree
+                areas={areas}
+                link={Link}
+                place="side"
+                {...(autoHide ? { onNavigate: leaveSide } : {})}
+              />
+            )}
           </div>
           {settings !== undefined && (
             <NavLink
@@ -383,6 +403,15 @@ export function AppShell({
         inert={menuOpen}
         className={`flex flex-1 flex-col ${side ? 'md:pt-[env(safe-area-inset-top)]' : ''} ${clearance(layout)}`}
       >
+        {(narrowTabs || wideTabs) && (
+          <AreaTabs
+            area={currentArea}
+            label={labels.areaPages}
+            link={Link}
+            className={at(narrowTabs, wideTabs)}
+            inert={menuOpen}
+          />
+        )}
         <main id={mainId} tabIndex={-1} className="mx-auto w-full flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>
@@ -419,6 +448,8 @@ export function AppShell({
       {menuOpen && (
         <MenuPanel
           id={menuId}
+          areas={areas}
+          navigationLabel={labels.navigationGroup}
           groups={groups}
           link={Link}
           toggle={toggleRef}

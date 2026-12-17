@@ -83,7 +83,8 @@ for (const [width, baseLayouts] of sizes) {
             'aria-current',
             'page',
           );
-          await tabTo(page, 'Configurações', 7);
+          // The expanded side column lists every page; the bars and docks list the five areas.
+          await tabTo(page, 'Configurações', 14);
           await expect(page.getByRole('button', { name: 'Abrir menu' })).toHaveCount(0);
         }
         expect(await horizontalOverflow(page)).toBe(0);
@@ -136,6 +137,78 @@ for (const [width, baseLayouts] of sizes) {
   });
 }
 
+/** Pages that no other page of their area leads to from the menu before ADR-0047. */
+const journeyPages = [
+  { area: 'Família', page: 'Questionário', path: '/family/questions' },
+  { area: 'Destinos', page: 'Rotas', path: '/family/results' },
+  { area: 'Plano', page: 'Plano da família', path: '/family/plan' },
+] as const;
+
+/** Whether the layout lists the pages under their area (the menu, the expanded side column). */
+const listsPages = (layout: Layout, wide: boolean) =>
+  usesMenu(layout, wide) || (wide && layout.wide === 'side');
+
+for (const [width, layouts] of sizes) {
+  test.describe(`the five areas at ${String(width)} px`, () => {
+    test.use({ viewport: { width, height: 800 } });
+    for (const layout of layouts) {
+      test(`reach the questionnaire, the routes and the family plan in ${layoutName(layout)}`, async ({
+        page,
+      }) => {
+        const problems = watchProblems(page);
+        await openHome(page, layout);
+        const wide = isWide(width);
+        const navigation = page.getByRole('navigation', { name: 'Navegação principal' });
+        for (const { area, page: name, path } of journeyPages) {
+          if (usesMenu(layout, wide)) {
+            await page.getByRole('button', { name: 'Abrir menu' }).click();
+            const group = page.getByRole('list', { name: area });
+            await group.getByRole('link', { name, exact: true }).click();
+          } else if (listsPages(layout, wide)) {
+            await navigation.getByRole('link', { name, exact: true }).click();
+          } else {
+            await navigation.getByRole('link', { name: area, exact: true }).click();
+            const tabs = page.getByRole('navigation', { name: `Páginas de ${area}` });
+            await tabs.getByRole('link', { name, exact: true }).click();
+            await expect(tabs.getByRole('link', { name, exact: true })).toHaveAttribute(
+              'aria-current',
+              'page',
+            );
+            await expect(navigation.getByRole('link', { name: area, exact: true })).toHaveAttribute(
+              'aria-current',
+              /^(true|page)$/,
+            );
+          }
+          await expect(page).toHaveURL(new RegExp(`${path}$`));
+        }
+        expect(await horizontalOverflow(page)).toBe(0);
+        expect(await smallestNavTarget(page)).toBeGreaterThanOrEqual(44);
+        expect(problems).toEqual([]);
+      });
+    }
+  });
+}
+
+test('marks the area of a page below another page path, and its page as current', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, defaultLayout, { path: '/family/plan' });
+  const navigation = page.getByRole('navigation', { name: 'Navegação principal' });
+  await expect(navigation.getByRole('link', { name: 'Plano', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(navigation.getByRole('link', { name: 'Família', exact: true })).not.toHaveAttribute(
+    'aria-current',
+  );
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Páginas de Plano' })
+      .getByRole('link', { name: 'Plano da família', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
+});
+
 test.describe('collapsed navigation', () => {
   const cases = [
     [390, { narrow: 'fixed-dock', wide: 'top', edge: 'bottom' }],
@@ -151,7 +224,7 @@ test.describe('collapsed navigation', () => {
       await page.setViewportSize({ width, height: 800 });
       await open(page, layout, { extra: { navCollapse: 'collapsed' } });
       await tabTo(page, 'Início');
-      await tabTo(page, 'Configurações', 7);
+      await tabTo(page, 'Configurações', 8);
       expect(await smallestNavTarget(page)).toBeGreaterThanOrEqual(44);
       expect(await horizontalOverflow(page)).toBe(0);
     });

@@ -17,6 +17,7 @@ export interface Tour {
 /** The title and lead of the screen's `Page`, which a screen hint points at. */
 export const pageIntroId = 'page-intro';
 
+/** A step points at a navigation area (ADR-0047), or at Configurações; its id is the area's. */
 const destination = (id: string): TourStep => ({ id, targetIds: navTargetIds(id) });
 
 /** A one-step hint, shown the first time its screen opens. */
@@ -30,7 +31,7 @@ const screenHint = (id: string, path: string): Tour => ({
 export const appTour: Tour = {
   id: 'app',
   path: '/',
-  steps: ['home', 'family', 'compare', 'vault', 'settings'].map(destination),
+  steps: ['home', 'family', 'destinations', 'vault', 'settings'].map(destination),
 };
 
 /**

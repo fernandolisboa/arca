@@ -6,7 +6,9 @@ export { CoachMark, type CoachMarkLabels, type CoachMarkProps } from './patterns
 export { Disclosure, type DisclosureProps } from './patterns/disclosure.js';
 export type {
   DockEdge,
+  NavArea,
   NavCollapse,
+  NavCurrent,
   NavItem,
   ShellLayout,
   ShellLink,

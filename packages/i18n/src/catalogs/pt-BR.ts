@@ -24,14 +24,31 @@ export const ptBR = {
     collapseMenu: 'Recolher menu',
     expandMenu: 'Expandir menu',
     home: 'Página inicial',
-    nav: {
+    /** The five navigation areas, in the order of the journey (ADR-0047). */
+    areas: {
       home: 'Início',
       family: 'Família',
+      destinations: 'Destinos',
+      plan: 'Plano',
       vault: 'Cofre',
+    },
+    /** The pages of the areas with more than one, beneath the area or as its tabs. */
+    pages: {
+      people: 'Pessoas',
+      brief: 'Relato',
+      questionnaire: 'Questionário',
+      compare: 'Comparar destinos',
+      routes: 'Rotas',
+      familyPlan: 'Plano da família',
       reports: 'Relatórios',
-      compare: 'Comparar',
-      departure: 'Saída',
+      documents: 'Documentos',
       recognition: 'Revalidação',
+      departure: 'Saída do país',
+    },
+    /** The accessible name of the current area's row of tabs. */
+    areaPages: 'Páginas de {area}',
+    /** Entries outside the areas. */
+    nav: {
       knowledge: 'Regras',
       settings: 'Configurações',
     },
@@ -336,9 +353,9 @@ export const ptBR = {
         title: 'Quem vai com você',
         body: 'Em Família você coloca quem vai junto e responde às perguntas que o Arca usa para avaliar as rotas.',
       },
-      compare: {
+      destinations: {
         title: 'Para onde ir',
-        body: 'Em Comparar você dá peso ao que importa para você e vê os países em ordem.',
+        body: 'Em Destinos você compara os países pelo que mais pesa para vocês e vê as rotas que servem à família.',
       },
       vault: {
         title: 'Documentos trancados',
