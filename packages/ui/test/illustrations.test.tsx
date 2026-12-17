@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { SeaScene } from '../src/illustrations/sea-scene.js';
 import { Spot, spotNames } from '../src/illustrations/spot.js';
 import { EmptyState } from '../src/patterns/empty-state.js';
 import { PageHeader } from '../src/patterns/page-header.js';
@@ -11,8 +12,13 @@ const text = (html: string) =>
     .join('')
     .trim();
 
-describe.each(spotNames)('the %s spot', (name) => {
-  const html = renderToStaticMarkup(<Spot name={name} />);
+const drawings = [
+  ...spotNames.map((name) => [`the ${name} spot`, <Spot key={name} name={name} />] as const),
+  ['the sea scene', <SeaScene key="sea" />] as const,
+];
+
+describe.each(drawings)('%s', (_name, drawing) => {
+  const html = renderToStaticMarkup(drawing);
 
   it('is decorative: hidden from screen readers, never focusable, with no words', () => {
     expect(html).toMatch(/^<svg[^>]*aria-hidden="true"/);

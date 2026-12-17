@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dayPart } from './next-step.js';
 
-/** The weekday and date, and "Bom dia", "Boa tarde" or "Boa noite" by the device's hour. */
 export function useGreeting(name: string | undefined): {
   readonly date: string;
   readonly greeting: string;

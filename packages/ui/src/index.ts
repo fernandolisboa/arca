@@ -21,7 +21,7 @@ export { Mark, type MarkProps } from './mark.js';
 export { cardClass } from './patterns/card.js';
 export { EmptyState, type EmptyStateProps } from './patterns/empty-state.js';
 export { PageHeader, type PageHeaderProps } from './patterns/page-header.js';
-export { SeaScene, type SeaSceneProps } from './illustrations/sea-scene.js';
+export { SeaScene } from './illustrations/sea-scene.js';
 export { Spot, spotNames, type SpotName, type SpotProps } from './illustrations/spot.js';
 export {
   LayoutToggle,

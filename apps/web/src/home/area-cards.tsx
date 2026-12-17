@@ -10,7 +10,6 @@ import { useDateFormat } from '../use-date-format.js';
 
 const linkRow = 'mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2';
 
-/** One area's card on the home: its title beside the area's drawing, then what it holds. */
 function AreaCard({
   title,
   spot,
@@ -18,7 +17,8 @@ function AreaCard({
   children,
 }: {
   readonly title: string;
-  readonly spot: SpotName | undefined;
+  /** Without one, the card shows the rules icon: only Regras is outside the areas. */
+  readonly spot?: SpotName;
   readonly className?: string;
   readonly children: ReactNode;
 }) {
@@ -62,7 +62,6 @@ export function FamilyCard({
   briefUpdatedAt,
 }: {
   readonly view: CaseView | null | undefined;
-  /** When the viewer's family brief was last saved, if there is one. */
   readonly briefUpdatedAt: string | undefined;
 }) {
   const { t } = useTranslation();
@@ -100,10 +99,10 @@ export function FamilyCard({
   );
 }
 
-export function DestinationsCard({ className }: { readonly className?: string }) {
+export function DestinationsCard({ className = '' }: { readonly className?: string }) {
   const { t } = useTranslation();
   return (
-    <AreaCard title={t('home.destinations.title')} spot="places" className={className ?? ''}>
+    <AreaCard title={t('home.destinations.title')} spot="places" className={className}>
       <p className="text-muted">{t('home.destinations.body')}</p>
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>
@@ -157,7 +156,7 @@ export function RulesCard() {
   const versions = useQuery(knowledgeVersionsQuery);
   const pending = versions.data?.versions.filter((version) => version.state === 'proposed').length;
   return (
-    <AreaCard title={t('home.rules.title')} spot={undefined}>
+    <AreaCard title={t('home.rules.title')}>
       {pending !== undefined && (
         <Figure value={pending} unit={t('home.rules.pending', { count: pending })} />
       )}

@@ -536,7 +536,7 @@ export const ptBR = {
     },
     plan: {
       title: 'Plano',
-      body: 'Quem vai primeiro e por qual rota, com os documentos e a saída do Brasil.',
+      body: 'Quem vai primeiro e por qual rota, com os documentos e a saída do país.',
       open: 'Abrir o plano da família',
     },
     vault: {

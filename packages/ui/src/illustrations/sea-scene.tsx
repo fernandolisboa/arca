@@ -1,13 +1,9 @@
 import { markPaths, markViewBox } from '../mark.js';
 
-export interface SeaSceneProps {
-  readonly className?: string;
-}
-
 const width = 640;
 const height = 370;
 
-/** A band of sea from `y` down to the foot, wider than the picture so it can sway sideways. */
+/** Wider than the picture by one wave each side, so the sideways sway never shows an edge. */
 function wave(y: number, amplitude: number, length: number): string {
   let path = `M${String(-length)} ${String(y)}`;
   for (let x = -length; x < width + length; x += length) {
@@ -37,13 +33,10 @@ const [markX, markY] = markViewBox.split(' ').map(Number) as [number, number];
 const roundStroke = 'fill-none [stroke-linecap:round] [stroke-linejoin:round]';
 
 /**
- * The Diário de bordo home's scene (spec 0006, Illustrations): the ark under way towards a coast
- * with a lighthouse. Its idle loops (the ark bobbing, the waves and clouds swaying, the beam
- * breathing) each end where they start, so with motion off the picture is complete and still.
- * Decorative: the home says in words where the family stands. It slices to fill its box, keeping
- * the sea at the foot, so any width shows the ark and the lighthouse.
+ * The Diário de bordo home's scene (spec 0006, Illustrations). Each idle loop ends where it
+ * starts, so with motion off the picture is complete and still.
  */
-export function SeaScene({ className = '' }: SeaSceneProps) {
+export function SeaScene() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -52,7 +45,7 @@ export function SeaScene({ className = '' }: SeaSceneProps) {
       aria-hidden="true"
       focusable="false"
       data-scene="sea"
-      className={`block size-full ${className}`}
+      className="block size-full"
     >
       <rect width={width} height={height} className="fill-il-sky" />
       <circle cx="450" cy="120" r="38" className="fill-il-light" />

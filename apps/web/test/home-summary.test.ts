@@ -1,6 +1,6 @@
 import type { CaseQuestions, CaseView } from '@arca/api-contract/client';
 import { describe, expect, it } from 'vitest';
-import { homeSummary } from '../src/home/summary.js';
+import { homeShortcuts, homeSummary } from '../src/home/summary.js';
 
 /** Synthetic IDs and names only. */
 const me = '00000000-0000-4000-8000-000000000001';
@@ -41,8 +41,6 @@ function questions(
   };
 }
 
-const areas = ['family', 'destinations', 'plan', 'vault'];
-
 describe('homeSummary', () => {
   it.each([
     {
@@ -50,6 +48,8 @@ describe('homeSummary', () => {
       caseView: null,
       asked: undefined,
       briefSaved: false,
+      stepKey: 'start',
+      briefCallLeads: false,
       stages: ['current', 'later', 'later'],
       people: [],
     },
@@ -61,6 +61,8 @@ describe('homeSummary', () => {
         { id: child, kept: true, asked: [open] },
       ),
       briefSaved: true,
+      stepKey: 'questions',
+      briefCallLeads: false,
       stages: ['done', 'current', 'later'],
       people: [
         { personId: me, name: 'Ana', answered: 0, total: 2 },
@@ -75,6 +77,8 @@ describe('homeSummary', () => {
         { id: child, kept: true, asked: [open, answered] },
       ),
       briefSaved: false,
+      stepKey: 'questions',
+      briefCallLeads: true,
       stages: ['done', 'current', 'later'],
       people: [
         { personId: me, name: 'Ana', answered: 2, total: 3 },
@@ -89,6 +93,8 @@ describe('homeSummary', () => {
         { id: child, kept: true, asked: [answered] },
       ),
       briefSaved: true,
+      stepKey: 'routes',
+      briefCallLeads: false,
       stages: ['done', 'done', 'current'],
       people: [
         { personId: me, name: 'Ana', answered: 2, total: 2 },
@@ -103,16 +109,20 @@ describe('homeSummary', () => {
         { id: spouse, kept: false, asked: [answered, open] },
       ),
       briefSaved: true,
+      stepKey: 'routes',
+      briefCallLeads: false,
       stages: ['done', 'done', 'current'],
       people: [{ personId: me, name: 'Ana', answered: 1, total: 1 }],
     },
-  ])('$name', ({ caseView, asked, briefSaved, stages, people }) => {
+  ])('$name', ({ caseView, asked, briefSaved, stepKey, briefCallLeads, stages, people }) => {
     const summary = homeSummary(caseView, asked, briefSaved);
+    expect(summary.stepKey).toBe(stepKey);
+    expect(summary.briefCallLeads).toBe(briefCallLeads);
     expect(summary.stages).toEqual(
       ['family', 'questions', 'routes'].map((stage, index) => ({ stage, state: stages[index] })),
     );
+    expect(summary.current).toBe(stages.indexOf('current') + 1);
     expect(summary.people).toEqual(people);
-    expect(summary.shortcuts).toEqual(areas);
   });
 
   it('keeps the next step the stages come from', () => {
@@ -122,5 +132,9 @@ describe('homeSummary', () => {
       answered: 1,
       total: 2,
     });
+  });
+
+  it("leads the shortcuts to every area past the home, in the menu's order", () => {
+    expect(homeShortcuts).toEqual(['family', 'destinations', 'plan', 'vault']);
   });
 });

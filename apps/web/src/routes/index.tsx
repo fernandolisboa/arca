@@ -17,7 +17,7 @@ import { useAppearance } from '../appearance/store.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { VaultCard } from '../home/area-cards.js';
 import type { HomeProps } from '../home/home-props.js';
-import { HeroGreeting, LogbookHero, LogbookHome } from '../home/logbook.js';
+import { HeroGreeting, heroTitle, LogbookHero, LogbookHome, Shortcuts } from '../home/logbook.js';
 import { homeSummary } from '../home/summary.js';
 import { useDateFormat } from '../use-date-format.js';
 
@@ -70,10 +70,7 @@ function SignedOut() {
   return (
     <div className={column}>
       <LogbookHero titleId={titleId}>
-        <h2
-          id={titleId}
-          className="font-display text-hero tracking-tight break-words hyphens-auto sm:text-display"
-        >
+        <h2 id={titleId} className={heroTitle}>
           {t('app.description')}
         </h2>
         <p className="text-lead text-muted">{t('home.signedOut')}</p>
@@ -94,15 +91,12 @@ function Unconfirmed() {
   return (
     <>
       <LogbookHero titleId={titleId}>
-        <HeroGreeting id={titleId} />
+        <HeroGreeting id={titleId} name={undefined} />
         <p className="text-warn-ink">{t('session.unconfirmed')}</p>
       </LogbookHero>
-      <section
-        aria-label={t('home.shortcuts')}
-        className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-6"
-      >
+      <Shortcuts>
         <VaultCard />
-      </section>
+      </Shortcuts>
     </>
   );
 }

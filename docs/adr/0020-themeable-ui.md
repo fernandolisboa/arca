@@ -1,6 +1,6 @@
 # ADR-0020: Themeable UI with self-hosted fonts, Lucide icons and CSS motion
 
-- Status: Accepted; country flags and the country picker live in `apps/web`, not `packages/ui`, by [ADR-0033](0033-country-flags-from-flag-icons.md)
+- Status: Accepted; country flags and the country picker live in `apps/web`, not `packages/ui`, by [ADR-0033](0033-country-flags-from-flag-icons.md); a thirteenth axis, `data-home`, added by [ADR-0047](0047-menu-by-journey-and-home-styles.md) ([#609](https://github.com/fernandolisboa/arca/issues/609))
 - Date: 2026-11-03
 - Amends: [ADR-0010](0010-stack-revised.md) (the UI row)
 - Spec: [0006](../specs/0006-design-system-and-theming.md)

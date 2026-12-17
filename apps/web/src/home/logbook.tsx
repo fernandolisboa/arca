@@ -6,25 +6,26 @@ import { textLinkClass } from '../forms/text-link.js';
 import { DestinationsCard, FamilyCard, PlanCard, RulesCard, VaultCard } from './area-cards.js';
 import { useGreeting } from './greeting.js';
 import type { HomeProps } from './home-props.js';
-import type { Stage } from './next-step.js';
-import type { HomeSummary, StageMark } from './summary.js';
+import {
+  homeShortcuts,
+  type HomeSummary,
+  type ShortcutArea,
+  type StageMark,
+  type StepKey,
+} from './summary.js';
 
-const primaryLink = `${buttonClass('primary')} self-start`;
 const kicker = 'text-small font-semibold tracking-wide text-accent uppercase';
-const heroTitle = 'font-display text-hero tracking-tight break-words hyphens-auto sm:text-display';
+export const heroTitle =
+  'font-display text-hero tracking-tight break-words hyphens-auto sm:text-display';
 
-/** Where each step leads; `start` is the first stage before the case exists. */
 const nextLinks = {
   start: '/family',
   family: '/family/intake',
   questions: '/family/questions',
   routes: '/family/results',
-} as const satisfies Record<Stage | 'start', string>;
+} as const satisfies Record<StepKey, string>;
 
-/**
- * The Diário de bordo hero (spec 0006, Home): the words beside the sea scene from 1024 px, under
- * it on a phone. The signed-out and unconfirmed homes use it too.
- */
+/** The words beside the sea scene from 1024 px, under it on a phone (spec 0006, Home). */
 export function LogbookHero({
   titleId,
   children,
@@ -47,8 +48,13 @@ export function LogbookHero({
   );
 }
 
-/** The greeting at the top of the hero: the date as a kicker, then the greeting itself. */
-export function HeroGreeting({ id, name }: { readonly id: string; readonly name?: string }) {
+export function HeroGreeting({
+  id,
+  name,
+}: {
+  readonly id: string;
+  readonly name: string | undefined;
+}) {
   const { date, greeting } = useGreeting(name);
   return (
     <>
@@ -60,68 +66,78 @@ export function HeroGreeting({ id, name }: { readonly id: string; readonly name?
   );
 }
 
+export function Shortcuts({ children }: { readonly children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <section
+      aria-label={t('home.shortcuts')}
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-6"
+    >
+      {children}
+    </section>
+  );
+}
+
 /** The Diário de bordo home for a confirmed account (ADR-0047). */
 export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: HomeProps) {
-  const { t } = useTranslation();
   const titleId = useId();
-  const inCase = view !== undefined && view !== null;
   const briefSaved = briefUpdatedAt !== undefined;
-  const briefFirst =
-    summary !== undefined && summary.step.stage !== 'family' && inCase && !briefSaved;
+  const cards: Record<ShortcutArea, ReactNode> = {
+    family: <FamilyCard key="family" view={view} briefUpdatedAt={briefUpdatedAt} />,
+    destinations: (
+      <DestinationsCard
+        key="destinations"
+        className={summary === undefined ? 'lg:col-span-3' : ''}
+      />
+    ),
+    plan: <PlanCard key="plan" briefSaved={briefSaved} />,
+    vault: <VaultCard key="vault" />,
+  };
+  // The first area sits beside the crossing; the others follow in a row.
+  const [beside, ...rest] = homeShortcuts;
   return (
     <>
       <LogbookHero titleId={titleId}>
-        <HeroGreeting id={titleId} {...(name === undefined ? {} : { name })} />
-        {summary !== undefined && <NextStep summary={summary} inCase={inCase} quiet={briefFirst} />}
+        <HeroGreeting id={titleId} name={name} />
+        {summary !== undefined &&
+          (summary.briefCallLeads ? <BriefCall /> : <NextStep summary={summary} quiet={false} />)}
       </LogbookHero>
-      {briefFirst && <BriefCallCard />}
+      {summary?.briefCallLeads === true && (
+        <section className={`${cardClass} p-6 sm:p-8`}>
+          <NextStep summary={summary} quiet />
+        </section>
+      )}
       <div className="grid gap-6 lg:grid-cols-3">
         {summary !== undefined && <Crossing summary={summary} />}
-        <DestinationsCard className={summary === undefined ? 'lg:col-span-3' : ''} />
+        {beside !== undefined && cards[beside]}
       </div>
-      <section
-        aria-label={t('home.shortcuts')}
-        className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-6"
-      >
-        <FamilyCard view={view} briefUpdatedAt={briefUpdatedAt} />
-        <PlanCard briefSaved={briefSaved} />
-        <VaultCard />
+      <Shortcuts>
+        {rest.map((area) => cards[area])}
         {admin && <RulesCard />}
-      </section>
+      </Shortcuts>
     </>
   );
 }
 
-function NextStep({
-  summary,
-  inCase,
-  quiet,
-}: {
-  readonly summary: HomeSummary;
-  readonly inCase: boolean;
-  /** The brief's call leads, so this step's action steps back. */
-  readonly quiet: boolean;
-}) {
+function NextStep({ summary, quiet }: { readonly summary: HomeSummary; readonly quiet: boolean }) {
   const { t } = useTranslation();
-  const { step } = summary;
-  // Before the case exists, the first step is starting it; inside one, telling the story.
-  const key = step.stage === 'family' && !inCase ? 'start' : step.stage;
+  const { step, stepKey } = summary;
   return (
     <div className="mt-2 flex flex-col items-start gap-2">
       <p className="text-small font-medium text-muted">{t('home.nextStep')}</p>
-      <h3 className="font-display text-title tracking-tight">{t(`home.next.${key}.title`)}</h3>
+      <h3 className="font-display text-title tracking-tight">{t(`home.next.${stepKey}.title`)}</h3>
       <p className="max-w-xl text-lead text-muted">
-        {t(`home.next.${key}.body`, { left: step.total - step.answered })}
+        {t(`home.next.${stepKey}.body`, { left: step.total - step.answered })}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
         <Link
-          to={nextLinks[key]}
+          to={nextLinks[stepKey]}
           className={quiet ? buttonClass('secondary') : buttonClass('primary')}
         >
-          {t(`home.next.${key}.action`)}
+          {t(`home.next.${stepKey}.action`)}
           <Icon name="next" size={18} />
         </Link>
-        {key === 'family' && (
+        {stepKey === 'family' && (
           <Link to="/family/questions" className={textLinkClass}>
             {t('home.next.family.secondary')}
           </Link>
@@ -131,31 +147,25 @@ function NextStep({
   );
 }
 
-/** The call to tell the family's story, for a case that moved on without a brief. */
-function BriefCallCard() {
+function BriefCall() {
   const { t } = useTranslation();
-  const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className={`${cardClass} flex flex-col gap-3 p-6 sm:p-8`}>
-      <p className={kicker}>{t('home.brief.kicker')}</p>
-      <h3 id={titleId} className="font-display text-page-title tracking-tight">
-        {t('home.brief.callTitle')}
-      </h3>
-      <p className="max-w-2xl text-muted">{t('home.brief.callBody')}</p>
-      <Link to="/family/intake" className={`${primaryLink} mt-3`}>
+    <div className="mt-2 flex flex-col items-start gap-2">
+      <p className="text-small font-medium text-muted">{t('home.brief.kicker')}</p>
+      <h3 className="font-display text-title tracking-tight">{t('home.brief.callTitle')}</h3>
+      <p className="max-w-xl text-lead text-muted">{t('home.brief.callBody')}</p>
+      <Link to="/family/intake" className={`${buttonClass('primary')} mt-3`}>
         {t('home.brief.write')}
         <Icon name="next" size={18} />
       </Link>
-    </section>
+    </div>
   );
 }
 
-/** "A travessia": the stages as stamps, then how far each person has got in the questionnaire. */
 function Crossing({ summary }: { readonly summary: HomeSummary }) {
   const { t } = useTranslation();
   const titleId = useId();
   const peopleId = useId();
-  const current = summary.stages.findIndex(({ state }) => state === 'current') + 1;
   return (
     <section
       aria-labelledby={titleId}
@@ -166,12 +176,21 @@ function Crossing({ summary }: { readonly summary: HomeSummary }) {
           {t('home.crossing.title')}
         </h3>
         <p className="text-small text-muted">
-          {t('home.crossing.position', { current, total: summary.stages.length })}
+          {t('home.crossing.position', {
+            current: summary.current,
+            total: summary.stages.length,
+          })}
         </p>
       </div>
       <ol aria-label={t('home.stages.label')} className="grid gap-4 sm:grid-cols-3 sm:gap-3">
         {summary.stages.map((mark, index) => (
-          <StageStamp key={mark.stage} mark={mark} position={index + 1} summary={summary} />
+          <StageStamp
+            key={mark.stage}
+            mark={mark}
+            position={index + 1}
+            answered={summary.step.answered}
+            total={summary.step.total}
+          />
         ))}
       </ol>
       {summary.people.length > 0 && (
@@ -210,17 +229,17 @@ const stampRings = {
 } as const;
 
 function StageStamp({
-  mark,
+  mark: { stage, state },
   position,
-  summary,
+  answered,
+  total,
 }: {
   readonly mark: StageMark;
   readonly position: number;
-  readonly summary: HomeSummary;
+  readonly answered: number;
+  readonly total: number;
 }) {
   const { t } = useTranslation();
-  const { stage, state } = mark;
-  const { answered, total } = summary.step;
   const note =
     state === 'done'
       ? t('home.crossing.done')
