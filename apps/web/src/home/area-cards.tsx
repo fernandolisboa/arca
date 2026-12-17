@@ -1,0 +1,172 @@
+import type { CaseView } from '@arca/api-contract/client';
+import { cardClass, Icon, Spot, type SpotName } from '@arca/ui';
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { useId, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { knowledgeVersionsQuery } from '../api.js';
+import { textLinkClass } from '../forms/text-link.js';
+import { useDateFormat } from '../use-date-format.js';
+
+const linkRow = 'mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2';
+
+/** One area's card on the home: its title beside the area's drawing, then what it holds. */
+function AreaCard({
+  title,
+  spot,
+  className = '',
+  children,
+}: {
+  readonly title: string;
+  readonly spot: SpotName | undefined;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <article
+      aria-labelledby={titleId}
+      className={`${cardClass} flex min-w-0 flex-col gap-3 p-6 sm:p-7 ${className}`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <h3 id={titleId} className="font-display text-title tracking-tight">
+          {title}
+        </h3>
+        {spot === undefined ? (
+          <span
+            aria-hidden="true"
+            className="flex size-12 shrink-0 items-center justify-center rounded-full bg-soft text-ink"
+          >
+            <Icon name="knowledge" />
+          </span>
+        ) : (
+          <Spot name={spot} size={64} className="animate-rise" />
+        )}
+      </div>
+      {children}
+    </article>
+  );
+}
+
+function Figure({ value, unit }: { readonly value: number; readonly unit: string }) {
+  return (
+    <p className="font-display text-page-title tracking-tight">
+      <span className="font-numeric">{value}</span>{' '}
+      <span className="font-sans text-body font-medium tracking-normal text-muted">{unit}</span>
+    </p>
+  );
+}
+
+export function FamilyCard({
+  view,
+  briefUpdatedAt,
+}: {
+  readonly view: CaseView | null | undefined;
+  /** When the viewer's family brief was last saved, if there is one. */
+  readonly briefUpdatedAt: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const when = useDateFormat();
+  const inCase = view !== undefined && view !== null;
+  const withAccount = inCase
+    ? view.people.filter((person) => person.id !== view.me && person.accountId !== null).length
+    : 0;
+  return (
+    <AreaCard title={t('home.family.title')} spot="people">
+      {inCase && (
+        <Figure
+          value={view.people.length}
+          unit={t('home.family.people', { count: view.people.length })}
+        />
+      )}
+      {view === null && <p className="text-muted">{t('home.family.empty')}</p>}
+      {inCase && <p className="text-muted">{t('home.family.accounts', { count: withAccount })}</p>}
+      {briefUpdatedAt !== undefined && (
+        <p className="text-small text-muted">
+          {t('home.brief.updated', { when: when.format(new Date(briefUpdatedAt)) })}
+        </p>
+      )}
+      <div className={linkRow}>
+        <Link to="/invites" className={textLinkClass}>
+          {t('home.family.invite')}
+        </Link>
+        {briefUpdatedAt !== undefined && (
+          <Link to="/family/intake" className={textLinkClass}>
+            {t('home.brief.edit')}
+          </Link>
+        )}
+      </div>
+    </AreaCard>
+  );
+}
+
+export function DestinationsCard({ className }: { readonly className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <AreaCard title={t('home.destinations.title')} spot="places" className={className ?? ''}>
+      <p className="text-muted">{t('home.destinations.body')}</p>
+      <div className={linkRow}>
+        <Link to="/compare" className={textLinkClass}>
+          {t('home.destinations.compare')}
+        </Link>
+        <Link to="/family/results" className={textLinkClass}>
+          {t('home.destinations.routes')}
+        </Link>
+      </div>
+    </AreaCard>
+  );
+}
+
+/** The plan: once a brief is saved, the family report it feeds is the way in. */
+export function PlanCard({ briefSaved }: { readonly briefSaved: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <AreaCard title={t('home.plan.title')} spot="logbook">
+      <p className="text-muted">{briefSaved ? t('home.reports.body') : t('home.plan.body')}</p>
+      <div className={linkRow}>
+        {briefSaved && (
+          <Link to="/reports" search={{ write: true }} className={textLinkClass}>
+            {t('home.reports.write')}
+          </Link>
+        )}
+        <Link to="/family/plan" className={textLinkClass}>
+          {t('home.plan.open')}
+        </Link>
+      </div>
+    </AreaCard>
+  );
+}
+
+export function VaultCard() {
+  const { t } = useTranslation();
+  return (
+    <AreaCard title={t('home.vault.title')} spot="chest">
+      <p className="text-muted">{t('home.vault.body')}</p>
+      <div className={linkRow}>
+        <Link to="/vault" className={textLinkClass}>
+          {t('home.vault.open')}
+        </Link>
+      </div>
+    </AreaCard>
+  );
+}
+
+/** For an admin: rule versions waiting for a decision. */
+export function RulesCard() {
+  const { t } = useTranslation();
+  const versions = useQuery(knowledgeVersionsQuery);
+  const pending = versions.data?.versions.filter((version) => version.state === 'proposed').length;
+  return (
+    <AreaCard title={t('home.rules.title')} spot={undefined}>
+      {pending !== undefined && (
+        <Figure value={pending} unit={t('home.rules.pending', { count: pending })} />
+      )}
+      <p className="text-muted">{t('home.rules.body')}</p>
+      <div className={linkRow}>
+        <Link to="/knowledge" className={textLinkClass}>
+          {t('home.rules.open')}
+        </Link>
+      </div>
+    </AreaCard>
+  );
+}

@@ -77,6 +77,7 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
     dockEdge: t('settings.appearance.dockEdge.description'),
     navCollapse: t('settings.appearance.navCollapse.description'),
     navAutoHide: t('settings.appearance.navAutoHide.description'),
+    homeStyle: t('settings.appearance.homeStyle.description'),
   };
 
   function group<A extends AxisName>(axis: A, values: readonly AxisValue<A>[]) {

@@ -334,6 +334,14 @@ export const ptBR = {
         off: 'Desligadas',
         reduced: 'Seu aparelho está com movimento reduzido, então as animações ficam desligadas.',
       },
+      homeStyle: {
+        legend: 'Estilo do início',
+        description:
+          'Muda a página inicial. O Mapa da travessia e o Painel sereno ainda mostram o Diário de bordo.',
+        logbook: 'Diário de bordo',
+        map: 'Mapa da travessia',
+        dashboard: 'Painel sereno',
+      },
     },
   },
   /** The guided tour (#123): `tour.<tour>.<step>` follows the ids in the app's tour list. */
@@ -462,11 +470,6 @@ export const ptBR = {
     greeting: '{part, select, morning {Bom dia.} afternoon {Boa tarde.} other {Boa noite.}}',
     greetingNamed:
       '{part, select, morning {Bom dia, {name}.} afternoon {Boa tarde, {name}.} other {Boa noite, {name}.}}',
-    lead: {
-      family: 'Comece contando a história da sua família.',
-      questions: 'Responda às perguntas para ver as rotas que servem para a sua família.',
-      routes: 'As rotas da sua família estão prontas.',
-    },
     nextStep: 'Próximo passo',
     next: {
       family: {
@@ -497,7 +500,19 @@ export const ptBR = {
       questions: 'Completar e confirmar os dados',
       routes: 'Ver as rotas que servem',
       progress: '{answered} de {total}',
-      done: '(feita)',
+    },
+    /** The Diário de bordo home's stages as stamps, and each person's questionnaire. */
+    crossing: {
+      title: 'A travessia',
+      position: 'Etapa {current} de {total}',
+      people: 'Quem já respondeu',
+      done: 'Feita',
+      here: 'Vocês estão aqui',
+      answers: '{answered} de {total} respostas',
+      after: {
+        questions: 'Depois do relato',
+        routes: 'Depois das respostas',
+      },
     },
     shortcuts: 'Atalhos',
     brief: {
@@ -506,14 +521,23 @@ export const ptBR = {
       callBody:
         'O questionário guarda os fatos. No relato cabem os planos: abrir um negócio, a cidade dos sonhos, o que vocês não aceitam. Só você lê.',
       write: 'Escrever o relato',
-      title: 'Relato da família',
-      updated: 'Atualizado em {when}.',
+      updated: 'Relato atualizado em {when}.',
       edit: 'Editar o relato',
     },
     reports: {
-      title: 'Relatório da família',
       body: 'Do relato e das regras conferidas, o Arca monta um plano com caminhos, prós e contras.',
       write: 'Pedir um relatório',
+    },
+    destinations: {
+      title: 'Destinos',
+      body: 'Compare os países lado a lado e veja quais rotas servem para cada pessoa.',
+      compare: 'Comparar destinos',
+      routes: 'Ver as rotas da família',
+    },
+    plan: {
+      title: 'Plano',
+      body: 'Quem vai primeiro e por qual rota, com os documentos e a saída do Brasil.',
+      open: 'Abrir o plano da família',
     },
     vault: {
       title: 'Cofre',

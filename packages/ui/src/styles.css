@@ -94,13 +94,14 @@
    * The illustrations' movement (spec 0006, Illustrations), on transform and opacity only. Each
    * one rests at its visible state, so when the motion rule zeroes it the picture stays complete:
    * entrances hold their last frame, and a loop's last frame is its first. Rise and stamp play
-   * once; bob and drift are the idle loops of the home scenes.
+   * once; bob, drift and beam are the idle loops of the home scenes.
    */
   --animate-rise: arca-rise var(--arca-duration-slow) var(--arca-ease-out) both;
   --animate-stamp: arca-stamp var(--arca-duration-slow) var(--arca-duration-slow)
     cubic-bezier(0.2, 1.4, 0.4, 1) both;
   --animate-bob: arca-bob 5s ease-in-out infinite;
   --animate-drift: arca-drift 9s linear infinite;
+  --animate-beam: arca-beam 3.2s ease-in-out infinite;
 
   @keyframes arca-rise {
     from {
@@ -129,6 +130,13 @@
   @keyframes arca-drift {
     50% {
       transform: translateX(-3%);
+    }
+  }
+
+  /* The lighthouse's beam dims and comes back; at rest it keeps the opacity its drawing sets. */
+  @keyframes arca-beam {
+    50% {
+      opacity: 0.12;
     }
   }
 
