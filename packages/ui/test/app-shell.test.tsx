@@ -132,6 +132,34 @@ describe('navigation areas', () => {
     expect(tabRow(inPlan(layout))).toBeNull();
   });
 
+  it("keeps an admin's Regras after the areas, before Configurações, with no tabs", () => {
+    const rules: NavArea = {
+      id: 'knowledge',
+      label: 'Regras',
+      icon: 'knowledge',
+      href: '/knowledge',
+      current: 'page',
+      pages: [],
+    };
+    const order = (html: string) => [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    const withRules = { areas: [away(home), away(plan), rules] };
+    const bar = /<header[^]*?<\/header>/.exec(render({ wide: 'top' }, withRules))?.[0] ?? '';
+    expect(order(bar).slice(-3)).toEqual(['/family/plan', '/knowledge', '/configuracoes']);
+    const dock =
+      /<nav[^>]*data-dock="fixed"[^]*?<\/nav>/.exec(
+        render({ narrow: 'fixed-dock' }, withRules),
+      )?.[0] ?? '';
+    expect(order(dock).slice(-2)).toEqual(['/knowledge', '/configuracoes']);
+    const side = render({ wide: 'side' }, withRules);
+    const column = /<nav[^>]*class="[^"]*w-\[calc\(240px[^]*?<\/nav>/.exec(side)?.[0] ?? '';
+    expect(order(column).slice(-2)).toEqual(['/knowledge', '/configuracoes']);
+    expect(column).toMatch(/href="\/knowledge"[^>]*aria-current="page"/);
+    expect(render({ narrow: 'fixed-dock', wide: 'top' }, withRules)).not.toContain(
+      'data-area-tabs',
+    );
+    expect(navTargetIds('knowledge').some((id) => side.includes(`id="${id}"`))).toBe(true);
+  });
+
   it('shows no tabs for an area with one page', () => {
     expect(render({ narrow: 'fixed-dock', wide: 'top' })).not.toContain('data-area-tabs');
   });
