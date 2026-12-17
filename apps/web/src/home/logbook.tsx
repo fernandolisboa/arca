@@ -4,11 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { DestinationsCard, FamilyCard, PlanCard, RulesCard, VaultCard } from './area-cards.js';
 import { useGreeting } from './greeting.js';
 import type { HomeProps } from './home-props.js';
-import { BriefCall, kicker, NextStep, PeopleProgress, useStageNote } from './parts.js';
+import { BriefCall, heroTitle, kicker, NextStep, PeopleProgress, useStageNote } from './parts.js';
 import { homeShortcuts, type HomeSummary, type ShortcutArea, type StageMark } from './summary.js';
-
-export const heroTitle =
-  'font-display text-hero tracking-tight break-words hyphens-auto sm:text-display';
 
 const besideCrossing: ShortcutArea = 'destinations';
 const shortcutRow = homeShortcuts.filter((area) => area !== besideCrossing);

@@ -1,11 +1,11 @@
 import { markPaths, markViewBox } from '../mark.js';
 
 /** Where the family is on each leg of the crossing, in order. */
-export type MapStop = 'done' | 'current' | 'later';
+export type MapStopState = 'done' | 'current' | 'later';
 
 export interface MapSceneProps {
   /** Each stop's own key, such as its stage, with where the family is on it. */
-  readonly stops: readonly { readonly id: string; readonly state: MapStop }[];
+  readonly stops: readonly { readonly id: string; readonly state: MapStopState }[];
 }
 
 const span = 400;
@@ -139,16 +139,16 @@ export function MapScene({ stops }: MapSceneProps) {
           />
         );
       })}
-      {stops.map(({ id, state: stop }, index) => (
+      {stops.map(({ id, state }, index) => (
         <g
           key={id}
           transform={`translate(${String(index * span + span / 2)} ${String(shore)})`}
-          data-stop={stop}
+          data-stop={state}
         >
           <Island />
-          {stop === 'done' ? (
+          {state === 'done' ? (
             <Reached />
-          ) : stop === 'current' ? (
+          ) : state === 'current' ? (
             <Ark />
           ) : index === stops.length - 1 ? (
             <Lighthouse />

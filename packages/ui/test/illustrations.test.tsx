@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { MapScene, type MapStop } from '../src/illustrations/map-scene.js';
+import { MapScene, type MapStopState } from '../src/illustrations/map-scene.js';
 import { SeaScene } from '../src/illustrations/sea-scene.js';
 import { Spot, spotNames } from '../src/illustrations/spot.js';
 import { EmptyState } from '../src/patterns/empty-state.js';
@@ -13,7 +13,7 @@ const text = (html: string) =>
     .join('')
     .trim();
 
-function stopsOf(states: readonly MapStop[]) {
+function stopsOf(states: readonly MapStopState[]) {
   return states.map((state, index) => ({ id: `stop-${String(index)}`, state }));
 }
 
@@ -49,7 +49,7 @@ describe.each(drawings)('%s', (_name, drawing) => {
 });
 
 describe('MapScene', () => {
-  const html = (states: readonly MapStop[]) =>
+  const html = (states: readonly MapStopState[]) =>
     renderToStaticMarkup(<MapScene stops={stopsOf(states)} />);
   const count = (markup: string, pattern: RegExp) => [...markup.matchAll(pattern)].length;
 

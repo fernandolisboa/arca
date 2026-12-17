@@ -6,9 +6,13 @@ import { textLinkClass } from '../forms/text-link.js';
 import type { Stage } from './next-step.js';
 import type { HomeSummary, PersonProgress, StageMark, StepKey } from './summary.js';
 
-/** The pieces every home style shares (ADR-0047), so the three never word a fact differently. */
+// The pieces every home style shares (ADR-0047), so the three never word a fact differently.
 
 export const kicker = 'text-small font-semibold tracking-wide text-accent uppercase';
+export const heroTitle =
+  'font-display text-hero tracking-tight break-words hyphens-auto sm:text-display';
+/** The links at the foot of a card or block, pushed down so a row of cards lines them up. */
+export const linkRow = 'mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2';
 
 const nextLinks = {
   start: '/family',

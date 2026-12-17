@@ -19,6 +19,12 @@ The owner asked for a review of structure, fonts and layout and for images and m
 - **Looks are derived bundles, not stored state.** A "Visual pronto" sets five existing axes at once (theme, font, corners, wide menu, home style). The look in use is the one whose five values all match, otherwise "Personalizado"; nothing new is stored, and every axis stays changeable on its own. The built-in defaults become the Diário de bordo look, with the bottom dock on phones; stored choices win, as they do today.
 - **Illustrations are inline SVG coloured by theme tokens.** React components in `packages/ui`, drawn from the mark's shapes, decorative (`aria-hidden`), with no text, no network request, no CSP change and no new dependency. Their colours are new tokens per theme and mode, adjusted for high contrast. Movement is CSS keyframes on transform and opacity only; every animated element rests in its final state, so the existing motion axis and `prefers-reduced-motion` leave a complete, still picture.
 
+### Amendment, 2026-12-17 ([#610](https://github.com/fernandolisboa/arca/issues/610))
+
+- **One stroke may move.** The Mapa da travessia draws its route once with a sixth keyframe, `draw`, on `stroke-dashoffset` of a path with `pathLength=1`. Like the others it rests at its final frame (the route whole), so motion off still leaves a complete, still picture. Everything else stays on transform and opacity.
+- **The map's band is one ground per theme.** Its `band-*` tokens are the same in light and dark and need no high-contrast override: the band's text pairs reach 7:1 on its ground, which the contrast test checks.
+- **The Painel sereno may read the queries of the pages it summarizes** (comparison, family plan, reports), each block loading and failing on its own, still with no new endpoint. The shared summary keeps the facts every style shows.
+
 ## Alternatives
 
 - **Keep the flat menu and add the three missing pages.** Rejected: eleven items do not fit a phone dock or a top bar, and the order would still say nothing about the journey.

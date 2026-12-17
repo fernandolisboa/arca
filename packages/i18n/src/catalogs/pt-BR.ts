@@ -564,11 +564,11 @@ export const ptBR = {
       noRanking:
         'Nenhum país tem nota ainda. Em Comparar destinos, diga o que pesa mais para vocês.',
       plan: 'Plano da família',
-      planEmpty: 'Nenhuma rota no plano ainda.',
+      planEmpty: 'Nenhuma mudança no plano ainda.',
       moves:
-        '{count, plural, one {rota} other {rotas}} em {stages, plural, one {# etapa} other {# etapas}}',
+        '{count, plural, one {# mudança} other {# mudanças}} em {stages, plural, one {# etapa} other {# etapas}}',
       unplanned:
-        '{count, plural, =0 {Todo mundo já tem rota.} one {1 pessoa ainda sem rota.} other {# pessoas ainda sem rota.}}',
+        '{count, plural, =0 {Todo mundo já está numa etapa.} one {1 pessoa ainda sem etapa.} other {# pessoas ainda sem etapa.}}',
       reports: 'Relatórios',
       latest: 'Último relatório',
       writing: 'O Arca está escrevendo um relatório.',

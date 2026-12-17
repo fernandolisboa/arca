@@ -218,6 +218,10 @@ test.describe('home styles', () => {
     page,
   }) => {
     const problems = watchProblems(page);
+    const vaultReads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.startsWith('/v1/vault')) vaultReads.push(request.url());
+    });
     await signedIn(page);
     await family(page);
     await page.route('**/v1/case/plan', (request) =>
@@ -231,6 +235,10 @@ test.describe('home styles', () => {
     await expect(plan.getByRole('alert')).toHaveText('Não deu para carregar esta parte.');
     await expect(plan.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
     await expect(plan.getByRole('link', { name: 'Abrir o plano da família' })).toBeVisible();
+    await page.unroute('**/v1/case/plan');
+    await plan.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(plan.getByText('Nenhuma mudança no plano ainda.')).toBeVisible();
+    await expect(plan.getByRole('alert')).toHaveCount(0);
 
     const destinations = page.getByRole('article', { name: 'Destinos no topo' });
     await expect(destinations.getByRole('status')).toHaveCount(0);
@@ -257,6 +265,8 @@ test.describe('home styles', () => {
     );
     expect(overflow).toBe(0);
     await expectNoAxeViolations(page);
+    // The home never opens or counts the vault.
+    expect(vaultReads).toEqual([]);
     // The plan's read fails on purpose; nothing else may.
     expect(problems.filter((problem) => !problem.includes('status of 500'))).toEqual([]);
   });

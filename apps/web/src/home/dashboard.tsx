@@ -10,22 +10,23 @@ import { textLinkClass } from '../forms/text-link.js';
 import { useKnowledgeWords } from '../knowledge/words.js';
 import { useDateFormat } from '../use-date-format.js';
 import { RulesCard } from './area-cards.js';
+import { othersWithAccount, planFigures, topRanked } from './blocks.js';
 import { useGreeting } from './greeting.js';
 import type { HomeProps } from './home-props.js';
-import { kicker, NextMove, PeopleProgress, useStageNote } from './parts.js';
+import { kicker, linkRow, NextMove, PeopleProgress, useStageNote } from './parts.js';
 import type { HomeSummary } from './summary.js';
 
 /** The blocks read what their pages read; a few minutes old is fresh enough for a summary. */
 const blockStaleMs = 5 * 60_000;
 const topDestinations = 3;
-const linkRow = 'mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2';
 
 /**
  * The Painel sereno home for a confirmed account (ADR-0047): two balanced columns of compact
  * blocks and a small vignette. Each block that reads its own data loads and fails on its own.
  */
 export function DashboardHome({ name, view, summary, briefUpdatedAt, admin }: HomeProps) {
-  const inCase = view !== undefined && view !== null;
+  // Undefined while the case loads, so the blocks wait instead of showing the no-case words.
+  const inCase = view === undefined ? undefined : view !== null;
   const briefSaved = briefUpdatedAt !== undefined;
   return (
     <>
@@ -39,7 +40,7 @@ export function DashboardHome({ name, view, summary, briefUpdatedAt, admin }: Ho
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
-          <FamilyBlock props={{ view, summary, briefUpdatedAt }} />
+          <FamilyBlock view={view} summary={summary} briefUpdatedAt={briefUpdatedAt} />
           <ReportsBlock inCase={inCase} briefSaved={briefSaved} />
           <VaultBlock />
           {admin && <RulesCard />}
@@ -109,6 +110,7 @@ function Loaded<Data>({
   readonly children: (data: Data) => ReactNode;
 }) {
   const { t } = useTranslation();
+  if (query.data !== undefined) return children(query.data);
   if (query.isError) {
     return (
       <div className="flex flex-wrap items-center gap-3">
@@ -126,14 +128,33 @@ function Loaded<Data>({
       </div>
     );
   }
-  if (query.data === undefined) {
-    return (
-      <p role="status" className="text-muted">
-        {t('home.dashboard.loading')}
-      </p>
-    );
-  }
-  return children(query.data);
+  return <Loading />;
+}
+
+function Loading() {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className="text-muted">
+      {t('home.dashboard.loading')}
+    </p>
+  );
+}
+
+/** A block's body: its data once in a case, the area's own words outside one, or a wait. */
+function CaseData<Data>({
+  inCase,
+  query,
+  outside,
+  children,
+}: {
+  readonly inCase: boolean | undefined;
+  readonly query: UseQueryResult<Data>;
+  readonly outside: string;
+  readonly children: (data: Data) => ReactNode;
+}) {
+  if (inCase === undefined) return <Loading />;
+  if (!inCase) return <p className="text-muted">{outside}</p>;
+  return <Loaded query={query}>{children}</Loaded>;
 }
 
 const stageDots = {
@@ -148,44 +169,54 @@ function NextBlock({ summary }: { readonly summary: HomeSummary }) {
   return (
     <div className={`${cardClass} grid min-w-0 gap-8 p-6 sm:p-8 md:grid-cols-2`}>
       <NextMove summary={summary} />
-      <ol aria-label={t('home.stages.label')} className="flex flex-col gap-1 self-center">
-        {summary.stages.map((mark, index) => (
-          <li
-            key={mark.stage}
-            aria-current={mark.state === 'current' ? 'step' : undefined}
-            className={`flex items-center gap-3 rounded-control px-3 py-2 ${mark.state === 'current' ? 'bg-soft' : ''}`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex size-7 shrink-0 items-center justify-center rounded-full text-small ${stageDots[mark.state]}`}
+      <div className="flex flex-col gap-2 self-center">
+        <p className="text-small text-muted">
+          {t('home.crossing.position', {
+            current: summary.current,
+            total: summary.stages.length,
+          })}
+        </p>
+        <ol aria-label={t('home.stages.label')} className="flex flex-col gap-1">
+          {summary.stages.map((mark, index) => (
+            <li
+              key={mark.stage}
+              aria-current={mark.state === 'current' ? 'step' : undefined}
+              className={`flex items-center gap-3 rounded-control px-3 py-2 ${mark.state === 'current' ? 'bg-soft' : ''}`}
             >
-              {mark.state === 'done' ? <Icon name="check" size={16} /> : index + 1}
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className={mark.state === 'current' ? 'font-semibold' : ''}>
-                {t(`home.stages.${mark.stage}`)}
+              <span
+                aria-hidden="true"
+                className={`flex size-7 shrink-0 items-center justify-center rounded-full text-small ${stageDots[mark.state]}`}
+              >
+                {mark.state === 'done' ? <Icon name="check" size={16} /> : index + 1}
               </span>
-              <span className="text-small text-muted">
-                {note(mark, summary.step.answered, summary.step.total)}
+              <span className="flex min-w-0 flex-col">
+                <span className={mark.state === 'current' ? 'font-semibold' : ''}>
+                  {t(`home.stages.${mark.stage}`)}
+                </span>
+                <span className="text-small text-muted">
+                  {note(mark, summary.step.answered, summary.step.total)}
+                </span>
               </span>
-            </span>
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+      </div>
     </div>
   );
 }
 
-function DestinationsBlock({ inCase }: { readonly inCase: boolean }) {
+function DestinationsBlock({ inCase }: { readonly inCase: boolean | undefined }) {
   const { t } = useTranslation();
-  const comparison = useQuery({ ...comparisonQuery, enabled: inCase, staleTime: blockStaleMs });
+  const comparison = useQuery({
+    ...comparisonQuery,
+    enabled: inCase === true,
+    staleTime: blockStaleMs,
+  });
   return (
     <Block title={t('home.dashboard.destinations')}>
-      {inCase ? (
-        <Loaded query={comparison}>{(data) => <TopDestinations comparison={data} />}</Loaded>
-      ) : (
-        <p className="text-muted">{t('home.destinations.body')}</p>
-      )}
+      <CaseData inCase={inCase} query={comparison} outside={t('home.destinations.body')}>
+        {(data) => <TopDestinations comparison={data} />}
+      </CaseData>
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>
           {t('home.destinations.compare')}
@@ -201,14 +232,12 @@ function DestinationsBlock({ inCase }: { readonly inCase: boolean }) {
 function TopDestinations({ comparison }: { readonly comparison: DestinationComparison }) {
   const words = useKnowledgeWords();
   const { t } = words;
-  const top = comparison.countries
-    .filter((country) => country.group === 'ranked' && country.total !== null)
-    .slice(0, topDestinations);
+  const top = topRanked(comparison, topDestinations);
   if (top.length === 0) return <p className="text-muted">{t('home.dashboard.noRanking')}</p>;
   return (
     <ol className="flex flex-col gap-3">
       {top.map((country, index) => {
-        const total = words.decimal(country.total ?? '0');
+        const total = words.decimal(country.total);
         return (
           <li key={country.country} className="flex flex-col gap-1.5">
             <span className="flex items-baseline justify-between gap-3">
@@ -221,7 +250,7 @@ function TopDestinations({ comparison }: { readonly comparison: DestinationCompa
                 <span className="sr-only">{t('compare.totalLabel', { total })}</span>
               </span>
             </span>
-            <Bar ratio={Number(country.total) / 10} lead={index === 0} row={index} />
+            <Bar ratio={Number(country.total) / 10} lead={country.rank === 1} row={index} />
           </li>
         );
       })}
@@ -229,16 +258,14 @@ function TopDestinations({ comparison }: { readonly comparison: DestinationCompa
   );
 }
 
-function PlanBlock({ inCase }: { readonly inCase: boolean }) {
+function PlanBlock({ inCase }: { readonly inCase: boolean | undefined }) {
   const { t } = useTranslation();
-  const plan = useQuery({ ...familyPlanQuery, enabled: inCase, staleTime: blockStaleMs });
+  const plan = useQuery({ ...familyPlanQuery, enabled: inCase === true, staleTime: blockStaleMs });
   return (
     <Block title={t('home.dashboard.plan')}>
-      {inCase ? (
-        <Loaded query={plan}>{(data) => <PlanFigures plan={data} />}</Loaded>
-      ) : (
-        <p className="text-muted">{t('home.plan.body')}</p>
-      )}
+      <CaseData inCase={inCase} query={plan} outside={t('home.plan.body')}>
+        {(data) => <PlanSummary plan={data} />}
+      </CaseData>
       <div className={linkRow}>
         <Link to="/family/plan" className={textLinkClass}>
           {t('home.plan.open')}
@@ -248,36 +275,29 @@ function PlanBlock({ inCase }: { readonly inCase: boolean }) {
   );
 }
 
-function PlanFigures({ plan }: { readonly plan: FamilyPlan }) {
+function PlanSummary({ plan }: { readonly plan: FamilyPlan }) {
   const { t } = useTranslation();
-  if (plan.moves.length === 0) return <p className="text-muted">{t('home.dashboard.planEmpty')}</p>;
-  const stages = new Set(plan.moves.map((move) => move.stage)).size;
+  const { moves, stages, unplanned } = planFigures(plan);
+  if (moves === 0) return <p className="text-muted">{t('home.dashboard.planEmpty')}</p>;
   return (
     <div className="flex flex-col gap-1">
-      <p className="font-display text-page-title tracking-tight">
-        <span className="font-numeric">{plan.moves.length}</span>{' '}
-        <span className="font-sans text-body font-medium tracking-normal text-muted">
-          {t('home.dashboard.moves', { count: plan.moves.length, stages })}
-        </span>
+      <p className="font-display text-title tracking-tight">
+        {t('home.dashboard.moves', { count: moves, stages })}
       </p>
-      <p className="text-muted">
-        {t('home.dashboard.unplanned', { count: plan.unplanned.length })}
-      </p>
+      <p className="text-muted">{t('home.dashboard.unplanned', { count: unplanned })}</p>
     </div>
   );
 }
 
 function FamilyBlock({
-  props: { view, summary, briefUpdatedAt },
-}: {
-  readonly props: Pick<HomeProps, 'view' | 'summary' | 'briefUpdatedAt'>;
-}) {
+  view,
+  summary,
+  briefUpdatedAt,
+}: Pick<HomeProps, 'view' | 'summary' | 'briefUpdatedAt'>) {
   const { t } = useTranslation();
   const when = useDateFormat();
   const inCase = view !== undefined && view !== null;
-  const withAccount = inCase
-    ? view.people.filter((person) => person.id !== view.me && person.accountId !== null).length
-    : 0;
+  const withAccount = inCase ? othersWithAccount(view) : 0;
   return (
     <Block
       title={t('home.family.title')}
@@ -315,18 +335,20 @@ function ReportsBlock({
   inCase,
   briefSaved,
 }: {
-  readonly inCase: boolean;
+  readonly inCase: boolean | undefined;
   readonly briefSaved: boolean;
 }) {
   const { t } = useTranslation();
-  const reports = useQuery({ ...familyReportsQuery, enabled: inCase, staleTime: blockStaleMs });
+  const reports = useQuery({
+    ...familyReportsQuery,
+    enabled: inCase === true,
+    staleTime: blockStaleMs,
+  });
   return (
     <Block title={t('home.dashboard.reports')}>
-      {inCase ? (
-        <Loaded query={reports}>{(data) => <LatestReport reports={data} />}</Loaded>
-      ) : (
-        <p className="text-muted">{t('home.reports.body')}</p>
-      )}
+      <CaseData inCase={inCase} query={reports} outside={t('home.reports.body')}>
+        {(data) => <LatestReport reports={data} />}
+      </CaseData>
       <div className={linkRow}>
         <Link to="/reports" className={textLinkClass}>
           {t('home.dashboard.allReports')}

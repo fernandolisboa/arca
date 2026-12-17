@@ -7,11 +7,11 @@ import { useTranslation } from 'react-i18next';
 import { knowledgeVersionsQuery } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { useDateFormat } from '../use-date-format.js';
+import { othersWithAccount } from './blocks.js';
+import { linkRow } from './parts.js';
 import type { ShortcutArea } from './summary.js';
 
-const linkRow = 'mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2';
-
-/** The Mapa da travessia marks each card with its area's colour: a band of decoration on top. */
+/** The Mapa da travessia marks each card with its area's colour: a strip along the top edge. */
 const accentEdges = {
   family: 'border-t-4 border-t-area-family',
   destinations: 'border-t-4 border-t-area-destinations',
@@ -85,9 +85,7 @@ export function FamilyCard({
   const { t } = useTranslation();
   const when = useDateFormat();
   const inCase = view !== undefined && view !== null;
-  const withAccount = inCase
-    ? view.people.filter((person) => person.id !== view.me && person.accountId !== null).length
-    : 0;
+  const withAccount = inCase ? othersWithAccount(view) : 0;
   return (
     <AreaCard title={t('home.family.title')} spot="people" area="family" accented={accented}>
       {inCase && (

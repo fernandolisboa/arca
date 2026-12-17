@@ -4,16 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { DestinationsCard, FamilyCard, PlanCard, RulesCard, VaultCard } from './area-cards.js';
 import { useGreeting } from './greeting.js';
 import type { HomeProps } from './home-props.js';
-import { NextMove, PeopleProgress, useStageNote } from './parts.js';
+import { heroTitle, NextMove, PeopleProgress, useStageNote } from './parts.js';
 import { homeShortcuts, type HomeSummary, type ShortcutArea } from './summary.js';
 
 /** Literal classes, so Tailwind generates them: one column per stop under its island. */
-const stopColumns = {
+const stopColumns: Readonly<Partial<Record<number, string>>> = {
   2: 'sm:grid-cols-2',
   3: 'sm:grid-cols-3',
   4: 'sm:grid-cols-4',
-  5: 'sm:grid-cols-5',
-} as const;
+};
 
 /** The Mapa da travessia home for a confirmed account (ADR-0047). */
 export function MapHome({ name, view, summary, briefUpdatedAt, admin }: HomeProps) {
@@ -68,10 +67,7 @@ function Band({
         <p className="text-small font-semibold tracking-wide text-band-light uppercase first-letter:uppercase">
           {date}
         </p>
-        <h2
-          id={titleId}
-          className="font-display text-hero tracking-tight break-words hyphens-auto sm:text-display"
-        >
+        <h2 id={titleId} className={heroTitle}>
           {greeting}
         </h2>
         {summary !== undefined && (
@@ -98,7 +94,7 @@ function Voyage({ summary }: { readonly summary: HomeSummary }) {
   const { t } = useTranslation();
   const note = useStageNote();
   const { stages, step } = summary;
-  const columns = stopColumns[stages.length as keyof typeof stopColumns];
+  const columns = stopColumns[stages.length] ?? '';
   return (
     <div className="flex flex-col gap-2">
       <div className="hidden sm:block">
