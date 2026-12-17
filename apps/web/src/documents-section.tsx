@@ -225,7 +225,10 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
   const [outcome, setOutcome] = useState<{ done: Done } | { failure: DocumentFailure }>();
   const statusRef = useRef<HTMLParagraphElement>(null);
   const names = useNames();
-  const [view, setView] = useState<CountryView>(allDocuments);
+  const [chosenView, setView] = useState<CountryView>(allDocuments);
+  // The empty vault shows no shelves, so it files a new document under none of them.
+  const view =
+    documents.isSuccess && documents.data.opened.length === 0 ? allDocuments : chosenView;
   const [bringing, setBringing] = useState(false);
   const country = view === allDocuments || view === unfiledDocuments ? undefined : view;
   const show = (next: CountryView) => {
@@ -383,7 +386,7 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
             headingLevel={4}
             title={t('vault.documents.emptyTitle')}
             body={t('vault.documents.empty')}
-            action={addControl(undefined)}
+            action={addControl(country)}
           />
         </div>
       )}
