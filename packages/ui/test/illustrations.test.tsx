@@ -4,7 +4,11 @@ import { Spot, spotNames } from '../src/illustrations/spot.js';
 import { EmptyState } from '../src/patterns/empty-state.js';
 
 /** The text a screen reader could reach: every text node outside tags. */
-const text = (html: string) => html.replace(/<[^>]+>/g, '').trim();
+const text = (html: string) =>
+  [...html.matchAll(/>([^<]*)</g)]
+    .map((match) => match[1])
+    .join('')
+    .trim();
 
 describe.each(spotNames)('the %s spot', (name) => {
   const html = renderToStaticMarkup(<Spot name={name} />);
