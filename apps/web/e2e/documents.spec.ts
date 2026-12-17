@@ -386,6 +386,12 @@ test('shows an illustrated empty state, still and complete with reduced motion, 
 
   const empty = page.getByRole('region', { name: 'Escolha uma rota primeiro' });
   await expect(empty).toBeVisible();
+  // The page header names the area the route belongs to, from the navigation map.
+  const header = page
+    .getByRole('region', { name: 'Lista de documentos' })
+    .locator('header')
+    .first();
+  await expect(header.getByText('Plano', { exact: true })).toBeVisible();
   await expect(empty.getByRole('link', { name: 'Ver as rotas da família' })).toBeVisible();
   // The drawing is decoration: hidden from screen readers, never a tab stop.
   const drawing = empty.locator('svg[data-spot="documents"]');

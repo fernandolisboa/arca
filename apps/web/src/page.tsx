@@ -34,51 +34,19 @@ export function Page({
       aria-labelledby={titleId}
       className={`flex flex-col gap-5 ${narrow ? 'mx-auto max-w-md' : 'w-full'}`}
     >
-      {narrow ? (
-        <NarrowIntro titleId={titleId} title={title} lead={lead} actions={actions} />
-      ) : (
-        // A screen hint returns focus to the intro when it closes, so the place is not lost.
-        <PageHeader
-          introId={pageIntroId}
-          titleId={titleId}
-          title={title}
-          lead={lead}
-          actions={actions}
-          area={area === undefined ? undefined : t(`shell.areas.${area.id}`)}
-          spot={area?.spot}
-        />
-      )}
+      {/* A screen hint returns focus to the intro when it closes, so the place is not lost. */}
+      <PageHeader
+        introId={pageIntroId}
+        titleId={titleId}
+        title={title}
+        lead={lead}
+        actions={actions}
+        compact={narrow}
+        areaLabel={area === undefined ? undefined : t(`shell.areas.${area.id}`)}
+        spot={area?.spot}
+      />
       {children}
     </section>
-  );
-}
-
-function NarrowIntro({
-  titleId,
-  title,
-  lead,
-  actions,
-}: {
-  readonly titleId: string;
-  readonly title: string;
-  readonly lead: string | undefined;
-  readonly actions: ReactNode;
-}) {
-  const intro = (
-    <div id={pageIntroId} tabIndex={-1} className="flex flex-col gap-2 outline-none">
-      <h2 id={titleId} className="font-display text-title">
-        {title}
-      </h2>
-      {lead !== undefined && <p className="max-w-prose text-muted">{lead}</p>}
-    </div>
-  );
-  return actions === undefined ? (
-    intro
-  ) : (
-    <div className="flex items-start justify-between gap-3">
-      {intro}
-      {actions}
-    </div>
   );
 }
 

@@ -16,7 +16,7 @@ export interface MenuPage {
 export interface MenuArea {
   readonly id: string;
   readonly icon: IconName;
-  /** The drawing at the top of the area's pages. */
+  /** The drawing at the top of the area's pages; the home draws its own scene instead. */
   readonly spot: SpotName;
   readonly pages: readonly [MenuPage, ...MenuPage[]];
 }

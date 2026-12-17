@@ -109,7 +109,7 @@ describe('PageHeader', () => {
     <PageHeader
       titleId={header.titleId}
       introId={header.introId}
-      area={header.area}
+      areaLabel={header.area}
       title={header.title}
       lead={header.lead}
       spot="logbook"
@@ -122,6 +122,11 @@ describe('PageHeader', () => {
     expect(full.match(/<h2 /g)).toHaveLength(1);
     expect(full).toContain(`<h2 id="${header.titleId}"`);
     expect(full).toContain(`<div id="${header.introId}" tabindex="-1"`);
+  });
+
+  it('adds no Tab stop of its own: only the screen-wide controls are reached by Tab', () => {
+    expect(full.match(/tabindex="(?!-1)/g)).toBeNull();
+    expect(full.match(/<(a|button|input|select|textarea)\b/g)).toEqual(['<button']);
   });
 
   it('sets the title at the display step from 640 px and the page-title step below', () => {
@@ -140,5 +145,17 @@ describe('PageHeader', () => {
     expect(text(bare)).toBe(header.bareTitle);
     expect(bare).not.toContain('<svg');
     expect(bare).not.toContain('tabindex');
+  });
+});
+
+describe('PageHeader, compact', () => {
+  const compact = renderToStaticMarkup(
+    <PageHeader titleId={header.bareId} title={header.title} lead={header.lead} compact />,
+  );
+
+  it('keeps the plain title step for a narrow page', () => {
+    expect(compact).toMatch(/<h2[^>]*class="font-display text-title"/);
+    expect(compact).not.toContain('text-display');
+    expect(text(compact)).toBe(`${header.title}${header.lead}`);
   });
 });
