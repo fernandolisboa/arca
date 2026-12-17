@@ -1,5 +1,5 @@
 /**
- * The twelve appearance axes, their identifiers and built-in defaults (spec 0006, Defaults). This
+ * The thirteen appearance axes, their identifiers and built-in defaults (spec 0006, Defaults). This
  * module imports nothing, so the boot script and the build config can use it without React or CSS.
  */
 export const axes = {
@@ -50,6 +50,11 @@ export const axes = {
   },
   contrast: { attribute: 'data-contrast', values: ['standard', 'high'], default: 'standard' },
   motion: { attribute: 'data-motion', values: ['on', 'off'], default: 'on' },
+  homeStyle: {
+    attribute: 'data-home',
+    values: ['logbook', 'map', 'dashboard'],
+    default: 'logbook',
+  },
 } as const;
 
 export type Axes = typeof axes;

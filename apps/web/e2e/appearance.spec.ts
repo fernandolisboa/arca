@@ -28,6 +28,7 @@ async function firstPaint(page: Page) {
         mode: root.getAttribute('data-mode'),
         nav: root.getAttribute('data-nav-narrow'),
         motion: root.getAttribute('data-motion'),
+        home: root.getAttribute('data-home'),
         color: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null,
       });
     });
@@ -48,6 +49,7 @@ const defaults = {
   theme: axes.theme.default,
   mode: axes.mode.default,
   nav: axes.navNarrow.default,
+  home: axes.homeStyle.default,
   color: palettes[axes.theme.default][axes.mode.default].bg.toLowerCase(),
 };
 
@@ -55,13 +57,17 @@ test('applies stored choices before the app starts', async ({ page }) => {
   const problems = watchProblems(page);
   await store(
     page,
-    JSON.stringify({ v: 1, axes: { theme: 'panel', mode: 'light', navNarrow: 'fixed-dock' } }),
+    JSON.stringify({
+      v: 1,
+      axes: { theme: 'panel', mode: 'light', navNarrow: 'fixed-dock', homeStyle: 'dashboard' },
+    }),
   );
   expect(await firstPaint(page)).toEqual({
     theme: 'panel',
     mode: 'light',
     nav: 'fixed-dock',
     motion: 'on',
+    home: 'dashboard',
     color: palettes.panel.light.bg.toLowerCase(),
   });
   expect(problems).toEqual([]);
@@ -83,13 +89,38 @@ test('falls back to the defaults on tampered or unknown values', async ({ page }
     page,
     JSON.stringify({
       v: 1,
-      axes: { theme: '"><script>alert(1)</script>', mode: 'neon', motion: 'off' },
+      axes: {
+        theme: '"><script>alert(1)</script>',
+        mode: 'neon',
+        motion: 'off',
+        homeStyle: 'lighthouse',
+      },
     }),
   );
   expect(await firstPaint(page)).toEqual({
     ...defaults,
     motion: 'off',
   });
+  expect(problems).toEqual([]);
+});
+
+test('keeps the home style chosen in Settings across a reload', async ({ page }) => {
+  const problems = watchProblems(page);
+  await page.goto('/settings?section=appearance');
+  const style = page.getByRole('group', { name: 'Estilo do início' });
+  await expect(style.getByRole('radio', { name: 'Padrão (Diário de bordo)' })).toBeChecked();
+  await style.getByRole('radio', { name: 'Mapa da travessia' }).check();
+  await expect(page.locator('html')).toHaveAttribute('data-home', 'map');
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-home', 'map');
+  await expect(
+    page.getByRole('group', { name: 'Estilo do início' }).getByRole('radio', {
+      name: 'Mapa da travessia',
+    }),
+  ).toBeChecked();
+  await page.goto('/');
+  await expect(page.locator('svg[data-scene="sea"]')).toHaveCount(1);
   expect(problems).toEqual([]);
 });
 

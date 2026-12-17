@@ -1,7 +1,11 @@
 import { createServer, request as forward } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { family, signedIn } from './case-accounts.js';
+import { resetRateLimits } from './postgres/accounts.js';
 import { reportViolations, watchProblems } from './problems.js';
+import { databaseServer } from './servers.js';
 
 test.beforeEach(async ({ page }) => {
   await reportViolations(page);
@@ -34,6 +38,88 @@ test('renders the home page in pt-BR with the API status', async ({ page }) => {
   );
   expect(overflow).toBe(0);
   expect(problems).toEqual([]);
+});
+
+test('opens on the Diário de bordo scene, beside the words on a desktop and above them on a phone', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  await page.goto('/');
+  const hero = page.getByRole('region', {
+    name: 'Assessoria de imigração para a sua família, do planejamento até a chegada.',
+  });
+  const scene = hero.locator('svg[data-scene="sea"]');
+  await expect(scene).toHaveAttribute('aria-hidden', 'true');
+  await expect(hero.getByRole('link', { name: 'Entrar' })).toBeVisible();
+
+  const sceneBox = await scene.boundingBox();
+  const titleBox = await hero.getByRole('heading', { level: 2 }).boundingBox();
+  const wide = (page.viewportSize()?.width ?? 0) >= 1024;
+  if (wide) expect(sceneBox?.x).toBeGreaterThan((titleBox?.x ?? 0) + (titleBox?.width ?? 0) - 1);
+  else expect(sceneBox?.y ?? 0).toBeLessThan(titleBox?.y ?? 0);
+  expect(problems).toEqual([]);
+});
+
+test.describe('signed in', () => {
+  test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see README)');
+  test.beforeAll(async () => {
+    await resetRateLimits();
+  });
+
+  test('shows the next step, the crossing and how far each person has got', async ({ page }) => {
+    const problems = watchProblems(page);
+    await signedIn(page);
+    await family(page);
+    await page.goto(databaseServer.origin);
+
+    const hero = page.getByRole('region', { name: /, Ana\.$/ });
+    await expect(hero.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(
+      hero.getByRole('heading', { level: 3, name: 'Conte o que a família quer' }),
+    ).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Escrever o relato' })).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Continuar' })).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Responder ao questionário' }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continuar' })).toHaveAttribute(
+      'href',
+      '/family/questions',
+    );
+
+    const crossing = page.getByRole('region', { name: 'A travessia' });
+    await expect(crossing.getByText('Etapa 2 de 3')).toBeVisible();
+    const stages = crossing.getByRole('list', { name: 'Etapas do caso' }).getByRole('listitem');
+    await expect(stages).toHaveCount(3);
+    await expect(stages.nth(0)).toContainText('Feita');
+    await expect(stages.nth(1)).toHaveAttribute('aria-current', 'step');
+    await expect(stages.nth(1)).toContainText(/\d+ de \d+ respostas/);
+    await expect(stages.nth(2)).toContainText('Depois das respostas');
+
+    const people = crossing.getByRole('region', { name: 'Quem já respondeu' });
+    for (const name of ['Ana', 'Criança']) {
+      await expect(people.getByRole('progressbar', { name })).toHaveAttribute(
+        'aria-valuetext',
+        /^\d+ de \d+$/,
+      );
+    }
+    const destinations = page.getByRole('article', { name: 'Destinos' });
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      const crossingBox = await crossing.boundingBox();
+      const destinationsBox = await destinations.boundingBox();
+      expect(destinationsBox?.y ?? 0).toBeCloseTo(crossingBox?.y ?? 1, 0);
+      expect(destinationsBox?.x ?? 0).toBeGreaterThan(crossingBox?.x ?? 0);
+    }
+    await expect(
+      page.getByRole('region', { name: 'Atalhos' }).getByRole('article', { name: 'Destinos' }),
+    ).toHaveCount(0);
+
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)])).toEqual([]);
+    expect(problems).toEqual([]);
+  });
 });
 
 test('activates the service worker without any violation', async ({ page }) => {

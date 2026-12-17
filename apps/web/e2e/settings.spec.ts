@@ -44,7 +44,7 @@ test('splits the settings into categories and labels every control', async ({ pa
   await expect(page.getByRole('heading', { level: 3, name: 'Aparência' })).toBeVisible();
 
   const sections = [
-    ['Aparência', ['Cores', 'Claro ou escuro', 'Fontes', 'Cantos']],
+    ['Aparência', ['Cores', 'Claro ou escuro', 'Fontes', 'Cantos', 'Estilo do início']],
     [
       'Navegação',
       ['Navegação no celular', 'Navegação em telas grandes', 'Tamanho do menu', 'Esconder o menu'],
