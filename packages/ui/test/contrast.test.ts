@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Palette,
+  areaAccents,
   axes,
   highContrast,
   illustrationHighContrast,
@@ -132,7 +133,6 @@ describe.each(cases)('$theme $mode', ({ theme, mode }) => {
   });
 });
 
-const areaAccents = ['areaFamily', 'areaDestinations', 'areaPlan', 'areaVault'] as const;
 const grounds = ['bg', 'surface'] as const;
 
 describe.each(cases)('$theme $mode drawings', ({ theme, mode }) => {

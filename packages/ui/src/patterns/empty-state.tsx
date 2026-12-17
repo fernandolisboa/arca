@@ -29,7 +29,10 @@ export function EmptyState({ spot, title, body, action, headingLevel = 3 }: Empt
     >
       <Spot name={spot} className="size-24 animate-rise sm:size-28 lg:size-36" />
       <div className="flex min-w-0 flex-col items-center gap-3 sm:items-start">
-        <Heading id={titleId} className="font-display text-title break-words">
+        <Heading
+          id={titleId}
+          className={`font-display break-words ${headingLevel === 4 ? 'text-lead' : 'text-title'}`}
+        >
           {title}
         </Heading>
         <p className="max-w-prose text-muted">{body}</p>

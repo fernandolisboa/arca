@@ -47,7 +47,7 @@ describe('Spot', () => {
 
 const words = {
   title: 'Nenhum relatório ainda',
-  body: 'O relatório junta o relato e as regras num plano.',
+  body: 'O relatório junta o relato e as regras em estratégias.',
   action: 'Abrir o relato',
   bareTitle: 'Vazio',
   bareBody: 'Nada aqui.',
@@ -68,9 +68,10 @@ describe('EmptyState', () => {
     const labelledBy = /<section aria-labelledby="([^"]+)"/.exec(html)?.[1];
     expect(html).toContain(`<h4 id="${labelledBy ?? ''}"`);
     expect(text(html)).toBe(
-      'Nenhum relatório aindaO relatório junta o relato e as regras num plano.Abrir o relato',
+      'Nenhum relatório aindaO relatório junta o relato e as regras em estratégias.Abrir o relato',
     );
     expect(html).toContain('data-spot="logbook"');
+    expect(html).toContain('<a href="/family/intake">');
   });
 
   it('moves only the drawing in, so the words never fade', () => {

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import {
   type FontRole,
+  areaAccents,
   type IllustrationPalette,
   type ResolvedMode,
   type ThemeId,
@@ -43,10 +44,11 @@ function prefixed(values: Readonly<Record<string, string>>, group = ''): Record<
 
 /** The drawings' tokens: `--arca-il-*`, and the area accents as `--arca-area-*`. */
 function illustrationDeclarations(illustration: IllustrationPalette): Declarations {
-  const { areaFamily, areaDestinations, areaPlan, areaVault, ...drawing } = illustration;
+  const areas = new Set<string>(areaAccents);
+  const entries = Object.entries(illustration);
   return {
-    ...prefixed({ ...drawing }, 'il-'),
-    ...prefixed({ areaFamily, areaDestinations, areaPlan, areaVault }),
+    ...prefixed(Object.fromEntries(entries.filter(([key]) => !areas.has(key))), 'il-'),
+    ...prefixed(Object.fromEntries(entries.filter(([key]) => areas.has(key)))),
   };
 }
 
@@ -62,21 +64,16 @@ function paletteDeclarations(theme: ThemeId, mode: ResolvedMode): Declarations {
 function highContrastDeclarations(theme: ThemeId, mode: ResolvedMode): Declarations {
   const palette = withHighContrast(palettes[theme][mode], highContrast[theme][mode]);
   const { muted, line, second, primary, accent, okInk, warnInk, dangerInk } = palette;
-  const { line: ilLine, ...areas } = illustrationHighContrastFor(theme, mode, palette.ink);
-  return {
-    ...prefixed({ muted, line, second, primary, accent, okInk, warnInk, dangerInk }),
-    ...prefixed({ line: ilLine }, 'il-'),
-    ...prefixed(areas),
-  };
-}
-
-function illustrationHighContrastFor(theme: ThemeId, mode: ResolvedMode, ink: string) {
-  const { line, areaFamily, areaDestinations, areaPlan, areaVault } = illustrationWithHighContrast(
+  const drawing = illustrationWithHighContrast(
     illustrations[theme][mode],
     illustrationHighContrast[theme][mode],
-    ink,
+    palette.ink,
   );
-  return { line, areaFamily, areaDestinations, areaPlan, areaVault };
+  return {
+    ...prefixed({ muted, line, second, primary, accent, okInk, warnInk, dangerInk }),
+    ...prefixed({ line: drawing.line }, 'il-'),
+    ...prefixed(Object.fromEntries(areaAccents.map((key) => [key, drawing[key]]))),
+  };
 }
 
 const stack = (role: FontRole) => `'${role.family}', ${role.fallback}`;

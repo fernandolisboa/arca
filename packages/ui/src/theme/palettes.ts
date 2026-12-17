@@ -337,10 +337,13 @@ export interface IllustrationPalette {
   readonly areaVault: string;
 }
 
+/** The area accents among the drawings' keys. */
+export const areaAccents = ['areaFamily', 'areaDestinations', 'areaPlan', 'areaVault'] as const;
+
 /** What `data-contrast="high"` changes in a drawing: the outline and the accents stand out. */
 export type IllustrationHighContrast = Pick<
   IllustrationPalette,
-  'line' | 'areaFamily' | 'areaDestinations' | 'areaPlan' | 'areaVault'
+  'line' | (typeof areaAccents)[number]
 >;
 
 /** The drawings keep the mark's woods in every theme, as the mark does. */

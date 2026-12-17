@@ -26,7 +26,8 @@ export interface SpotProps {
   readonly className?: string;
 }
 
-const outline = 'fill-none stroke-il-line [stroke-linecap:round] [stroke-linejoin:round]';
+const roundStroke = 'fill-none [stroke-linecap:round] [stroke-linejoin:round]';
+const outline = `${roundStroke} stroke-il-line`;
 /** A part that lands like a stamp once the drawing is shown; at rest it is simply there. */
 const stamped = '[transform-box:fill-box] origin-center animate-stamp';
 
@@ -101,11 +102,7 @@ function Documents() {
       <path d="M39 34 H62 M39 42 H62 M39 50 H54" strokeWidth="2.5" className={outline} />
       <g className={stamped}>
         <circle cx="62" cy="62" r="12" strokeWidth="3" className="fill-il-paper stroke-area-plan" />
-        <path
-          d="M56 62 l4 4 l8 -9"
-          strokeWidth="3"
-          className="fill-none stroke-area-plan [stroke-linecap:round] [stroke-linejoin:round]"
-        />
+        <path d="M56 62 l4 4 l8 -9" strokeWidth="3" className={`${roundStroke} stroke-area-plan`} />
       </g>
     </>
   );

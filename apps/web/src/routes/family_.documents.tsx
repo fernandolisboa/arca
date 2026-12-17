@@ -92,7 +92,7 @@ function Documents() {
       </Page>
     );
   }
-  if (route === '' || person === '') {
+  if (route === '') {
     return (
       <Page title={title}>
         <EmptyState
@@ -109,7 +109,7 @@ function Documents() {
     );
   }
   const status = checklist.error instanceof ApiError ? checklist.error.status : undefined;
-  if (status === 404 || status === 400) {
+  if (person === '' || status === 404 || status === 400) {
     return (
       <Page narrow title={title}>
         <p>{t('checklist.missing')}</p>

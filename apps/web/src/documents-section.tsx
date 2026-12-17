@@ -258,20 +258,36 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
     })();
   };
 
-  const add = () => {
+  /** Adds a document, filed under `into`; the empty vault shows no shelf, so it files none. */
+  const add = (into: string | undefined) => {
     if (filePicking === undefined) return;
     const picker = filePicking;
     change(
       async () => {
         const [file] = await picker.pick();
         if (file === undefined) return false;
-        await addDocument(passkeys, vault, file, t('vault.documents.fallbackName'), country);
+        await addDocument(passkeys, vault, file, t('vault.documents.fallbackName'), into);
         return true;
       },
       'added',
       true,
     );
   };
+
+  const addControl = (into: string | undefined) =>
+    filePicking === undefined ? (
+      <p className="text-muted">{t('vault.documents.cannotPick')}</p>
+    ) : (
+      <Button
+        disabled={waiting}
+        aria-busy={waiting}
+        onClick={() => {
+          add(into);
+        }}
+      >
+        {t('vault.documents.add')}
+      </Button>
+    );
 
   const message = waiting
     ? t('vault.documents.working')
@@ -367,15 +383,7 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
             headingLevel={4}
             title={t('vault.documents.emptyTitle')}
             body={t('vault.documents.empty')}
-            action={
-              filePicking === undefined ? (
-                <p className="text-muted">{t('vault.documents.cannotPick')}</p>
-              ) : (
-                <Button disabled={waiting} aria-busy={waiting} onClick={add}>
-                  {t('vault.documents.add')}
-                </Button>
-              )
-            }
+            action={addControl(undefined)}
           />
         </div>
       )}
@@ -411,13 +419,7 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
               )}
             </p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              {filePicking === undefined ? (
-                <p className="text-muted">{t('vault.documents.cannotPick')}</p>
-              ) : (
-                <Button disabled={waiting} aria-busy={waiting} onClick={add}>
-                  {t('vault.documents.add')}
-                </Button>
-              )}
+              {addControl(country)}
               {country !== undefined && !bringing && (
                 <button
                   type="button"
