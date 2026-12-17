@@ -1,6 +1,13 @@
 import type { CaseQuestions, CaseView } from '@arca/api-contract/client';
 import { menuAreas, type AreaId } from '../navigation.js';
-import { keptAnswers, nextStep, stages, type NextStep, type Stage } from './next-step.js';
+import {
+  keptAnswers,
+  nextStep,
+  stages,
+  type NextStep,
+  type PersonAnswers,
+  type Stage,
+} from './next-step.js';
 
 export type StageState = 'done' | 'current' | 'later';
 
@@ -9,11 +16,8 @@ export interface StageMark {
   readonly state: StageState;
 }
 
-export interface PersonProgress {
-  readonly personId: string;
+export interface PersonProgress extends PersonAnswers {
   readonly name: string;
-  readonly answered: number;
-  readonly total: number;
 }
 
 /** The step a home offers: `start` is the family stage before the case exists. */
@@ -33,7 +37,6 @@ export interface HomeSummary {
   /** A case that moved on without a saved brief: telling the story leads (ADR-0043). */
   readonly briefCallLeads: boolean;
   readonly stages: readonly StageMark[];
-  /** The current stage's position, from 1. */
   readonly current: number;
   readonly people: readonly PersonProgress[];
 }
@@ -50,7 +53,6 @@ export function homeSummary(
   const step = nextStep(view, questions, briefSaved);
   const current = stages.indexOf(step.stage);
   const names = new Map(view?.people.map((person) => [person.id, person.displayName]));
-  const people = view === null ? [] : keptAnswers(questions);
   return {
     step,
     stepKey: view === null ? 'start' : step.stage,
@@ -60,7 +62,7 @@ export function homeSummary(
       state: index < current ? 'done' : index === current ? 'current' : 'later',
     })),
     current: current + 1,
-    people: people.flatMap((person) => {
+    people: keptAnswers(questions).flatMap((person) => {
       const name = names.get(person.personId);
       return name === undefined ? [] : [{ ...person, name }];
     }),

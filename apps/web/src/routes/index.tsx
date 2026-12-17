@@ -84,7 +84,6 @@ function SignedOut() {
   );
 }
 
-/** Until the account is confirmed, only the vault is open. */
 function Unconfirmed() {
   const { t } = useTranslation();
   const titleId = useId();

@@ -13,20 +13,18 @@ const linkRow = 'mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2';
 function AreaCard({
   title,
   spot,
-  className = '',
   children,
 }: {
   readonly title: string;
   /** Without one, the card shows the rules icon: only Regras is outside the areas. */
   readonly spot?: SpotName;
-  readonly className?: string;
   readonly children: ReactNode;
 }) {
   const titleId = useId();
   return (
     <article
       aria-labelledby={titleId}
-      className={`${cardClass} flex min-w-0 flex-col gap-3 p-6 sm:p-7 ${className}`}
+      className={`${cardClass} flex min-w-0 flex-col gap-3 p-6 sm:p-7`}
     >
       <div className="flex items-start justify-between gap-4">
         <h3 id={titleId} className="font-display text-title tracking-tight">
@@ -99,10 +97,10 @@ export function FamilyCard({
   );
 }
 
-export function DestinationsCard({ className = '' }: { readonly className?: string }) {
+export function DestinationsCard() {
   const { t } = useTranslation();
   return (
-    <AreaCard title={t('home.destinations.title')} spot="places" className={className}>
+    <AreaCard title={t('home.destinations.title')} spot="places">
       <p className="text-muted">{t('home.destinations.body')}</p>
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>
@@ -116,7 +114,6 @@ export function DestinationsCard({ className = '' }: { readonly className?: stri
   );
 }
 
-/** The plan: once a brief is saved, the family report it feeds is the way in. */
 export function PlanCard({ briefSaved }: { readonly briefSaved: boolean }) {
   const { t } = useTranslation();
   return (
@@ -150,7 +147,6 @@ export function VaultCard() {
   );
 }
 
-/** For an admin: rule versions waiting for a decision. */
 export function RulesCard() {
   const { t } = useTranslation();
   const versions = useQuery(knowledgeVersionsQuery);

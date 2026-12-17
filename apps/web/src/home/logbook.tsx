@@ -13,6 +13,7 @@ import {
   type StageMark,
   type StepKey,
 } from './summary.js';
+import type { Stage } from './next-step.js';
 
 const kicker = 'text-small font-semibold tracking-wide text-accent uppercase';
 export const heroTitle =
@@ -24,6 +25,9 @@ const nextLinks = {
   questions: '/family/questions',
   routes: '/family/results',
 } as const satisfies Record<StepKey, string>;
+
+const besideCrossing: ShortcutArea = 'destinations';
+const shortcutRow = homeShortcuts.filter((area) => area !== besideCrossing);
 
 /** The words beside the sea scene from 1024 px, under it on a phone (spec 0006, Home). */
 export function LogbookHero({
@@ -84,17 +88,10 @@ export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: Home
   const briefSaved = briefUpdatedAt !== undefined;
   const cards: Record<ShortcutArea, ReactNode> = {
     family: <FamilyCard key="family" view={view} briefUpdatedAt={briefUpdatedAt} />,
-    destinations: (
-      <DestinationsCard
-        key="destinations"
-        className={summary === undefined ? 'lg:col-span-3' : ''}
-      />
-    ),
+    destinations: <DestinationsCard key="destinations" />,
     plan: <PlanCard key="plan" briefSaved={briefSaved} />,
     vault: <VaultCard key="vault" />,
   };
-  // The first area sits beside the crossing; the others follow in a row.
-  const [beside, ...rest] = homeShortcuts;
   return (
     <>
       <LogbookHero titleId={titleId}>
@@ -103,16 +100,18 @@ export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: Home
           (summary.briefCallLeads ? <BriefCall /> : <NextStep summary={summary} quiet={false} />)}
       </LogbookHero>
       {summary?.briefCallLeads === true && (
-        <section className={`${cardClass} p-6 sm:p-8`}>
+        <div className={`${cardClass} p-6 sm:p-8`}>
           <NextStep summary={summary} quiet />
-        </section>
+        </div>
       )}
       <div className="grid gap-6 lg:grid-cols-3">
         {summary !== undefined && <Crossing summary={summary} />}
-        {beside !== undefined && cards[beside]}
+        <div className={`grid ${summary === undefined ? 'lg:col-span-3' : ''}`}>
+          {cards[besideCrossing]}
+        </div>
       </div>
       <Shortcuts>
-        {rest.map((area) => cards[area])}
+        {shortcutRow.map((area) => cards[area])}
         {admin && <RulesCard />}
       </Shortcuts>
     </>
@@ -222,6 +221,12 @@ function Crossing({ summary }: { readonly summary: HomeSummary }) {
   );
 }
 
+const laterNotes = {
+  family: 'home.crossing.after.questions',
+  questions: 'home.crossing.after.questions',
+  routes: 'home.crossing.after.routes',
+} as const satisfies Record<Stage, string>;
+
 const stampRings = {
   done: 'border-2 border-accent text-accent',
   current: 'border-2 border-accent bg-soft',
@@ -244,7 +249,7 @@ function StageStamp({
     state === 'done'
       ? t('home.crossing.done')
       : state === 'later'
-        ? t(`home.crossing.after.${stage === 'routes' ? 'routes' : 'questions'}`)
+        ? t(laterNotes[stage])
         : stage === 'questions' && total > 0
           ? t('home.crossing.answers', { answered, total })
           : t('home.crossing.here');

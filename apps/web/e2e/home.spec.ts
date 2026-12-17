@@ -72,10 +72,20 @@ test.describe('signed in', () => {
     await family(page);
     await page.goto(databaseServer.origin);
 
-    await expect(page.getByRole('heading', { level: 2, name: /, Ana\.$/ })).toBeVisible();
+    const hero = page.getByRole('region', { name: /, Ana\.$/ });
+    await expect(hero.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(
+      hero.getByRole('heading', { level: 3, name: 'Conte o que a família quer' }),
+    ).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Escrever o relato' })).toBeVisible();
+    await expect(hero.getByRole('link', { name: 'Continuar' })).toHaveCount(0);
     await expect(
       page.getByRole('heading', { level: 3, name: 'Responder ao questionário' }),
     ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continuar' })).toHaveAttribute(
+      'href',
+      '/family/questions',
+    );
 
     const crossing = page.getByRole('region', { name: 'A travessia' });
     await expect(crossing.getByText('Etapa 2 de 3')).toBeVisible();
@@ -93,6 +103,17 @@ test.describe('signed in', () => {
         /^\d+ de \d+$/,
       );
     }
+    const destinations = page.getByRole('article', { name: 'Destinos' });
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      const crossingBox = await crossing.boundingBox();
+      const destinationsBox = await destinations.boundingBox();
+      expect(destinationsBox?.y ?? 0).toBeCloseTo(crossingBox?.y ?? 1, 0);
+      expect(destinationsBox?.x ?? 0).toBeGreaterThan(crossingBox?.x ?? 0);
+    }
+    await expect(
+      page.getByRole('region', { name: 'Atalhos' }).getByRole('article', { name: 'Destinos' }),
+    ).toHaveCount(0);
+
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
       .analyze();
