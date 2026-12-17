@@ -319,11 +319,10 @@ test('marks an item, links a vault document and finds it under the route’s cou
   await fixtureRoute(page, { ana: id('Ana'), child: id('Criança') });
 
   // The vault opens only in this page's memory, so the journey moves within the app from here.
-  // Phones reach the sections from the menu.
+  // Phones reach the pages from the menu, which lists each area's pages; the top bar shows the areas.
+  const narrow = (page.viewportSize()?.width ?? 0) < 768;
   const nav = async (name: string) => {
-    if ((page.viewportSize()?.width ?? 0) < 768) {
-      await page.getByRole('button', { name: 'Abrir menu' }).click();
-    }
+    if (narrow) await page.getByRole('button', { name: 'Abrir menu' }).click();
     await page.getByRole('link', { name, exact: true }).first().click();
   };
   await nav('Cofre');
@@ -331,7 +330,7 @@ test('marks an item, links a vault document and finds it under the route’s cou
   const certificate = 'certidao-exemplo.txt';
   await addFile(page, certificate, 'synthetic certificate');
 
-  await nav('Família');
+  await nav(narrow ? 'Pessoas' : 'Família');
   await page.getByRole('link', { name: 'Ver as rotas para a família' }).click();
   const phone = testInfo.project.name === 'phone';
   if (phone) await page.getByRole('button', { name: /Rota de teste para famílias/ }).click();
