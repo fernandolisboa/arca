@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { MapScene, type MapStop } from '../src/illustrations/map-scene.js';
 import { SeaScene } from '../src/illustrations/sea-scene.js';
 import { Spot, spotNames } from '../src/illustrations/spot.js';
 import { EmptyState } from '../src/patterns/empty-state.js';
@@ -12,9 +13,14 @@ const text = (html: string) =>
     .join('')
     .trim();
 
+function stopsOf(states: readonly MapStop[]) {
+  return states.map((state, index) => ({ id: `stop-${String(index)}`, state }));
+}
+
 const drawings = [
   ...spotNames.map((name) => [`the ${name} spot`, <Spot key={name} name={name} />] as const),
   ['the sea scene', <SeaScene key="sea" />] as const,
+  ['the map scene', <MapScene key="map" stops={stopsOf(['done', 'current', 'later'])} />] as const,
 ];
 
 describe.each(drawings)('%s', (_name, drawing) => {
@@ -37,8 +43,33 @@ describe.each(drawings)('%s', (_name, drawing) => {
     );
     const colours = classes.flatMap((name) => /^(?:fill|stroke)-(.+)$/.exec(name)?.slice(1) ?? []);
     expect(colours.length).toBeGreaterThan(0);
-    for (const colour of colours) expect(colour).toMatch(/^(il-|area-|none$)/);
+    for (const colour of colours) expect(colour).toMatch(/^(il-|area-|band(-|$)|none$)/);
     expect(html).not.toMatch(/#[0-9a-f]{3,6}\b/i);
+  });
+});
+
+describe('MapScene', () => {
+  const html = (states: readonly MapStop[]) =>
+    renderToStaticMarkup(<MapScene stops={stopsOf(states)} />);
+  const count = (markup: string, pattern: RegExp) => [...markup.matchAll(pattern)].length;
+
+  it('draws one island per stop and the ark only on the current one', () => {
+    const markup = html(['done', 'current', 'later']);
+    expect(count(markup, /data-stop="/g)).toBe(3);
+    expect(count(markup, /animate-bob/g)).toBe(1);
+    expect(markup).toMatch(/data-stop="current"[^]*animate-bob/);
+  });
+
+  it('draws the sailed legs whole at rest and dots the legs ahead', () => {
+    expect(count(html(['done', 'current', 'later']), /data-leg="sailed"/g)).toBe(1);
+    expect(count(html(['done', 'done', 'current']), /data-leg="sailed"/g)).toBe(2);
+    expect(count(html(['current', 'later', 'later']), /data-leg="sailed"/g)).toBe(0);
+    expect(html(['done', 'current', 'later'])).toMatch(/stroke-dasharray="1"[^>]*animate-draw/);
+  });
+
+  it('widens with the number of stops, keeping each island the same size', () => {
+    expect(html(['current', 'later'])).toMatch(/viewBox="0 0 800 /);
+    expect(html(['done', 'done', 'current', 'later'])).toMatch(/viewBox="0 0 1600 /);
   });
 });
 

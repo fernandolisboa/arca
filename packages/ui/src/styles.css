@@ -43,6 +43,14 @@
   --color-area-plan: var(--arca-area-plan);
   --color-area-vault: var(--arca-area-vault);
 
+  /* The Mapa da travessia band (spec 0006, Home): one deep sea whose words keep their contrast. */
+  --color-band: var(--arca-band-ground);
+  --color-band-ink: var(--arca-band-ink);
+  --color-band-muted: var(--arca-band-muted);
+  --color-band-light: var(--arca-band-light);
+  --color-band-foam: var(--arca-band-foam);
+  --color-band-land: var(--arca-band-land);
+
   --font-sans: var(--arca-font-body);
 
   --radius-card: var(--arca-radius-card);
@@ -91,10 +99,10 @@
   --animate-row-land: arca-row-land var(--arca-duration-base) var(--arca-ease-out) both;
 
   /*
-   * The illustrations' movement (spec 0006, Illustrations), on transform and opacity only. Each
-   * one rests at its visible state, so when the motion rule zeroes it the picture stays complete:
-   * entrances hold their last frame, and a loop's last frame is its first. Rise and stamp play
-   * once; bob, drift and beam are the idle loops of the home scenes.
+   * The illustrations' movement (spec 0006, Illustrations), on transform and opacity, plus the
+   * map's route stroke. Each one rests at its visible state, so when the motion rule zeroes it the
+   * picture stays complete: entrances hold their last frame, and a loop's last frame is its first.
+   * Rise, stamp and draw play once; bob, drift and beam are the idle loops of the home scenes.
    */
   --animate-rise: arca-rise var(--arca-duration-slow) var(--arca-ease-out) both;
   --animate-stamp: arca-stamp var(--arca-duration-slow) var(--arca-duration-slow)
@@ -102,6 +110,8 @@
   --animate-bob: arca-bob 5s ease-in-out infinite;
   --animate-drift: arca-drift 9s linear infinite;
   --animate-beam: arca-beam 3.2s ease-in-out infinite;
+  --animate-draw: arca-draw calc(var(--arca-duration-slow) * 4) var(--arca-duration-slow)
+    var(--arca-ease-out) both;
 
   @keyframes arca-rise {
     from {
@@ -137,6 +147,13 @@
   @keyframes arca-beam {
     50% {
       opacity: 0.12;
+    }
+  }
+
+  /* A path with pathLength="1" and a dash of 1 draws itself once; at rest it is whole. */
+  @keyframes arca-draw {
+    from {
+      stroke-dashoffset: 1;
     }
   }
 
