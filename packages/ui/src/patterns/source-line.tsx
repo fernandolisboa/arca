@@ -70,7 +70,7 @@ export function SourceLine({ href, verifiedOn, locale, message }: SourceLineProp
 export interface SourceChipProps {
   /** The source's address. Only `https:` is shown; the chip names its host. */
   readonly href: string;
-  /** The source's title, shown as the link's tooltip. */
+  /** The source's title: the link's tooltip, and read after the host by screen readers. */
   readonly title?: string;
 }
 
@@ -86,9 +86,10 @@ export function SourceChip({ href, title }: SourceChipProps) {
       href={url.href}
       rel="noopener noreferrer"
       title={title}
-      className="inline-flex min-h-8 items-center gap-1 rounded-chip bg-soft px-2.5 py-1 text-caption font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="relative inline-flex min-h-8 items-center gap-1 rounded-chip bg-soft px-2.5 py-1 text-caption font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {url.hostname}
+      {title !== undefined && <span className="sr-only">, {title}</span>}
       <Icon name="external" size={12} />
     </a>
   );

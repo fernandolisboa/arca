@@ -50,7 +50,7 @@ function Departure() {
       {all.length === 0 ? (
         <p className="text-muted">{t('departure.empty')}</p>
       ) : (
-        <PageColumns sideAt="start" side={<Index checklists={all} />}>
+        <PageColumns sideAt="start" side={<DepartureIndex checklists={all} />}>
           {all.map((checklist) => (
             <Checklist key={checklist.country} checklist={checklist} />
           ))}
@@ -71,7 +71,7 @@ function useCountryName() {
 }
 
 /** Every section of every checklist; the country goes in front only when there is more than one. */
-function Index({ checklists }: { readonly checklists: readonly DepartureChecklist[] }) {
+function DepartureIndex({ checklists }: { readonly checklists: readonly DepartureChecklist[] }) {
   const { t } = useTranslation();
   const countryName = useCountryName();
   const entries = checklists.flatMap((checklist) =>
@@ -146,12 +146,14 @@ function ChecklistSection({
  */
 function Sources({ sources }: { readonly sources: readonly DepartureSource[] }) {
   const { t, i18n } = useTranslation();
-  const days = [...new Set(sources.map((source) => source.verifiedAt))];
+  // Only https pages show as chips, so a day keeps its date only when one of them remains.
+  const shown = sources.filter((source) => source.url.startsWith('https://'));
+  const days = [...new Set(shown.map((source) => source.verifiedAt))];
   return (
     <ul aria-label={t('departure.sources')} className="mt-auto flex flex-col gap-1 pt-2">
       {days.map((day) => (
         <li key={day} className="flex flex-wrap items-center gap-2">
-          {sources
+          {shown
             .filter((source) => source.verifiedAt === day)
             .map((source) => (
               <SourceChip key={source.url} href={source.url} title={source.title} />

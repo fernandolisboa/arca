@@ -1,4 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react';
+import { axes } from '../theme/ids.js';
 
 export interface SectionIndexEntry {
   /** The id of the section's element on the page; its heading takes focus after a jump. */
@@ -18,11 +19,10 @@ export interface SectionIndexProps {
 
 /**
  * The id of the section in view: the first, in page order, that crosses a band near the top of
- * the screen. Without an observer (a test, an old browser) it stays on the first section.
+ * the screen, or the last once the page is scrolled to its end, since a short last section may
+ * never reach that band. Without an observer (a test, an old browser) it stays on the first.
  */
-export function useSectionInView(
-  ids: readonly string[],
-): [string | undefined, (id: string) => void] {
+function useSectionInView(ids: readonly string[]): [string | undefined, (id: string) => void] {
   const [current, setCurrent] = useState<string | undefined>(ids[0]);
   const key = ids.join('\n');
   useEffect(() => {
@@ -37,7 +37,7 @@ export function useSectionInView(
           else visible.delete(entry.target.id);
         }
         const first = ordered.find((id) => visible.has(id));
-        if (first !== undefined) setCurrent(first);
+        if (first !== undefined && !atEnd()) setCurrent(first);
       },
       { rootMargin: '-15% 0px -65% 0px' },
     );
@@ -45,16 +45,27 @@ export function useSectionInView(
       const element = document.getElementById(id);
       if (element !== null) observer.observe(element);
     }
+    const onScroll = () => {
+      const last = ordered.at(-1);
+      if (atEnd() && last !== undefined) setCurrent(last);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
     };
   }, [key]);
   return [current, setCurrent];
 }
 
+function atEnd(): boolean {
+  const root = document.documentElement;
+  return window.scrollY > 0 && window.innerHeight + window.scrollY >= root.scrollHeight - 2;
+}
+
 function motionOff(): boolean {
   return (
-    document.documentElement.getAttribute('data-motion') === 'off' ||
+    document.documentElement.getAttribute(axes.motion.attribute) === 'off' ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 }
@@ -82,6 +93,10 @@ function jumpTo(id: string) {
 export function SectionIndex({ label, entries }: SectionIndexProps) {
   const [current, setCurrent] = useSectionInView(entries.map((entry) => entry.id));
   const onClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
+    // A modified click keeps the browser's own behaviour, such as opening a new tab.
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
     event.preventDefault();
     setCurrent(id);
     jumpTo(id);

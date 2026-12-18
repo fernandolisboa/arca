@@ -216,13 +216,15 @@ describe('SourceChip', () => {
     expect(html).toContain('href="https://www.gov.br/pt-br/servicos/x"');
     expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain('title="Serviço (gov.br)"');
-    expect(html).toMatch(/>www\.gov\.br<svg[^>]*aria-hidden="true"/);
+    expect(html).toMatch(
+      />www\.gov\.br<span class="sr-only">, Serviço \(gov\.br\)<\/span><svg[^>]*aria-hidden="true"/,
+    );
     expect(tabStops(html)).toEqual(['a']);
   });
 
   it('shows nothing for a source that is not https', () => {
-    expect(renderToStaticMarkup(<SourceChip href={insecureSource.href} />)).toBe('');
-    expect(renderToStaticMarkup(<SourceChip href={scriptSource.href} />)).toBe('');
+    expect(renderToStaticMarkup(<SourceChip {...insecureSource} />)).toBe('');
+    expect(renderToStaticMarkup(<SourceChip {...scriptSource} />)).toBe('');
   });
 });
 

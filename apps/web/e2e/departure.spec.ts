@@ -35,6 +35,12 @@ test("Saída do país's section index jumps to a section", async ({ page }) => {
   await expect(heading).toBeInViewport();
   await expect(target).toHaveAttribute('aria-current', 'location');
 
+  // A short last section never reaches the top band; the end of the page marks it.
+  const last = index.getByRole('link', { name: /^Origem do dinheiro/ });
+  await last.click();
+  await expect(last).toHaveAttribute('aria-current', 'location');
+  await expect(target).not.toHaveAttribute('aria-current', 'location');
+
   if ((page.viewportSize()?.width ?? 0) >= 1024) {
     // The index stays beside the list while the page scrolls.
     await expect(index).toBeInViewport();
