@@ -60,23 +60,34 @@ export const stickyColumnClass =
 /**
  * A page's content beside a side column on a wide screen: the side holds the actions and forms,
  * the main column what they act on. The side comes first in reading order, so a phone shows it
- * on top.
+ * on top. `sideAt="start"` puts a narrower side on the left, for a section index.
  */
 export function PageColumns({
   side,
+  sideAt = 'end',
   children,
 }: {
   readonly side: ReactNode;
+  readonly sideAt?: 'start' | 'end';
   readonly children: ReactNode;
 }) {
+  const atStart = sideAt === 'start';
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+    <div
+      className={`grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:gap-8 ${
+        atStart ? 'lg:grid-cols-[15rem_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_22rem]'
+      }`}
+    >
       <div
-        className={`flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1 ${stickyColumnClass}`}
+        className={`flex min-w-0 flex-col gap-4 lg:row-start-1 ${atStart ? 'lg:col-start-1' : 'lg:col-start-2'} ${stickyColumnClass}`}
       >
         {side}
       </div>
-      <div className="flex min-w-0 flex-col gap-5 lg:col-start-1 lg:row-start-1">{children}</div>
+      <div
+        className={`flex min-w-0 flex-col gap-5 lg:row-start-1 ${atStart ? 'lg:col-start-2' : 'lg:col-start-1'}`}
+      >
+        {children}
+      </div>
     </div>
   );
 }

@@ -11,7 +11,11 @@ export const departure = {
   failed: 'Não deu para carregar a lista agora. Tente de novo em instantes.',
   retry: 'Tentar de novo',
   empty: 'Ainda não há lista de saída para nenhum país.',
-  source: 'Fonte: {host} · conferida em {date}',
+  index: 'Seções da lista',
+  indexEntry: '{country} · {section}',
+  items: '{count, plural, one {# item} other {# itens}}',
+  sources: 'Fontes oficiais',
+  verified: 'conferida em {date}',
   section: {
     tax: 'Receita Federal',
     money: 'Bancos e bens no exterior',

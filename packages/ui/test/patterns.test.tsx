@@ -5,7 +5,8 @@ import { NextActionCard } from '../src/patterns/next-action-card.js';
 import { ProgressBar } from '../src/patterns/progress-bar.js';
 import { RankingRow } from '../src/patterns/ranking-row.js';
 import { ScaleChoice } from '../src/patterns/scale-choice.js';
-import { formatCalendarDate, SourceLine } from '../src/patterns/source-line.js';
+import { SectionIndex } from '../src/patterns/section-index.js';
+import { formatCalendarDate, SourceChip, SourceLine } from '../src/patterns/source-line.js';
 import { StarRating } from '../src/patterns/star-rating.js';
 import { StatusChip } from '../src/patterns/status-chip.js';
 import { nextTabIndex, tabPanelProps, Tabs } from '../src/patterns/tabs.js';
@@ -72,6 +73,14 @@ const source = {
 };
 const insecureSource = { ...source, href: 'http://travel.state.gov/' };
 const scriptSource = { ...source, href: 'javascript:alert(1)' };
+const chip = { href: 'https://www.gov.br/pt-br/servicos/x', title: 'Serviço (gov.br)' };
+const sectionIndex = {
+  label: 'Seções da lista',
+  entries: [
+    { id: 's-tax', label: 'Receita Federal', count: 6, countLabel: '6 itens' },
+    { id: 's-money', label: 'Bancos', count: 1, countLabel: '1 item' },
+  ],
+};
 const tourStep = {
   targetIds: ['nav-plan-wide', 'nav-plan'],
   title: 'Seu plano',
@@ -198,6 +207,44 @@ describe('ProgressBar', () => {
     expect(full).toContain('aria-valuemax="4" aria-valuenow="4"');
     const none = renderToStaticMarkup(<ProgressBar {...empty} />);
     expect(none).toMatch(/width="0%" height="100%" class="[^"]*fill-primary"/);
+  });
+});
+
+describe('SourceChip', () => {
+  it('names the host as a link with the title as its tooltip, never a guessed publisher', () => {
+    const html = renderToStaticMarkup(<SourceChip {...chip} />);
+    expect(html).toContain('href="https://www.gov.br/pt-br/servicos/x"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).toContain('title="Serviço (gov.br)"');
+    expect(html).toMatch(
+      />www\.gov\.br<span class="sr-only">, Serviço \(gov\.br\)<\/span><svg[^>]*aria-hidden="true"/,
+    );
+    expect(tabStops(html)).toEqual(['a']);
+  });
+
+  it('shows nothing for a source that is not https', () => {
+    expect(renderToStaticMarkup(<SourceChip {...insecureSource} />)).toBe('');
+    expect(renderToStaticMarkup(<SourceChip {...scriptSource} />)).toBe('');
+  });
+});
+
+describe('SectionIndex', () => {
+  const html = renderToStaticMarkup(<SectionIndex {...sectionIndex} />);
+
+  it('is a named navigation of links to the sections, one tab stop each', () => {
+    expect(html).toMatch(/^<nav aria-label="Seções da lista">/);
+    expect(html).toContain('href="#s-tax"');
+    expect(html).toContain('href="#s-money"');
+    expect(tabStops(html)).toEqual(['a', 'a']);
+  });
+
+  it('marks the first section as the one in view until the page says otherwise', () => {
+    expect(html.match(/aria-current="location"/g)).toHaveLength(1);
+    expect(html).toMatch(/href="#s-tax" aria-current="location"/);
+  });
+
+  it('reads the count with its meaning and hides the bare number', () => {
+    expect(html).toContain('<span aria-hidden="true">6</span><span class="sr-only">6 itens</span>');
   });
 });
 
