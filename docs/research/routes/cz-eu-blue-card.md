@@ -10,6 +10,7 @@ The [session rule review](../../runbooks/session-rule-review.md#documents) of th
 
 - **Versions audited:** 5
 - **Outcome:** a correction, version 6 from version 5's date, 2026-05-01, which keeps every item and adds the documents the Aliens Act asks for (§§ 17b, 31, 42, 42a(2), 42b, 42j, 46, 55, 108(3), 169(2) and 180j) and Decree No. 368/1999 Sb. on photographs. Brazil's document guide needs no new version. The items, the rounds and the leftover list are in [the review's record](../../../packages/knowledge/reviews/2026-12-cz-documents/README.md).
+- **Sources dropped:** the Ministry of the Interior's portal (`ipc-blue-card`, `ipc-family`), down for everyone from 2026-12-16 to at least 2026-12-18. The Civil Code's § 30(1) and the Aliens Act's §§ 44(7) and 45(2) now carry the age of 18 and the card's validity.
 - **Watch next:** version 7, from 2027-05-01 with the new average wage, must keep version 6's documents.
 
 ### 2026-11-20

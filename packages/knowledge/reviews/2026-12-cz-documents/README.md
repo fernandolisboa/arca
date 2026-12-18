@@ -14,7 +14,9 @@ The documents of the Czech Republic's one stored route, `cz-eu-blue-card` ([#527
   - translation: § 169(2);
   - insurance: § 180j(3) and (4).
 - **Decree No. 368/1999 Sb.**, §§ 1 and 2(a)(2): the photograph.
-- **The Ministry of the Interior's portal** (`ipc.gov.cz`) answered 503 to this session all day, so it was not read again. Its tabs were never in the reader's text in any case (review `2026-11-cz`, leftover 5). One quote from the portal is reused: the age of 18, from its family page, which version 5 already quotes for the dependents.
+- **The Ministry of the Interior's portal** (`ipc.gov.cz`) was down for everyone from 2026-12-16 to at least 2026-12-18 (503 or timeouts, here and from GitHub). Version 6 no longer cites it (`ipc-blue-card`, `ipc-family`); the law states everything those pages were cited for:
+  - the age of 18 for children: Civil Code (No. 89/2012 Sb.) § 30(1), coming of age at 18, the rule, with § 42a(1)(b) (a minor child); Aliens Act § 45(2), which names the age of 18 for a family reunification permit holder, is cited for the figure, since the quote check reads no Czech number words (§ 30 writes "osmnáctého");
+  - the Blue Card's validity: Aliens Act § 44(7), its source now read from the fragment API's first page only.
 
 ## What version 6 adds
 
@@ -77,7 +79,7 @@ The documents of the Czech Republic's one stored route, `cz-eu-blue-card` ([#527
   - more pt-BR wordings;
   - a test of the age cut-offs.
 
-The proposal check passes on the final files. The quote check (`ARCA_REVIEW_QUOTES=2026-12-cz-documents`, in `apps/api`) passes for every page on `e-sbirka.gov.cz`. In this session it could not read `ipc.gov.cz` (503), which version 5's items also cite; CI's `review-quotes` job reads it from GitHub. `test/cz-eu-blue-card-documents.test.ts` checks the items by person and age on the review's main case, and on variants of that case living in Brazil and in Germany.
+The proposal check passes on the final files. The quote check (`ARCA_REVIEW_QUOTES=2026-12-cz-documents`, in `apps/api`) passes for every page on `e-sbirka.gov.cz`. Version 6 cites no page on `ipc.gov.cz`. `test/cz-eu-blue-card-documents.test.ts` checks the items by person and age on the review's main case, and on variants of that case living in Brazil and in Germany.
 
 ## Leftover
 
@@ -95,3 +97,4 @@ The proposal check passes on the final files. The quote check (`ARCA_REVIEW_QUOT
 7. **Fingerprints, image and interview** (§ 55(6), § 169k) are steps, not documents, so they are not listed.
 8. **Version 7, from 2027-05-01, is owed** with the new average wage, and must keep version 6's documents.
 9. **Production rows were not read.** This session has no database credentials. The proof of publishing is the production build, which runs the migration.
+10. **Czech number words:** the quote check reads figures and number words in English, Portuguese, Spanish and Italian only, so the Civil Code's "osmnáctého" (§ 30) cannot evidence the age of 18; Aliens Act § 45(2) gives the figure. Teaching the check Czech number words would remove the need.

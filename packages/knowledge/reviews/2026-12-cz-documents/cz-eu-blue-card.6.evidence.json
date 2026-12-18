@@ -208,13 +208,13 @@
     },
     {
       "key": "dependent:children",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/long-term-residence-permit-for-the-purpose-of-family-reunification/",
-      "quote": "A minor child (under 18 years of age) or the spouse’s minor child (a stepchild)."
+      "url": "https://e-sbirka.gov.cz/sb/2012/89/2026-01-01#par_30",
+      "quote": "(1) Plně svéprávným se člověk stává zletilostí. Zletilosti se nabývá dovršením osmnáctého roku věku."
     },
     {
       "key": "dependent:children",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/long-term-residence-permit-for-the-purpose-of-family-reunification/",
-      "quote": "A financially dependent child of full age – applies to incapable of taking care of themselves for medical reasons."
+      "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_45",
+      "quote": "(2) Cizinec, který vstoupil na území za účelem společného soužití rodiny podle § 42a a je držitelem povolení k dlouhodobému pobytu za tímto účelem, je oprávněn po 3 letech pobytu na území nebo po dosažení věku 18 let požádat ministerstvo o vydání povolení k dlouhodobému pobytu za jiným účelem."
     },
     {
       "key": "dependent:children",
@@ -228,8 +228,13 @@
     },
     {
       "key": "dependent:spouse-children",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/long-term-residence-permit-for-the-purpose-of-family-reunification/",
-      "quote": "A minor child (under 18 years of age) or the spouse’s minor child (a stepchild)."
+      "url": "https://e-sbirka.gov.cz/sb/2012/89/2026-01-01#par_30",
+      "quote": "(1) Plně svéprávným se člověk stává zletilostí. Zletilosti se nabývá dovršením osmnáctého roku věku."
+    },
+    {
+      "key": "dependent:spouse-children",
+      "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_45",
+      "quote": "(2) Cizinec, který vstoupil na území za účelem společného soužití rodiny podle § 42a a je držitelem povolení k dlouhodobému pobytu za tímto účelem, je oprávněn po 3 letech pobytu na území nebo po dosažení věku 18 let požádat ministerstvo o vydání povolení k dlouhodobému pobytu za jiným účelem."
     },
     {
       "key": "dependent:parents",
@@ -240,16 +245,6 @@
       "key": "dependent:parents",
       "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_178a",
       "quote": "(1) Osamělým cizincem se pro účely tohoto zákona rozumí cizinec svobodný, ovdovělý nebo rozvedený."
-    },
-    {
-      "key": "dependent:parents",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/long-term-residence-permit-for-the-purpose-of-family-reunification/",
-      "quote": "A lone parent over 65 years of age (the citizen’s mother or father) – single, divorced or widowed."
-    },
-    {
-      "key": "dependent:parents",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/long-term-residence-permit-for-the-purpose-of-family-reunification/",
-      "quote": "A lone parent regardless of age (the citizen’s mother or father) who cannot take care of himself/herself for medical reasons – single, divorced or widowed."
     },
     {
       "key": "dependent:partner",
@@ -273,8 +268,13 @@
     },
     {
       "key": "dependent:partner-children",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/long-term-residence-permit-for-the-purpose-of-family-reunification/",
-      "quote": "A minor child (under 18 years of age) or the spouse’s minor child (a stepchild)."
+      "url": "https://e-sbirka.gov.cz/sb/2012/89/2026-01-01#par_30",
+      "quote": "(1) Plně svéprávným se člověk stává zletilostí. Zletilosti se nabývá dovršením osmnáctého roku věku."
+    },
+    {
+      "key": "dependent:partner-children",
+      "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_45",
+      "quote": "(2) Cizinec, který vstoupil na území za účelem společného soužití rodiny podle § 42a a je držitelem povolení k dlouhodobému pobytu za tímto účelem, je oprávněn po 3 letech pobytu na území nebo po dosažení věku 18 let požádat ministerstvo o vydání povolení k dlouhodobému pobytu za jiným účelem."
     },
     {
       "key": "cost:blue-card-fee-embassy",
@@ -328,8 +328,8 @@
     },
     {
       "key": "duration:validity",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/blue-card/",
-      "quote": "A blue card is valid 3 months longer than the duration of the work contract, but for a maximum of 3 years."
+      "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_44",
+      "quote": "(7) Modrá karta se vydává s dobou platnosti o 3 měsíce delší, než je doba, na niž byla uzavřena pracovní smlouva, nejdéle však na 3 roky."
     },
     {
       "key": "countrySet:eu-free-movement/2",
@@ -768,13 +768,13 @@
     },
     {
       "key": "document:child-consent-dependent",
-      "url": "https://ipc.gov.cz/en/visa-and-residence-permit-types/third-country-nationals/long-term-residence-permits/long-term-residence-permit-for-the-purpose-of-family-reunification/",
-      "quote": "A minor child (under 18 years of age) or the spouse’s minor child (a stepchild)."
+      "url": "https://e-sbirka.gov.cz/sb/2012/89/2026-01-01#par_30",
+      "quote": "(1) Plně svéprávným se člověk stává zletilostí. Zletilosti se nabývá dovršením osmnáctého roku věku."
     },
     {
       "key": "document:child-consent-dependent",
-      "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_46",
-      "quote": "(3) Pro povolení k dlouhodobému pobytu za účelem společného soužití rodiny nebo za účelem vědeckého výzkumu platí obdobně odstavec 1 věta druhá a § 55"
+      "url": "https://e-sbirka.gov.cz/sb/1999/326/2026-06-12#par_45",
+      "quote": "(2) Cizinec, který vstoupil na území za účelem společného soužití rodiny podle § 42a a je držitelem povolení k dlouhodobému pobytu za tímto účelem, je oprávněn po 3 letech pobytu na území nebo po dosažení věku 18 let požádat ministerstvo o vydání povolení k dlouhodobému pobytu za jiným účelem."
     },
     {
       "key": "document:child-consent-dependent",
