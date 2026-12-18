@@ -209,7 +209,7 @@ function OwnCriterion({
       {mode === 'remove' ? (
         <div role="group" aria-label={t('compare.removeLabel', { name: label })}>
           <p className="text-small">{t('compare.removeConfirm', { name: label })}</p>
-          <div className="flex flex-wrap gap-x-6">
+          <div className="flex flex-wrap gap-x-3 gap-y-2">
             <button
               type="button"
               className={buttonClass('quiet-danger')}
@@ -232,7 +232,7 @@ function OwnCriterion({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-x-6">
+        <div className="flex flex-wrap gap-x-3 gap-y-2">
           <button
             type="button"
             className={buttonClass('quiet')}

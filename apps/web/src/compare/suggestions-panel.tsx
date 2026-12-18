@@ -99,11 +99,7 @@ export function SuggestionsPanel({
         {last !== undefined && (
           <>
             <span>{t('compare.suggestionDone', { kind: last.kind, name: last.name })}</span>
-            <button
-              type="button"
-              className={`${buttonClass('quiet')} inline-flex items-center gap-1`}
-              onClick={undo}
-            >
+            <button type="button" className={buttonClass('quiet')} onClick={undo}>
               <Icon name="undo" size={16} />
               {t('compare.undo')}
             </button>

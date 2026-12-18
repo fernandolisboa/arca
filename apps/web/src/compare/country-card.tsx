@@ -83,7 +83,7 @@ export function CountryCard({
           <span className="text-small text-muted">
             {t('compare.coverage', { coverage: String(country.coverage) })}
           </span>
-          <div className="flex flex-wrap items-center gap-x-6 sm:ml-auto">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
             <Link
               to="/family/results"
               hash={resultsAnchor(country.country)}

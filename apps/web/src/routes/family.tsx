@@ -1144,7 +1144,7 @@ function KeptActions({
   };
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-x-4">
+      <div className="flex flex-wrap gap-x-3 gap-y-2">
         {others.length > 0 && (
           <button
             type="button"
@@ -1617,7 +1617,7 @@ function RelationshipList({
       ) : (
         <ul className="flex flex-col gap-1">
           {relationships.map(({ id, editable, relationship }) => (
-            <li key={id} className="flex flex-wrap items-center justify-between gap-x-3">
+            <li key={id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <span>
                 {t(`family.relationships.${relationship.kind}`, {
                   from: names.get(relationship.from) ?? '',
@@ -1912,7 +1912,7 @@ function Confirmed({
   return (
     <div className="flex flex-col gap-2 rounded-control border border-line p-3">
       <p className="text-ink">{warning}</p>
-      <div className="flex flex-wrap gap-x-4">
+      <div className="flex flex-wrap gap-x-3 gap-y-2">
         <button
           type="button"
           className={actionClass}

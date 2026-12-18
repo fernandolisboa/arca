@@ -12,13 +12,13 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
 }
 
 const quiet =
-  'self-start border border-line bg-transparent px-3 enabled:hover:bg-soft enabled:active:bg-track';
+  'self-start border border-line bg-transparent px-3 not-disabled:hover:bg-soft not-disabled:active:bg-track';
 
 const variants: Readonly<Record<ButtonVariant, string>> = {
   primary: 'bg-primary px-4 text-on-primary hover:bg-primary-hover active:bg-primary-pressed',
   secondary: 'border border-line bg-surface px-4 text-ink hover:bg-soft',
   quiet: `${quiet} text-ink`,
-  'quiet-danger': `${quiet} text-danger-ink enabled:hover:bg-danger-bg enabled:active:bg-danger-bg`,
+  'quiet-danger': `${quiet} text-danger-ink not-disabled:hover:bg-danger-bg not-disabled:active:bg-track`,
 };
 
 /** A button's classes, also for a link or a summary that should look like one. */

@@ -25,11 +25,11 @@ describe('the text-link style', () => {
     const misused = sourceFiles(src).flatMap((file) => {
       const text = readFileSync(file, 'utf8');
       return [...text.matchAll(/\btextLinkClass\b/g)]
-        .map((match) => ({ tag: enclosingTag(text, match.index), at: match.index }))
-        .filter(({ tag }) => tag !== undefined && /^(button|summary)$|Button$/.test(tag))
+        .map((match) => ({ tag: enclosingTag(text, match.index) ?? '', at: match.index }))
+        .filter(({ tag }) => /^(button|summary)$|Button$/.test(tag))
         .map(
           ({ tag, at }) =>
-            `${relative(src, file)}:${text.slice(0, at).split('\n').length} <${tag}>`,
+            `${relative(src, file)}:${String(text.slice(0, at).split('\n').length)} <${tag}>`,
         );
     });
     expect(misused).toEqual([]);

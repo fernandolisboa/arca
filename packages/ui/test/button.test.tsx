@@ -25,7 +25,7 @@ describe('Button', () => {
     expect(html).toContain('border-line');
     expect(html).toContain('text-ink');
     expect(html).toContain('min-h-touch');
-    expect(html).toContain('enabled:hover:bg-soft');
+    expect(html).toContain('not-disabled:hover:bg-soft');
     expect(html).toContain('focus-visible:outline-primary');
     expect(html).toContain('disabled:opacity-60');
     expect(html).not.toContain('underline');
@@ -35,7 +35,7 @@ describe('Button', () => {
   it('has a quiet danger variant for an action that destroys something', () => {
     const html = renderToStaticMarkup(<Button variant="quiet-danger">{label}</Button>);
     expect(html).toContain('text-danger-ink');
-    expect(html).toContain('enabled:hover:bg-danger-bg');
+    expect(html).toContain('not-disabled:hover:bg-danger-bg');
     expect(html).toContain('min-h-touch');
     expect(html).not.toContain('underline');
   });

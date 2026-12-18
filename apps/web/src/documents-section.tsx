@@ -603,7 +603,7 @@ function DocumentRow({
         groups={countryGroups}
         onChange={onCountry}
       />
-      <div className="flex flex-wrap gap-x-6">
+      <div className="flex flex-wrap gap-x-3 gap-y-2">
         {label !== undefined && (
           <button
             type="button"

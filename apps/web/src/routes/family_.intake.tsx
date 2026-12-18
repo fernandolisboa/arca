@@ -380,7 +380,7 @@ function Drafting({
             ) : (
               <button
                 type="button"
-                className={buttonClass('quiet')}
+                className={buttonClass('quiet-danger')}
                 disabled={busy !== undefined}
                 onClick={() => {
                   setConfirmingDelete(true);

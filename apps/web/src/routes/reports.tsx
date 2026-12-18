@@ -402,7 +402,7 @@ function DeleteReport({
     return (
       <button
         type="button"
-        className={buttonClass('quiet')}
+        className={buttonClass('quiet-danger')}
         aria-label={t('reports.deleteNamed', { title: report.title })}
         onClick={() => {
           setConfirming(true);

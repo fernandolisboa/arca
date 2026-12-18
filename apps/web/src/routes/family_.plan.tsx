@@ -466,7 +466,7 @@ function MoveCard({
         </button>
         <button
           type="button"
-          className={buttonClass('quiet')}
+          className={buttonClass('quiet-danger')}
           onClick={onRemove}
           disabled={removing}
         >
