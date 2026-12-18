@@ -1,5 +1,6 @@
 import type { AxisName, AxisValue } from '@arca/ui/theme/ids';
 import { useSyncExternalStore } from 'react';
+import { applyLook, type LookId } from './looks.js';
 import {
   applyPreferences,
   parsePreferences,
@@ -43,6 +44,10 @@ export const appearance = {
   get: (): Preferences => current,
   set: <A extends AxisName>(axis: A, value: AxisValue<A>): void => {
     commit({ ...current, [axis]: value });
+  },
+  /** Writes a look's five axes in one write, keeping every other choice. */
+  applyLook: (look: LookId): void => {
+    commit(applyLook(current, look));
   },
   /** Clears the named axes in one write, so they follow the defaults again. */
   clear: (...names: readonly AxisName[]): void => {

@@ -26,6 +26,9 @@ async function firstPaint(page: Page) {
       record({
         theme: root.getAttribute('data-theme'),
         mode: root.getAttribute('data-mode'),
+        font: root.getAttribute('data-font'),
+        corners: root.getAttribute('data-corners'),
+        wide: root.getAttribute('data-nav-wide'),
         nav: root.getAttribute('data-nav-narrow'),
         motion: root.getAttribute('data-motion'),
         home: root.getAttribute('data-home'),
@@ -44,11 +47,14 @@ function expandShortHex(color: string | null): string | null {
   return color === null ? null : color.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3').toLowerCase();
 }
 
-/** What the boot script applies with nothing stored, from the built-in defaults. */
+/** What the boot script applies with nothing stored: the Diário de bordo look, fixed dock on phones. */
 const defaults = {
-  theme: axes.theme.default,
+  theme: 'notebook',
   mode: axes.mode.default,
-  nav: axes.navNarrow.default,
+  font: 'retro',
+  corners: 'square',
+  wide: 'side',
+  nav: 'fixed-dock',
   home: axes.homeStyle.default,
   color: palettes[axes.theme.default][axes.mode.default].bg.toLowerCase(),
 };
@@ -59,13 +65,24 @@ test('applies stored choices before the app starts', async ({ page }) => {
     page,
     JSON.stringify({
       v: 1,
-      axes: { theme: 'panel', mode: 'light', navNarrow: 'fixed-dock', homeStyle: 'dashboard' },
+      axes: {
+        theme: 'panel',
+        mode: 'light',
+        font: 'clean',
+        corners: 'soft',
+        navWide: 'top',
+        navNarrow: 'menu',
+        homeStyle: 'dashboard',
+      },
     }),
   );
   expect(await firstPaint(page)).toEqual({
     theme: 'panel',
     mode: 'light',
-    nav: 'fixed-dock',
+    font: 'clean',
+    corners: 'soft',
+    wide: 'top',
+    nav: 'menu',
     motion: 'on',
     home: 'dashboard',
     color: palettes.panel.light.bg.toLowerCase(),
@@ -100,6 +117,68 @@ test('falls back to the defaults on tampered or unknown values', async ({ page }
   expect(await firstPaint(page)).toEqual({
     ...defaults,
     motion: 'off',
+  });
+  expect(problems).toEqual([]);
+});
+
+test('opens a first visit in the Diário de bordo look', async ({ page }) => {
+  const problems = watchProblems(page);
+  expect(await firstPaint(page)).toEqual({ ...defaults, motion: 'on' });
+  expect(problems).toEqual([]);
+});
+
+test('applies a look in one tap and derives the one in use', async ({ page }) => {
+  const problems = watchProblems(page);
+  await store(
+    page,
+    JSON.stringify({ v: 1, axes: { mode: 'dark', navNarrow: 'menu', motion: 'off' } }),
+  );
+  await page.goto('/settings?section=appearance');
+  const html = page.locator('html');
+  const looks = page.getByRole('group', { name: 'Visuais prontos' });
+  await expect(looks.getByRole('radio', { name: 'Diário de bordo' })).toBeChecked();
+
+  await looks.getByRole('radio', { name: 'Mapa da travessia' }).check();
+  for (const [attribute, value] of [
+    ['data-theme', 'serene'],
+    ['data-font', 'expressive'],
+    ['data-corners', 'round'],
+    ['data-nav-wide', 'top'],
+    ['data-home', 'map'],
+    ['data-mode', 'dark'],
+    ['data-nav-narrow', 'menu'],
+    ['data-motion', 'off'],
+  ] as const) {
+    await expect(html).toHaveAttribute(attribute, value);
+  }
+
+  await page
+    .getByRole('group', { name: 'Cantos' })
+    .getByRole('radio', { name: 'Retos', exact: true })
+    .check();
+  await expect(looks.getByText('Personalizado')).toBeVisible();
+  await expect(looks.getByRole('radio', { checked: true })).toHaveCount(0);
+
+  await page
+    .getByRole('group', { name: 'Cantos' })
+    .getByRole('radio', { name: 'Arredondados', exact: true })
+    .check();
+  await expect(looks.getByRole('radio', { name: 'Mapa da travessia' })).toBeChecked();
+  await expect(looks.getByText('Personalizado')).toHaveCount(0);
+
+  const stored = await page.evaluate(() => localStorage.getItem('arca.appearance'));
+  expect(JSON.parse(stored ?? '{}')).toEqual({
+    v: 1,
+    axes: {
+      mode: 'dark',
+      navNarrow: 'menu',
+      motion: 'off',
+      theme: 'serene',
+      font: 'expressive',
+      corners: 'round',
+      navWide: 'top',
+      homeStyle: 'map',
+    },
   });
   expect(problems).toEqual([]);
 });

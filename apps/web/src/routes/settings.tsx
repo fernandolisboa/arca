@@ -7,6 +7,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccountDeletionSection, DeletionPendingNotice } from '../account-deletion.js';
 import { sessionQuery } from '../api.js';
+import { lookIds, lookInUse, looks, type LookId } from '../appearance/looks.js';
 import { appearance, useAppearance } from '../appearance/store.js';
 import { DataExportSection } from '../data-export.js';
 import { textLinkClass } from '../forms/text-link.js';
@@ -51,6 +52,58 @@ function Swatches({ theme }: { readonly theme: string }) {
         <span key={color} className={`size-4 rounded-full ring-1 ring-line ${color}`} />
       ))}
     </span>
+  );
+}
+
+/** No look matches: the group shows "Personalizado" and checks none. */
+const customLook = 'custom';
+
+/** A look's own colors, font and corners, scoped to this element, in the mode and contrast in use. */
+function LookPreview({ look }: { readonly look: LookId }) {
+  const { t } = useTranslation();
+  const { resolved } = useAppearance();
+  const { theme, font, corners } = looks[look];
+  return (
+    <span
+      aria-hidden="true"
+      data-theme={theme}
+      data-mode={resolved.mode}
+      data-contrast={resolved.contrast}
+      data-font={font}
+      data-corners={corners}
+      className="flex shrink-0 items-center gap-2 rounded-control border border-line bg-bg px-2 py-1 text-ink"
+    >
+      <span className="font-display text-lead">{t('settings.appearance.font.sample')}</span>
+      <span className="size-3 rounded-chip bg-primary" />
+      <span className="size-3 rounded-chip bg-second" />
+    </span>
+  );
+}
+
+/** The three looks; the one in use is derived, so a change by hand shows "Personalizado". */
+function LookPicker() {
+  const { t } = useTranslation();
+  const { resolved } = useAppearance();
+  const inUse = lookInUse(resolved);
+  return (
+    <ChoiceGroup<LookId | typeof customLook>
+      legend={t('settings.appearance.looks.legend')}
+      description={t('settings.appearance.looks.description')}
+      choices={lookIds.map((look) => ({
+        value: look,
+        label: t(`settings.appearance.looks.${look}`),
+        preview: <LookPreview look={look} />,
+      }))}
+      value={inUse ?? customLook}
+      onChange={(look) => {
+        if (look !== customLook) appearance.applyLook(look);
+      }}
+      before={
+        inUse === undefined ? (
+          <p className="text-small font-medium">{t('settings.appearance.looks.custom')}</p>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -123,6 +176,7 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
   const shown: readonly AxisName[] = sectionAxes[section];
   return (
     <>
+      {section === 'appearance' && <LookPicker />}
       {shown.filter(applies).map((axis) => group(axis, axes[axis].values))}
       <div className="flex flex-col items-start gap-2">
         <Button

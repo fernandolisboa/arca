@@ -1805,7 +1805,7 @@ function Invites({
                 }}
               >
                 {t(`family.invites.filter.${option}`)}
-                <span className="text-caption opacity-80">
+                <span className="text-caption">
                   {standings.filter(({ standing }) => matches(standing, option)).length}
                 </span>
               </button>

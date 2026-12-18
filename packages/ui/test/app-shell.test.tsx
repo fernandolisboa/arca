@@ -103,7 +103,7 @@ describe('navigation areas', () => {
   });
 
   it('lists each area with its pages beneath in the expanded side column', () => {
-    const html = inPlan({ wide: 'side' });
+    const html = inPlan({ wide: 'side', narrow: 'menu' });
     const column = /<nav[^>]*class="[^"]*w-\[calc\(240px[^]*?<\/nav>/.exec(html)?.[0] ?? '';
     expect(column).toMatch(/<li id="nav-side-plan"[^>]*><span id="nav-side-plan-name"[^>]*>Plano</);
     expect(column).toMatch(/aria-labelledby="nav-side-plan-name"/);
@@ -113,9 +113,13 @@ describe('navigation areas', () => {
   });
 
   it.each([
-    ['the top bar', { wide: 'top' }, 'hidden md:flex'],
-    ['the collapsed side column', { wide: 'side', collapse: 'collapsed' }, 'hidden md:flex'],
-    ['a wide floating dock', { wide: 'floating-dock' }, 'hidden md:flex'],
+    ['the top bar', { wide: 'top', narrow: 'menu' }, 'hidden md:flex'],
+    [
+      'the collapsed side column',
+      { wide: 'side', narrow: 'menu', collapse: 'collapsed' },
+      'hidden md:flex',
+    ],
+    ['a wide floating dock', { wide: 'floating-dock', narrow: 'menu' }, 'hidden md:flex'],
     ['a phone dock with the top bar', { narrow: 'fixed-dock', wide: 'top' }, 'flex'],
     ['a phone dock with the side column', { narrow: 'fixed-dock', wide: 'side' }, 'flex md:hidden'],
   ] as const)('shows the pages as tabs in %s', (_, layout, shown) => {
@@ -176,14 +180,16 @@ describe('navigation areas', () => {
 });
 
 describe('AppShell', () => {
-  it('shows the top bar on wide screens and the menu button on phones by default', () => {
+  it('shows the side column on wide screens and the fixed dock on phones by default', () => {
     const html = render({});
-    expect(count(html, /aria-label="Abrir menu"/g)).toBe(1);
-    expect(html).toMatch(/href="\/configuracoes"[^>]*aria-label="Configurações"/);
+    expect(html).not.toContain('aria-label="Abrir menu"');
+    expect(html).toContain('data-dock="fixed"');
+    expect(html).toMatch(/<nav[^>]*class="[^"]*w-\[calc\(240px/);
+    expect(count(html, /href="\/configuracoes"/g)).toBe(2);
   });
 
   it('shows only the menu button in the menu layout, with the mark and a skip link', () => {
-    const html = render({ wide: 'menu' });
+    const html = render({ wide: 'menu', narrow: 'menu' });
     expect(count(html, /aria-label="Abrir menu"/g)).toBe(1);
     expect(html).not.toContain('<nav');
     expect(html).toContain('href="#main-content"');
