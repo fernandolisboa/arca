@@ -4,6 +4,15 @@ Research notes for Czechia's EU Blue Card, route `cz-eu-blue-card` in `packages/
 
 ## Audits
 
+### 2026-12-16, session review of the documents
+
+The [session rule review](../../runbooks/session-rule-review.md#documents) of the route's documents ([#527](https://github.com/fernandolisboa/arca/issues/527)).
+
+- **Versions audited:** 5
+- **Outcome:** a correction, version 6 from version 5's date, 2026-05-01, which keeps every item and adds the documents the Aliens Act asks for (§§ 17b, 31, 42, 42a(2), 42b, 42j, 46, 55, 108(3), 169(2) and 180j) and Decree No. 368/1999 Sb. on photographs. Brazil's document guide needs no new version. The items, the rounds and the leftover list are in [the review's record](../../../packages/knowledge/reviews/2026-12-cz-documents/README.md).
+- **Sources dropped:** the Ministry of the Interior's portal (`ipc-blue-card`, `ipc-family`), down for everyone from 2026-12-16 to at least 2026-12-18. The Civil Code's § 30(1) and the Aliens Act's §§ 44(7) and 45(2) now carry the age of 18 and the card's validity.
+- **Watch next:** version 7, from 2027-05-01 with the new average wage, must keep version 6's documents.
+
 ### 2026-11-20
 
 A session review ([ADR-0032](../../adr/0032-session-reviews-activate-through-a-reviewed-pull-request.md)), on the owner's request: version 5 corrects version 4 from 2026-05-01 and is stored active. What changed, the rounds and the leftover list are in [the review](../../../packages/knowledge/reviews/2026-11-cz/README.md). Nothing published up to 2026-11-20 changes the route; version 6, with the next average wage, is due by 2027-05-01.
