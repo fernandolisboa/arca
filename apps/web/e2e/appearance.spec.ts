@@ -166,9 +166,8 @@ test('applies a look in one tap and derives the one in use', async ({ page }) =>
   await expect(looks.getByRole('radio', { name: 'Mapa da travessia' })).toBeChecked();
   await expect(looks.getByText('Personalizado')).toHaveCount(0);
 
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('arca.appearance') ?? '{}')),
-  ).toEqual({
+  const stored = await page.evaluate(() => localStorage.getItem('arca.appearance'));
+  expect(JSON.parse(stored ?? '{}')).toEqual({
     v: 1,
     axes: {
       mode: 'dark',
