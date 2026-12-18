@@ -52,6 +52,18 @@ for (const [width, layouts] of sizes) {
         expect(problems).toEqual([]);
       });
 
+      test(`a page header with its area and drawing has no axe violation in ${theme.name}`, async ({
+        page,
+      }) => {
+        const problems = watchProblems(page);
+        await open(page, defaultLayout, { path: '/departure', extra: theme.axes });
+        const header = page.getByRole('region', { name: 'Saída do país' }).locator('header');
+        await expect(header.getByText('Plano', { exact: true })).toBeVisible();
+        await expect(header.locator('svg[data-spot="logbook"]')).toHaveCount(1);
+        expect(await scan(page)).toEqual([]);
+        expect(problems).toEqual([]);
+      });
+
       test(`the enrollment form has no axe violation in ${theme.name}`, async ({ page }) => {
         const problems = watchProblems(page);
         await open(page, defaultLayout, { path: '/enroll', extra: theme.axes });

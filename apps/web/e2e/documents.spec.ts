@@ -305,6 +305,13 @@ test('marks an item, links a vault document and finds it under the route’s cou
   const problems = watchProblems(page);
   await reportViolations(page);
   await withoutAutofill(page);
+  // The journey moves through the menu on phones and the top bar on wide screens.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'arca.appearance',
+      JSON.stringify({ v: 1, axes: { navNarrow: 'menu', navWide: 'top' } }),
+    );
+  });
   const { credential, userId } = await createdPrfCredential(page);
   const { email } = await seedAccount(credential, userId, { confirmed: true });
   await page.goto(`${databaseServer.origin}/sign-in`);
@@ -319,11 +326,10 @@ test('marks an item, links a vault document and finds it under the route’s cou
   await fixtureRoute(page, { ana: id('Ana'), child: id('Criança') });
 
   // The vault opens only in this page's memory, so the journey moves within the app from here.
-  // Phones reach the sections from the menu.
+  // Phones reach the pages from the menu, which lists each area's pages; the top bar shows the areas.
+  const narrow = (page.viewportSize()?.width ?? 0) < 768;
   const nav = async (name: string) => {
-    if ((page.viewportSize()?.width ?? 0) < 768) {
-      await page.getByRole('button', { name: 'Abrir menu' }).click();
-    }
+    if (narrow) await page.getByRole('button', { name: 'Abrir menu' }).click();
     await page.getByRole('link', { name, exact: true }).first().click();
   };
   await nav('Cofre');
@@ -331,7 +337,7 @@ test('marks an item, links a vault document and finds it under the route’s cou
   const certificate = 'certidao-exemplo.txt';
   await addFile(page, certificate, 'synthetic certificate');
 
-  await nav('Família');
+  await nav(narrow ? 'Pessoas' : 'Família');
   await page.getByRole('link', { name: 'Ver as rotas para a família' }).click();
   const phone = testInfo.project.name === 'phone';
   if (phone) await page.getByRole('button', { name: /Rota de teste para famílias/ }).click();
@@ -373,5 +379,64 @@ test('marks an item, links a vault document and finds it under the route’s cou
       .getByRole('listitem')
       .filter({ hasText: certificate }),
   ).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('shows an illustrated empty state, still and complete with reduced motion, when no route is chosen (spec #605)', async ({
+  page,
+}, testInfo) => {
+  const problems = watchProblems(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await signedIn(page);
+  await family(page);
+  await page.goto(`${databaseServer.origin}/family/documents`);
+
+  const empty = page.getByRole('region', { name: 'Escolha uma rota primeiro' });
+  await expect(empty).toBeVisible();
+  // The page header names the area the route belongs to, from the navigation map.
+  const header = page
+    .getByRole('region', { name: 'Lista de documentos' })
+    .locator('header')
+    .first();
+  await expect(header.getByText('Plano', { exact: true })).toBeVisible();
+  await expect(empty.getByRole('link', { name: 'Ver as rotas da família' })).toBeVisible();
+  // The drawing is decoration: hidden from screen readers, never a tab stop.
+  const drawing = empty.locator('svg[data-spot="documents"]');
+  await expect(drawing).toHaveAttribute('aria-hidden', 'true');
+  await expect(drawing).toHaveAttribute('focusable', 'false');
+  expect(await empty.getByRole('img').count()).toBe(0);
+  if (testInfo.project.name !== 'phone') {
+    // On a wide screen the drawing sits beside the words, not above them.
+    const [art, title] = await Promise.all([
+      drawing.boundingBox(),
+      empty.getByRole('heading').boundingBox(),
+    ]);
+    expect((art?.x ?? 0) + (art?.width ?? 0)).toBeLessThanOrEqual(title?.x ?? 0);
+  }
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  expect(violations.map(({ id: rule, nodes }) => [rule, nodes.map((node) => node.target)])).toEqual(
+    [],
+  );
+
+  // With reduced motion asked for (the motion setting shares its rule), nothing runs and every
+  // part of the drawing shows at its resting place from the first frame.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  await expect(empty).toBeVisible();
+  const still = await page.evaluate(() => {
+    const section = document.querySelector('section:has(> svg[data-spot="documents"])');
+    const parts = [section, ...(section?.querySelectorAll('svg *') ?? [])].filter(
+      (part): part is Element => part !== null,
+    );
+    return {
+      running: document.getAnimations().filter((animation) => animation.playState === 'running')
+        .length,
+      hidden: parts.filter((part) => Number(getComputedStyle(part).opacity) < 1).length,
+    };
+  });
+  expect(still).toEqual({ running: 0, hidden: 0 });
   expect(problems).toEqual([]);
 });

@@ -316,3 +316,196 @@ export const mark: ByMode<MarkPalette> = {
   },
   dark: { hull: '#A67C63', house: '#E9CB88', roof: '#C7845F', ramp: '#C59770', windows: '#F5E2B8' },
 };
+
+/**
+ * The illustration set's colours (spec 0006, Illustrations): an outline, the mark's three woods,
+ * the sea, the sky, the light of the sun and the lighthouse, paper, and one accent per menu area.
+ * The accents are decoration only, never text.
+ */
+export interface IllustrationPalette {
+  readonly line: string;
+  readonly woodDark: string;
+  readonly wood: string;
+  readonly woodLight: string;
+  readonly sea: string;
+  readonly sky: string;
+  readonly light: string;
+  readonly paper: string;
+  readonly areaFamily: string;
+  readonly areaDestinations: string;
+  readonly areaPlan: string;
+  readonly areaVault: string;
+}
+
+/** The area accents among the drawings' keys. */
+export const areaAccents = ['areaFamily', 'areaDestinations', 'areaPlan', 'areaVault'] as const;
+
+/** What `data-contrast="high"` changes in a drawing: the outline and the accents stand out. */
+export type IllustrationHighContrast = Pick<
+  IllustrationPalette,
+  'line' | (typeof areaAccents)[number]
+>;
+
+/** The drawings keep the mark's woods in every theme, as the mark does. */
+const woods: ByMode<Pick<IllustrationPalette, 'woodDark' | 'wood' | 'woodLight'>> = {
+  light: { woodDark: mark.light.roof, wood: mark.light.hull, woodLight: mark.light.house },
+  dark: { woodDark: mark.dark.hull, wood: mark.dark.ramp, woodLight: mark.dark.house },
+};
+
+export const illustrations: Readonly<Record<ThemeId, ByMode<IllustrationPalette>>> = {
+  paper: {
+    light: {
+      ...woods.light,
+      line: '#5C5959',
+      sea: '#A3C6C8',
+      sky: '#F5F4F3',
+      light: '#E9A23B',
+      paper: '#FFFDF8',
+      areaFamily: '#C7623A',
+      areaDestinations: '#2F7A86',
+      areaPlan: '#945424',
+      areaVault: '#6B5B95',
+    },
+    dark: {
+      ...woods.dark,
+      line: '#B5AFA9',
+      sea: '#2A6875',
+      sky: '#24221F',
+      light: '#F2B866',
+      paper: '#3A3632',
+      areaFamily: '#E58A60',
+      areaDestinations: '#6CC0D0',
+      areaPlan: '#F2B866',
+      areaVault: '#B9A6E8',
+    },
+  },
+  notebook: {
+    light: {
+      ...woods.light,
+      line: '#6B5F55',
+      sea: '#A9CBC6',
+      sky: '#F1E8DA',
+      light: '#E9A23B',
+      paper: '#FFFDF8',
+      areaFamily: '#C7623A',
+      areaDestinations: '#3F8A8C',
+      areaPlan: '#A8461F',
+      areaVault: '#805840',
+    },
+    dark: {
+      ...woods.dark,
+      line: '#C2B6A8',
+      sea: '#2A6875',
+      sky: '#352D27',
+      light: '#E9A23B',
+      paper: '#4A3F37',
+      areaFamily: '#E58A60',
+      areaDestinations: '#7FC4C0',
+      areaPlan: '#F4BE9F',
+      areaVault: '#C59770',
+    },
+  },
+  serene: {
+    light: {
+      ...woods.light,
+      line: '#4A5F65',
+      sea: '#7FB0AE',
+      sky: '#E6EDEE',
+      light: '#E9CB88',
+      paper: '#FFFFFF',
+      areaFamily: '#C7623A',
+      areaDestinations: '#1D5B69',
+      areaPlan: '#8A6D1F',
+      areaVault: '#5E4B8B',
+    },
+    dark: {
+      ...woods.dark,
+      line: '#A3B6BA',
+      sea: '#1D5B69',
+      sky: '#1D3338',
+      light: '#E9CB88',
+      paper: '#2A4247',
+      areaFamily: '#F0A07A',
+      areaDestinations: '#6CC0D0',
+      areaPlan: '#E9CB88',
+      areaVault: '#B9A6E8',
+    },
+  },
+  panel: {
+    light: {
+      ...woods.light,
+      line: '#5A6470',
+      sea: '#9DC3E6',
+      sky: '#E9ECF1',
+      light: '#F2B33D',
+      paper: '#FFFFFF',
+      areaFamily: '#C2410C',
+      areaDestinations: '#0F766E',
+      areaPlan: '#2457D6',
+      areaVault: '#7C3AED',
+    },
+    dark: {
+      ...woods.dark,
+      line: '#9AA4B0',
+      sea: '#2C4F7A',
+      sky: '#222831',
+      light: '#F2B33D',
+      paper: '#2C323A',
+      areaFamily: '#FB923C',
+      areaDestinations: '#5EEAD4',
+      areaPlan: '#7AA2FF',
+      areaVault: '#C4B5FD',
+    },
+  },
+};
+
+/**
+ * High-contrast changes to the drawings, beyond the outline, which becomes `ink` in every theme:
+ * each accent that falls short of 4.5:1 against `bg` and `surface`. The contrast test checks them.
+ */
+export const illustrationHighContrast: Readonly<
+  Record<ThemeId, ByMode<Partial<IllustrationHighContrast>>>
+> = {
+  paper: { light: { areaFamily: '#A8461F' }, dark: {} },
+  notebook: { light: { areaFamily: '#A8461F', areaDestinations: '#2E6E70' }, dark: {} },
+  serene: { light: { areaFamily: '#A8461F' }, dark: {} },
+  panel: { light: {}, dark: {} },
+};
+
+/** The drawings' colours with high contrast applied, for a palette's `ink`. */
+export function illustrationWithHighContrast(
+  illustration: IllustrationPalette,
+  overrides: Partial<IllustrationHighContrast>,
+  ink: string,
+): IllustrationPalette {
+  return { ...illustration, ...overrides, line: ink };
+}
+
+/**
+ * The Mapa da travessia home's band (spec 0006, Home): a deep sea in every theme and mode, so its
+ * words keep one tested contrast however the rest of the page looks. `ink`, `muted` and `light`
+ * are text; `foam` and `land` only draw.
+ */
+export interface MapBand {
+  readonly ground: string;
+  readonly ink: string;
+  readonly muted: string;
+  readonly light: string;
+  readonly foam: string;
+  readonly land: string;
+}
+
+const bandWords: Omit<MapBand, 'ground'> = {
+  ink: '#F3F7F7',
+  muted: '#C4D6D9',
+  light: '#E9CB88',
+  foam: '#9CC7CF',
+  land: '#7FA88A',
+};
+
+export const mapBands: Readonly<Record<ThemeId, MapBand>> = {
+  paper: { ground: '#1E3337', ...bandWords },
+  notebook: { ground: '#233B3A', ...bandWords },
+  serene: { ground: '#12343A', ...bandWords },
+  panel: { ground: '#152A47', ...bandWords },
+};

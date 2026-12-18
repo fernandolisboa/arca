@@ -101,3 +101,90 @@ test('transitions the properties the menu toggle actually changes', async ({ pag
   expect(style.rotate).toBe('45deg');
   expect(style.transform).toBe('none');
 });
+
+/** Adds the illustrations' entrances and reads where they stand at once. */
+async function entrancesAtStart(page: Page) {
+  return page.evaluate(() =>
+    ['animate-rise', 'animate-stamp'].map((name) => {
+      const probe = document.createElement('div');
+      probe.className = name;
+      document.body.append(probe);
+      const style = getComputedStyle(probe);
+      const result = { name, opacity: style.opacity, transform: style.transform };
+      probe.remove();
+      return result;
+    }),
+  );
+}
+
+const atRest = [
+  { name: 'animate-rise', opacity: '1', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+  { name: 'animate-stamp', opacity: '1', transform: 'matrix(1, 0, 0, 1, 0, 0)' },
+];
+
+test('leaves the illustrations’ entrances at their final, visible state when motion is off', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-motion', 'off');
+  });
+  expect(await entrancesAtStart(page)).toEqual(atRest);
+});
+
+test('leaves the illustrations’ entrances at their final, visible state with reduced motion', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  expect(await entrancesAtStart(page)).toEqual(atRest);
+});
+
+test('plays the illustrations’ entrances while motion is on', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const start = await entrancesAtStart(page);
+  expect(start.map(({ opacity }) => opacity)).toEqual(['0', '0']);
+});
+
+/** The home scene's idle loops (the ark, the waves, the clouds, the beam), as the cascade leaves them. */
+async function sceneLoops(page: Page) {
+  const scene = page.locator('svg[data-scene="sea"]');
+  await expect(scene).toHaveCount(1);
+  return scene.evaluate((svg) =>
+    [...svg.querySelectorAll('[class*="animate-"]')].map((part) => {
+      const style = getComputedStyle(part);
+      return {
+        name: style.animationName,
+        count: style.animationIterationCount,
+        duration: style.animationDuration,
+        opacity: style.opacity,
+      };
+    }),
+  );
+}
+
+test('leaves the home scene still and complete when motion is off', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    localStorage.setItem('arca.appearance', JSON.stringify({ v: 1, axes: { motion: 'off' } }));
+  });
+  await page.goto('/');
+  const loops = await sceneLoops(page);
+  expect(loops.map(({ name }) => name).sort()).toEqual(
+    ['arca-beam', 'arca-bob', 'arca-drift', 'arca-drift', 'arca-drift', 'arca-drift'].sort(),
+  );
+  for (const loop of loops) {
+    expect(loop).toMatchObject({ count: '1', duration: '0s' });
+    expect(Number(loop.opacity)).toBeGreaterThan(0);
+  }
+});
+
+test('keeps the home scene moving while motion is on', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const loops = await sceneLoops(page);
+  expect(loops.length).toBe(6);
+  for (const loop of loops) expect(loop.count).toBe('infinite');
+});

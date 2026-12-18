@@ -12,6 +12,30 @@ export interface NextStep {
   readonly total: number;
 }
 
+/** One kept person's questionnaire: questions answered, "Não sei" included, over those shown. */
+export interface PersonAnswers {
+  readonly personId: string;
+  readonly answered: number;
+  readonly total: number;
+}
+
+/**
+ * The questionnaire of each person the viewer keeps. Anyone else's questions carry the viewer's
+ * own proposals, not that person's answers (ADR-0045), so they are left out.
+ */
+export function keptAnswers(questions: CaseQuestions | undefined): readonly PersonAnswers[] {
+  return (questions?.people ?? [])
+    .filter((person) => person.kept)
+    .map((person) => {
+      const asked = person.steps.flatMap((step) => step.questions);
+      return {
+        personId: person.personId,
+        answered: asked.filter((question) => question.answer !== undefined).length,
+        total: asked.length,
+      };
+    });
+}
+
 /**
  * Where the family stands, from the case, its guided questions and whether the viewer saved a
  * family brief (ADR-0043): the family is still to tell until the case exists and either the brief
@@ -25,15 +49,12 @@ export function nextStep(
   briefSaved: boolean,
 ): NextStep {
   if (view === null) return { stage: 'family', answered: 0, total: 0 };
-  const all = (questions?.people ?? [])
-    .filter((person) => person.kept)
-    .flatMap((person) => person.steps.flatMap((step) => step.questions));
-  const answered = all.filter((question) => question.answer !== undefined).length;
-  if (!briefSaved && view.people.length <= 1) {
-    return { stage: 'family', answered, total: all.length };
-  }
-  const done = all.length > 0 && answered === all.length;
-  return { stage: done ? 'routes' : 'questions', answered, total: all.length };
+  const people = keptAnswers(questions);
+  const answered = people.reduce((sum, person) => sum + person.answered, 0);
+  const total = people.reduce((sum, person) => sum + person.total, 0);
+  if (!briefSaved && view.people.length <= 1) return { stage: 'family', answered, total };
+  const done = total > 0 && answered === total;
+  return { stage: done ? 'routes' : 'questions', answered, total };
 }
 
 /** The part of the day for the greeting, from the device's local hour. */

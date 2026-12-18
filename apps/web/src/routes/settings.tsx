@@ -1,12 +1,13 @@
 import { ApiError } from '@arca/api-contract/client';
-import { Button, ChoiceGroup, Icon, menuItemClass, type Choice } from '@arca/ui';
+import { Button, ChoiceGroup, Icon, menuItemClass, PageHeader, type Choice } from '@arca/ui';
 import { axes, type AxisName, type AxisValue } from '@arca/ui/theme/ids';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccountDeletionSection, DeletionPendingNotice } from '../account-deletion.js';
 import { sessionQuery } from '../api.js';
+import { lookIds, lookInUse, looks, type LookId } from '../appearance/looks.js';
 import { appearance, useAppearance } from '../appearance/store.js';
 import { DataExportSection } from '../data-export.js';
 import { textLinkClass } from '../forms/text-link.js';
@@ -54,6 +55,58 @@ function Swatches({ theme }: { readonly theme: string }) {
   );
 }
 
+/** No look matches: the group shows "Personalizado" and checks none. */
+const customLook = 'custom';
+
+/** A look's own colors, font and corners, scoped to this element, in the mode and contrast in use. */
+function LookPreview({ look }: { readonly look: LookId }) {
+  const { t } = useTranslation();
+  const { resolved } = useAppearance();
+  const { theme, font, corners } = looks[look];
+  return (
+    <span
+      aria-hidden="true"
+      data-theme={theme}
+      data-mode={resolved.mode}
+      data-contrast={resolved.contrast}
+      data-font={font}
+      data-corners={corners}
+      className="flex shrink-0 items-center gap-2 rounded-control border border-line bg-bg px-2 py-1 text-ink"
+    >
+      <span className="font-display text-lead">{t('settings.appearance.font.sample')}</span>
+      <span className="size-3 rounded-chip bg-primary" />
+      <span className="size-3 rounded-chip bg-second" />
+    </span>
+  );
+}
+
+/** The three looks; the one in use is derived, so a change by hand shows "Personalizado". */
+function LookPicker() {
+  const { t } = useTranslation();
+  const { resolved } = useAppearance();
+  const inUse = lookInUse(resolved);
+  return (
+    <ChoiceGroup<LookId | typeof customLook>
+      legend={t('settings.appearance.looks.legend')}
+      description={t('settings.appearance.looks.description')}
+      choices={lookIds.map((look) => ({
+        value: look,
+        label: t(`settings.appearance.looks.${look}`),
+        preview: <LookPreview look={look} />,
+      }))}
+      value={inUse ?? customLook}
+      onChange={(look) => {
+        if (look !== customLook) appearance.applyLook(look);
+      }}
+      before={
+        inUse === undefined ? (
+          <p className="text-small font-medium">{t('settings.appearance.looks.custom')}</p>
+        ) : undefined
+      }
+    />
+  );
+}
+
 /** One category's appearance questions, with a reset for those questions only. */
 function AxisPanel({ section }: { readonly section: AxisSection }) {
   const { t } = useTranslation();
@@ -77,6 +130,7 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
     dockEdge: t('settings.appearance.dockEdge.description'),
     navCollapse: t('settings.appearance.navCollapse.description'),
     navAutoHide: t('settings.appearance.navAutoHide.description'),
+    homeStyle: t('settings.appearance.homeStyle.description'),
   };
 
   function group<A extends AxisName>(axis: A, values: readonly AxisValue<A>[]) {
@@ -122,6 +176,7 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
   const shown: readonly AxisName[] = sectionAxes[section];
   return (
     <>
+      {section === 'appearance' && <LookPicker />}
       {shown.filter(applies).map((axis) => group(axis, axes[axis].values))}
       <div className="flex flex-col items-start gap-2">
         <Button
@@ -260,10 +315,11 @@ function Settings() {
   const current = asked !== undefined && visible.includes(asked) ? asked : settingsSections[0];
   const { intro, Panel } = panels[current];
   const sectionLabel = (section: SettingsSection) => t(`settings.sections.${section}`);
+  const titleId = useId();
 
   return (
-    <div className="flex flex-col gap-6">
-      <h2 className="font-display text-page-title">{t('settings.title')}</h2>
+    <section aria-labelledby={titleId} className="flex flex-col gap-6">
+      <PageHeader titleId={titleId} title={t('settings.title')} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
         <nav aria-label={t('settings.sections.label')}>
           <ul className="flex flex-wrap gap-2 lg:sticky lg:top-4 lg:flex-col lg:gap-1">
@@ -299,6 +355,6 @@ function Settings() {
           <Panel />
         </section>
       </div>
-    </div>
+    </section>
   );
 }

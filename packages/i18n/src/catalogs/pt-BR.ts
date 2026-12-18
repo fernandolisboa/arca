@@ -24,14 +24,31 @@ export const ptBR = {
     collapseMenu: 'Recolher menu',
     expandMenu: 'Expandir menu',
     home: 'Página inicial',
-    nav: {
+    /** The five navigation areas, in the order of the journey (ADR-0047). */
+    areas: {
       home: 'Início',
       family: 'Família',
+      destinations: 'Destinos',
+      plan: 'Plano',
       vault: 'Cofre',
+    },
+    /** The pages of the areas with more than one, beneath the area or as its tabs. */
+    pages: {
+      people: 'Pessoas',
+      brief: 'Relato',
+      questionnaire: 'Questionário',
+      compare: 'Comparar destinos',
+      routes: 'Rotas',
+      familyPlan: 'Plano da família',
       reports: 'Relatórios',
-      compare: 'Comparar',
-      departure: 'Saída',
+      documents: 'Documentos',
       recognition: 'Revalidação',
+      departure: 'Saída do país',
+    },
+    /** The accessible name of the current area's row of tabs. */
+    areaPages: 'Páginas de {area}',
+    /** Entries outside the areas. */
+    nav: {
       knowledge: 'Regras',
       settings: 'Configurações',
     },
@@ -230,6 +247,16 @@ export const ptBR = {
       useDefault: 'Padrão ({value})',
       clearSection: 'Voltar estas opções ao padrão',
       cleared: 'Estas opções voltaram ao padrão.',
+      looks: {
+        legend: 'Visuais prontos',
+        logbook: 'Diário de bordo',
+        map: 'Mapa da travessia',
+        dashboard: 'Painel sereno',
+        description:
+          'Um toque troca as cores, as fontes, os cantos, a navegação em telas grandes e o estilo do início. Depois, mude o que quiser.',
+        custom:
+          'Personalizado: você mudou alguma dessas opções. Escolha um visual para voltar a ele.',
+      },
       theme: {
         legend: 'Cores',
         paper: 'Papel',
@@ -317,6 +344,13 @@ export const ptBR = {
         off: 'Desligadas',
         reduced: 'Seu aparelho está com movimento reduzido, então as animações ficam desligadas.',
       },
+      homeStyle: {
+        legend: 'Estilo do início',
+        description: 'Muda a página inicial. O caso é o mesmo nos três; só muda o desenho.',
+        logbook: 'Diário de bordo',
+        map: 'Mapa da travessia',
+        dashboard: 'Painel sereno',
+      },
     },
   },
   /** The guided tour (#123): `tour.<tour>.<step>` follows the ids in the app's tour list. */
@@ -336,9 +370,9 @@ export const ptBR = {
         title: 'Quem vai com você',
         body: 'Em Família você coloca quem vai junto e responde às perguntas que o Arca usa para avaliar as rotas.',
       },
-      compare: {
+      destinations: {
         title: 'Para onde ir',
-        body: 'Em Comparar você dá peso ao que importa para você e vê os países em ordem.',
+        body: 'Em Destinos você compara os países pelo que mais pesa para vocês e vê as rotas que servem à família.',
       },
       vault: {
         title: 'Documentos trancados',
@@ -445,11 +479,6 @@ export const ptBR = {
     greeting: '{part, select, morning {Bom dia.} afternoon {Boa tarde.} other {Boa noite.}}',
     greetingNamed:
       '{part, select, morning {Bom dia, {name}.} afternoon {Boa tarde, {name}.} other {Boa noite, {name}.}}',
-    lead: {
-      family: 'Comece contando a história da sua família.',
-      questions: 'Responda às perguntas para ver as rotas que servem para a sua família.',
-      routes: 'As rotas da sua família estão prontas.',
-    },
     nextStep: 'Próximo passo',
     next: {
       family: {
@@ -480,7 +509,19 @@ export const ptBR = {
       questions: 'Completar e confirmar os dados',
       routes: 'Ver as rotas que servem',
       progress: '{answered} de {total}',
-      done: '(feita)',
+    },
+    /** The Diário de bordo home's stages as stamps, and each person's questionnaire. */
+    crossing: {
+      title: 'A travessia',
+      position: 'Etapa {current} de {total}',
+      people: 'Quem já respondeu',
+      done: 'Feita',
+      here: 'Vocês estão aqui',
+      answers: '{answered} de {total} respostas',
+      after: {
+        questions: 'Depois do relato',
+        routes: 'Depois das respostas',
+      },
     },
     shortcuts: 'Atalhos',
     brief: {
@@ -489,14 +530,23 @@ export const ptBR = {
       callBody:
         'O questionário guarda os fatos. No relato cabem os planos: abrir um negócio, a cidade dos sonhos, o que vocês não aceitam. Só você lê.',
       write: 'Escrever o relato',
-      title: 'Relato da família',
-      updated: 'Atualizado em {when}.',
+      updated: 'Relato atualizado em {when}.',
       edit: 'Editar o relato',
     },
     reports: {
-      title: 'Relatório da família',
       body: 'Do relato e das regras conferidas, o Arca monta um plano com caminhos, prós e contras.',
       write: 'Pedir um relatório',
+    },
+    destinations: {
+      title: 'Destinos',
+      body: 'Compare os países lado a lado e veja quais rotas servem para cada pessoa.',
+      compare: 'Comparar destinos',
+      routes: 'Ver as rotas da família',
+    },
+    plan: {
+      title: 'Plano',
+      body: 'Quem vai primeiro e por qual rota, com os documentos e a saída do país.',
+      open: 'Abrir o plano da família',
     },
     vault: {
       title: 'Cofre',
@@ -518,6 +568,25 @@ export const ptBR = {
       open: 'Revisar',
     },
     signedOut: 'Entre com a sua chave de acesso para continuar.',
+    /** The Painel sereno home's blocks, each reading its own page's data. */
+    dashboard: {
+      destinations: 'Destinos no topo',
+      noRanking:
+        'Nenhum país tem nota ainda. Em Comparar destinos, diga o que pesa mais para vocês.',
+      plan: 'Plano da família',
+      planEmpty: 'Nenhuma mudança no plano ainda.',
+      moves:
+        '{count, plural, one {# mudança} other {# mudanças}} em {stages, plural, one {# etapa} other {# etapas}}',
+      unplanned:
+        '{count, plural, =0 {Todo mundo já está numa etapa.} one {1 pessoa ainda sem etapa.} other {# pessoas ainda sem etapa.}}',
+      reports: 'Relatórios',
+      latest: 'Último relatório',
+      writing: 'O Arca está escrevendo um relatório.',
+      allReports: 'Ver os relatórios',
+      loading: 'Carregando…',
+      failed: 'Não deu para carregar esta parte.',
+      retry: 'Tentar de novo',
+    },
   },
   /** Creating the first account (spec 0003, R2): the owner's link request, then the passkey. */
   enroll: {
@@ -1425,6 +1494,10 @@ export const ptBR = {
     signIn: 'Entre para ver os documentos.',
     noCase: 'Comece o caso na área da família para ver os documentos.',
     missing: 'Esta lista não existe mais. Volte para as rotas e escolha de novo.',
+    noRouteTitle: 'Escolha uma rota primeiro',
+    noRoute:
+      'Cada rota pede documentos diferentes: abra as rotas da família e escolha a que quer seguir.',
+    toRoutes: 'Ver as rotas da família',
     loadFailure: 'Não conseguimos montar a lista de documentos agora.',
     tooMany: 'Você abriu esta tela muitas vezes na última hora. Espere um pouco e tente de novo.',
     retry: 'Tentar de novo',
@@ -2435,8 +2508,9 @@ export const ptBR = {
       cannotPick:
         'Este navegador não deixa escolher arquivos. Abra o Arca em um navegador atualizado.',
       working: 'Aguarde um instante…',
+      emptyTitle: 'O cofre está vazio',
       empty:
-        'Ainda não há documentos no cofre. Os que você adicionar ficam trancados aqui, e só a chave do cofre abre.',
+        'Passaportes, certidões e diplomas guardados aqui ficam trancados, e só a chave do cofre abre.',
       listFailure: 'Não conseguimos carregar os documentos agora.',
       retry: 'Tentar de novo',
       details: '{size} · adicionado em {created}',

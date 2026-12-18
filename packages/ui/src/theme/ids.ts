@@ -1,12 +1,13 @@
 /**
- * The twelve appearance axes, their identifiers and built-in defaults (spec 0006, Defaults). This
- * module imports nothing, so the boot script and the build config can use it without React or CSS.
+ * The thirteen appearance axes, their identifiers and built-in defaults (spec 0006, Defaults): the
+ * Diário de bordo look with the fixed bottom dock on phones. This module imports nothing, so the
+ * boot script and the build config can use it without React or CSS.
  */
 export const axes = {
   theme: {
     attribute: 'data-theme',
     values: ['paper', 'notebook', 'serene', 'panel'],
-    default: 'paper',
+    default: 'notebook',
   },
   mode: { attribute: 'data-mode', values: ['light', 'dark', 'system'], default: 'light' },
   font: {
@@ -23,18 +24,18 @@ export const axes = {
       'dyslexic',
       'technical',
     ],
-    default: 'clean',
+    default: 'retro',
   },
-  corners: { attribute: 'data-corners', values: ['soft', 'square', 'round'], default: 'soft' },
+  corners: { attribute: 'data-corners', values: ['soft', 'square', 'round'], default: 'square' },
   navWide: {
     attribute: 'data-nav-wide',
     values: ['top', 'menu', 'side', 'floating-dock'],
-    default: 'top',
+    default: 'side',
   },
   navNarrow: {
     attribute: 'data-nav-narrow',
     values: ['menu', 'fixed-dock', 'floating-dock'],
-    default: 'menu',
+    default: 'fixed-dock',
   },
   dockEdge: { attribute: 'data-dock-edge', values: ['bottom', 'left', 'right'], default: 'bottom' },
   navCollapse: {
@@ -50,6 +51,11 @@ export const axes = {
   },
   contrast: { attribute: 'data-contrast', values: ['standard', 'high'], default: 'standard' },
   motion: { attribute: 'data-motion', values: ['on', 'off'], default: 'on' },
+  homeStyle: {
+    attribute: 'data-home',
+    values: ['logbook', 'map', 'dashboard'],
+    default: 'logbook',
+  },
 } as const;
 
 export type Axes = typeof axes;

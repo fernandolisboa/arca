@@ -9,7 +9,7 @@ export interface Layout {
   readonly textSize?: string;
 }
 
-/** The built-in defaults: the menu on phones and the top bar from 768 px. */
+/** The built-in navigation defaults (spec 0006, Defaults). */
 export const defaultLayout: Layout = {
   narrow: axisList.navNarrow.default,
   wide: axisList.navWide.default,
@@ -18,7 +18,7 @@ export const defaultLayout: Layout = {
 
 export const narrowLayouts: readonly Layout[] = [
   defaultLayout,
-  { narrow: 'fixed-dock', wide: 'top', edge: 'bottom' },
+  { narrow: 'menu', wide: 'top', edge: 'bottom' },
   { narrow: 'floating-dock', wide: 'top', edge: 'bottom' },
   { narrow: 'floating-dock', wide: 'top', edge: 'left' },
   { narrow: 'floating-dock', wide: 'top', edge: 'right' },
@@ -26,6 +26,7 @@ export const narrowLayouts: readonly Layout[] = [
 
 export const wideLayouts: readonly Layout[] = [
   defaultLayout,
+  { narrow: 'menu', wide: 'top', edge: 'bottom' },
   { narrow: 'menu', wide: 'menu', edge: 'bottom' },
   { narrow: 'menu', wide: 'side', edge: 'bottom' },
   { narrow: 'menu', wide: 'floating-dock', edge: 'bottom' },

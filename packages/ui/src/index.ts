@@ -6,7 +6,9 @@ export { CoachMark, type CoachMarkLabels, type CoachMarkProps } from './patterns
 export { Disclosure, type DisclosureProps } from './patterns/disclosure.js';
 export type {
   DockEdge,
+  NavArea,
   NavCollapse,
+  NavCurrent,
   NavItem,
   ShellLayout,
   ShellLink,
@@ -17,6 +19,11 @@ export { formatCalendarDate, SourceLine, type SourceLineProps } from './patterns
 export { Icon, iconNames, type IconName, type IconProps } from './icon.js';
 export { Mark, type MarkProps } from './mark.js';
 export { cardClass } from './patterns/card.js';
+export { EmptyState, type EmptyStateProps } from './patterns/empty-state.js';
+export { PageHeader, type PageHeaderProps } from './patterns/page-header.js';
+export { MapScene, type MapSceneProps, type MapStopState } from './illustrations/map-scene.js';
+export { SeaScene } from './illustrations/sea-scene.js';
+export { Spot, spotNames, type SpotName, type SpotProps } from './illustrations/spot.js';
 export {
   LayoutToggle,
   type LayoutOption,

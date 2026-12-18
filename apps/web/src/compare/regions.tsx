@@ -110,7 +110,7 @@ function RegionRow({
           return (
             <td
               key={criterion.id}
-              className={`p-3 ${weightOf(criterion) === 0 ? 'opacity-60' : ''}`}
+              className={`p-3 ${weightOf(criterion) === 0 ? 'text-muted' : ''}`}
             >
               {measured(criterion) ? (
                 <span className="text-small text-muted tabular-nums">

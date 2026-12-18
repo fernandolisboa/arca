@@ -254,7 +254,7 @@ function Answering({
                     }}
                   >
                     {names.get(entry.personId) ?? ''}
-                    <span className="text-small opacity-70">
+                    <span className="text-small font-normal">
                       {t('questions.stepProgress', {
                         answered: answeredIn(all),
                         total: all.length,
