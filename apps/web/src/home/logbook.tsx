@@ -1,30 +1,11 @@
-import { buttonClass, cardClass, Icon, Mark, ProgressBar, SeaScene } from '@arca/ui';
-import { Link } from '@tanstack/react-router';
+import { cardClass, Icon, Mark, SeaScene } from '@arca/ui';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { textLinkClass } from '../forms/text-link.js';
 import { DestinationsCard, FamilyCard, PlanCard, RulesCard, VaultCard } from './area-cards.js';
 import { useGreeting } from './greeting.js';
 import type { HomeProps } from './home-props.js';
-import {
-  homeShortcuts,
-  type HomeSummary,
-  type ShortcutArea,
-  type StageMark,
-  type StepKey,
-} from './summary.js';
-import type { Stage } from './next-step.js';
-
-const kicker = 'text-small font-semibold tracking-wide text-accent uppercase';
-export const heroTitle =
-  'font-display text-hero tracking-tight break-words hyphens-auto sm:text-display';
-
-const nextLinks = {
-  start: '/family',
-  family: '/family/intake',
-  questions: '/family/questions',
-  routes: '/family/results',
-} as const satisfies Record<StepKey, string>;
+import { BriefCall, heroTitle, kicker, NextStep, PeopleProgress, useStageNote } from './parts.js';
+import { homeShortcuts, type HomeSummary, type ShortcutArea, type StageMark } from './summary.js';
 
 const besideCrossing: ShortcutArea = 'destinations';
 const shortcutRow = homeShortcuts.filter((area) => area !== besideCrossing);
@@ -96,8 +77,11 @@ export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: Home
     <>
       <LogbookHero titleId={titleId}>
         <HeroGreeting id={titleId} name={name} />
-        {summary !== undefined &&
-          (summary.briefCallLeads ? <BriefCall /> : <NextStep summary={summary} quiet={false} />)}
+        {summary !== undefined && (
+          <div className="mt-2">
+            {summary.briefCallLeads ? <BriefCall /> : <NextStep summary={summary} quiet={false} />}
+          </div>
+        )}
       </LogbookHero>
       {summary?.briefCallLeads === true && (
         <div className={`${cardClass} p-6 sm:p-8`}>
@@ -118,53 +102,9 @@ export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: Home
   );
 }
 
-function NextStep({ summary, quiet }: { readonly summary: HomeSummary; readonly quiet: boolean }) {
-  const { t } = useTranslation();
-  const { step, stepKey } = summary;
-  return (
-    <div className="mt-2 flex flex-col items-start gap-2">
-      <p className="text-small font-medium text-muted">{t('home.nextStep')}</p>
-      <h3 className="font-display text-title tracking-tight">{t(`home.next.${stepKey}.title`)}</h3>
-      <p className="max-w-xl text-lead text-muted">
-        {t(`home.next.${stepKey}.body`, { left: step.total - step.answered })}
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Link
-          to={nextLinks[stepKey]}
-          className={quiet ? buttonClass('secondary') : buttonClass('primary')}
-        >
-          {t(`home.next.${stepKey}.action`)}
-          <Icon name="next" size={18} />
-        </Link>
-        {stepKey === 'family' && (
-          <Link to="/family/questions" className={textLinkClass}>
-            {t('home.next.family.secondary')}
-          </Link>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function BriefCall() {
-  const { t } = useTranslation();
-  return (
-    <div className="mt-2 flex flex-col items-start gap-2">
-      <p className="text-small font-medium text-muted">{t('home.brief.kicker')}</p>
-      <h3 className="font-display text-title tracking-tight">{t('home.brief.callTitle')}</h3>
-      <p className="max-w-xl text-lead text-muted">{t('home.brief.callBody')}</p>
-      <Link to="/family/intake" className={`${buttonClass('primary')} mt-3`}>
-        {t('home.brief.write')}
-        <Icon name="next" size={18} />
-      </Link>
-    </div>
-  );
-}
-
 function Crossing({ summary }: { readonly summary: HomeSummary }) {
   const { t } = useTranslation();
   const titleId = useId();
-  const peopleId = useId();
   return (
     <section
       aria-labelledby={titleId}
@@ -192,40 +132,10 @@ function Crossing({ summary }: { readonly summary: HomeSummary }) {
           />
         ))}
       </ol>
-      {summary.people.length > 0 && (
-        <section
-          aria-labelledby={peopleId}
-          className="flex flex-col gap-4 border-t border-line pt-5"
-        >
-          <h4 id={peopleId} className={kicker}>
-            {t('home.crossing.people')}
-          </h4>
-          <ul className="grid gap-x-10 gap-y-4 sm:grid-cols-2">
-            {summary.people.map((person) => (
-              <li key={person.personId}>
-                <ProgressBar
-                  label={person.name}
-                  value={person.answered}
-                  max={person.total}
-                  valueText={t('home.stages.progress', {
-                    answered: person.answered,
-                    total: person.total,
-                  })}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <PeopleProgress people={summary.people} />
     </section>
   );
 }
-
-const laterNotes = {
-  family: 'home.crossing.after.questions',
-  questions: 'home.crossing.after.questions',
-  routes: 'home.crossing.after.routes',
-} as const satisfies Record<Stage, string>;
 
 const stampRings = {
   done: 'border-2 border-accent text-accent',
@@ -245,14 +155,7 @@ function StageStamp({
   readonly total: number;
 }) {
   const { t } = useTranslation();
-  const note =
-    state === 'done'
-      ? t('home.crossing.done')
-      : state === 'later'
-        ? t(laterNotes[stage])
-        : stage === 'questions' && total > 0
-          ? t('home.crossing.answers', { answered, total })
-          : t('home.crossing.here');
+  const note = useStageNote()({ stage, state }, answered, total);
   return (
     <li
       aria-current={state === 'current' ? 'step' : undefined}

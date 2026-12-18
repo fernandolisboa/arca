@@ -323,6 +323,12 @@
   --arca-area-destinations: #2F7A86;
   --arca-area-plan: #945424;
   --arca-area-vault: #6B5B95;
+  --arca-band-ground: #1E3337;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
   --arca-font-display: 'Inter', sans-serif;
   --arca-font-display-weight: 700;
   --arca-font-body: 'Inter', sans-serif;
@@ -379,6 +385,12 @@
   --arca-area-destinations: #2F7A86;
   --arca-area-plan: #945424;
   --arca-area-vault: #6B5B95;
+  --arca-band-ground: #1E3337;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 [data-theme="paper"][data-mode="dark"] {
@@ -418,6 +430,12 @@
   --arca-area-destinations: #6CC0D0;
   --arca-area-plan: #F2B866;
   --arca-area-vault: #B9A6E8;
+  --arca-band-ground: #1E3337;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -458,6 +476,12 @@
     --arca-area-destinations: #6CC0D0;
     --arca-area-plan: #F2B866;
     --arca-area-vault: #B9A6E8;
+    --arca-band-ground: #1E3337;
+    --arca-band-ink: #F3F7F7;
+    --arca-band-muted: #C4D6D9;
+    --arca-band-light: #E9CB88;
+    --arca-band-foam: #9CC7CF;
+    --arca-band-land: #7FA88A;
   }
 }
 
@@ -550,6 +574,12 @@
   --arca-area-destinations: #3F8A8C;
   --arca-area-plan: #A8461F;
   --arca-area-vault: #805840;
+  --arca-band-ground: #233B3A;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 [data-theme="notebook"][data-mode="dark"] {
@@ -589,6 +619,12 @@
   --arca-area-destinations: #7FC4C0;
   --arca-area-plan: #F4BE9F;
   --arca-area-vault: #C59770;
+  --arca-band-ground: #233B3A;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -629,6 +665,12 @@
     --arca-area-destinations: #7FC4C0;
     --arca-area-plan: #F4BE9F;
     --arca-area-vault: #C59770;
+    --arca-band-ground: #233B3A;
+    --arca-band-ink: #F3F7F7;
+    --arca-band-muted: #C4D6D9;
+    --arca-band-light: #E9CB88;
+    --arca-band-foam: #9CC7CF;
+    --arca-band-land: #7FA88A;
   }
 }
 
@@ -721,6 +763,12 @@
   --arca-area-destinations: #1D5B69;
   --arca-area-plan: #8A6D1F;
   --arca-area-vault: #5E4B8B;
+  --arca-band-ground: #12343A;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 [data-theme="serene"][data-mode="dark"] {
@@ -760,6 +808,12 @@
   --arca-area-destinations: #6CC0D0;
   --arca-area-plan: #E9CB88;
   --arca-area-vault: #B9A6E8;
+  --arca-band-ground: #12343A;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -800,6 +854,12 @@
     --arca-area-destinations: #6CC0D0;
     --arca-area-plan: #E9CB88;
     --arca-area-vault: #B9A6E8;
+    --arca-band-ground: #12343A;
+    --arca-band-ink: #F3F7F7;
+    --arca-band-muted: #C4D6D9;
+    --arca-band-light: #E9CB88;
+    --arca-band-foam: #9CC7CF;
+    --arca-band-land: #7FA88A;
   }
 }
 
@@ -892,6 +952,12 @@
   --arca-area-destinations: #0F766E;
   --arca-area-plan: #2457D6;
   --arca-area-vault: #7C3AED;
+  --arca-band-ground: #152A47;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 [data-theme="panel"][data-mode="dark"] {
@@ -931,6 +997,12 @@
   --arca-area-destinations: #5EEAD4;
   --arca-area-plan: #7AA2FF;
   --arca-area-vault: #C4B5FD;
+  --arca-band-ground: #152A47;
+  --arca-band-ink: #F3F7F7;
+  --arca-band-muted: #C4D6D9;
+  --arca-band-light: #E9CB88;
+  --arca-band-foam: #9CC7CF;
+  --arca-band-land: #7FA88A;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -971,6 +1043,12 @@
     --arca-area-destinations: #5EEAD4;
     --arca-area-plan: #7AA2FF;
     --arca-area-vault: #C4B5FD;
+    --arca-band-ground: #152A47;
+    --arca-band-ink: #F3F7F7;
+    --arca-band-muted: #C4D6D9;
+    --arca-band-light: #E9CB88;
+    --arca-band-foam: #9CC7CF;
+    --arca-band-land: #7FA88A;
   }
 }
 

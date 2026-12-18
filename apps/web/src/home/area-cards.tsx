@@ -7,24 +7,43 @@ import { useTranslation } from 'react-i18next';
 import { knowledgeVersionsQuery } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { useDateFormat } from '../use-date-format.js';
+import { othersWithAccount } from './blocks.js';
+import { linkRow } from './parts.js';
+import type { ShortcutArea } from './summary.js';
 
-const linkRow = 'mt-auto flex flex-wrap gap-x-6 gap-y-2 pt-2';
+/** The Mapa da travessia marks each card with its area's colour: a strip along the top edge. */
+const accentEdges = {
+  family: 'border-t-4 border-t-area-family',
+  destinations: 'border-t-4 border-t-area-destinations',
+  plan: 'border-t-4 border-t-area-plan',
+  vault: 'border-t-4 border-t-area-vault',
+} as const satisfies Record<ShortcutArea, string>;
+
+export interface AreaCardStyle {
+  /** Draw the area's accent along the card's top edge. */
+  readonly accented?: boolean;
+}
 
 function AreaCard({
   title,
   spot,
+  area,
+  accented = false,
   children,
 }: {
   readonly title: string;
   /** Without one, the card shows the rules icon: only Regras is outside the areas. */
   readonly spot?: SpotName;
+  readonly area?: ShortcutArea;
+  readonly accented?: boolean | undefined;
   readonly children: ReactNode;
 }) {
   const titleId = useId();
+  const edge = accented && area !== undefined ? accentEdges[area] : '';
   return (
     <article
       aria-labelledby={titleId}
-      className={`${cardClass} flex min-w-0 flex-col gap-3 p-6 sm:p-7`}
+      className={`${cardClass} ${edge} flex min-w-0 flex-col gap-3 p-6 sm:p-7`}
     >
       <div className="flex items-start justify-between gap-4">
         <h3 id={titleId} className="font-display text-title tracking-tight">
@@ -58,18 +77,17 @@ function Figure({ value, unit }: { readonly value: number; readonly unit: string
 export function FamilyCard({
   view,
   briefUpdatedAt,
-}: {
+  accented,
+}: AreaCardStyle & {
   readonly view: CaseView | null | undefined;
   readonly briefUpdatedAt: string | undefined;
 }) {
   const { t } = useTranslation();
   const when = useDateFormat();
   const inCase = view !== undefined && view !== null;
-  const withAccount = inCase
-    ? view.people.filter((person) => person.id !== view.me && person.accountId !== null).length
-    : 0;
+  const withAccount = inCase ? othersWithAccount(view) : 0;
   return (
-    <AreaCard title={t('home.family.title')} spot="people">
+    <AreaCard title={t('home.family.title')} spot="people" area="family" accented={accented}>
       {inCase && (
         <Figure
           value={view.people.length}
@@ -97,10 +115,15 @@ export function FamilyCard({
   );
 }
 
-export function DestinationsCard() {
+export function DestinationsCard({ accented }: AreaCardStyle) {
   const { t } = useTranslation();
   return (
-    <AreaCard title={t('home.destinations.title')} spot="places">
+    <AreaCard
+      title={t('home.destinations.title')}
+      spot="places"
+      area="destinations"
+      accented={accented}
+    >
       <p className="text-muted">{t('home.destinations.body')}</p>
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>
@@ -114,10 +137,13 @@ export function DestinationsCard() {
   );
 }
 
-export function PlanCard({ briefSaved }: { readonly briefSaved: boolean }) {
+export function PlanCard({
+  briefSaved,
+  accented,
+}: AreaCardStyle & { readonly briefSaved: boolean }) {
   const { t } = useTranslation();
   return (
-    <AreaCard title={t('home.plan.title')} spot="logbook">
+    <AreaCard title={t('home.plan.title')} spot="logbook" area="plan" accented={accented}>
       <p className="text-muted">{briefSaved ? t('home.reports.body') : t('home.plan.body')}</p>
       <div className={linkRow}>
         {briefSaved && (
@@ -133,10 +159,10 @@ export function PlanCard({ briefSaved }: { readonly briefSaved: boolean }) {
   );
 }
 
-export function VaultCard() {
+export function VaultCard({ accented }: AreaCardStyle) {
   const { t } = useTranslation();
   return (
-    <AreaCard title={t('home.vault.title')} spot="chest">
+    <AreaCard title={t('home.vault.title')} spot="chest" area="vault" accented={accented}>
       <p className="text-muted">{t('home.vault.body')}</p>
       <div className={linkRow}>
         <Link to="/vault" className={textLinkClass}>

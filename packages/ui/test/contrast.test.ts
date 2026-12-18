@@ -7,6 +7,7 @@ import {
   illustrationHighContrast,
   illustrations,
   illustrationWithHighContrast,
+  mapBands,
   palettes,
   withHighContrast,
 } from '../src/theme/index.js';
@@ -160,6 +161,12 @@ describe.each(cases)('$theme $mode drawings', ({ theme, mode }) => {
       }
     },
   );
+});
+
+describe.each(Object.entries(mapBands))('%s map band', (_theme, band) => {
+  it.each(['ink', 'muted', 'light'] as const)('%s reaches 7:1 on the ground', (key) => {
+    expect(contrast(band[key], band.ground)).toBeGreaterThanOrEqual(7);
+  });
 });
 
 describe('mix()', () => {

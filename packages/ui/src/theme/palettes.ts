@@ -480,3 +480,32 @@ export function illustrationWithHighContrast(
 ): IllustrationPalette {
   return { ...illustration, ...overrides, line: ink };
 }
+
+/**
+ * The Mapa da travessia home's band (spec 0006, Home): a deep sea in every theme and mode, so its
+ * words keep one tested contrast however the rest of the page looks. `ink`, `muted` and `light`
+ * are text; `foam` and `land` only draw.
+ */
+export interface MapBand {
+  readonly ground: string;
+  readonly ink: string;
+  readonly muted: string;
+  readonly light: string;
+  readonly foam: string;
+  readonly land: string;
+}
+
+const bandWords: Omit<MapBand, 'ground'> = {
+  ink: '#F3F7F7',
+  muted: '#C4D6D9',
+  light: '#E9CB88',
+  foam: '#9CC7CF',
+  land: '#7FA88A',
+};
+
+export const mapBands: Readonly<Record<ThemeId, MapBand>> = {
+  paper: { ground: '#1E3337', ...bandWords },
+  notebook: { ground: '#233B3A', ...bandWords },
+  serene: { ground: '#12343A', ...bandWords },
+  panel: { ground: '#152A47', ...bandWords },
+};

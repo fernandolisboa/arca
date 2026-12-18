@@ -16,8 +16,11 @@ import { DeletionPendingNotice } from '../account-deletion.js';
 import { useAppearance } from '../appearance/store.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { VaultCard } from '../home/area-cards.js';
+import { DashboardHome } from '../home/dashboard.js';
 import type { HomeProps } from '../home/home-props.js';
-import { HeroGreeting, heroTitle, LogbookHero, LogbookHome, Shortcuts } from '../home/logbook.js';
+import { HeroGreeting, LogbookHero, LogbookHome, Shortcuts } from '../home/logbook.js';
+import { heroTitle } from '../home/parts.js';
+import { MapHome } from '../home/map.js';
 import { homeSummary } from '../home/summary.js';
 import { useDateFormat } from '../use-date-format.js';
 
@@ -26,14 +29,11 @@ export const Route = createFileRoute('/')({ component: Home });
 const column = 'mx-auto flex w-full max-w-[1120px] flex-col gap-6 sm:gap-8';
 const noticeLink = `${textLinkClass} text-warn-ink decoration-warn-ink`;
 
-/**
- * The layout of each home style (ADR-0047) over the same summary. Until the map and the
- * dashboard are built, they show the Diário de bordo.
- */
+/** The layout of each home style (ADR-0047) over the same summary. */
 const homeStyles = {
   logbook: LogbookHome,
-  map: LogbookHome,
-  dashboard: LogbookHome,
+  map: MapHome,
+  dashboard: DashboardHome,
 } as const satisfies Record<AxisValue<'homeStyle'>, ComponentType<HomeProps>>;
 
 /** The home (spec 0006, Home): where the case stands, then the way into each area. */

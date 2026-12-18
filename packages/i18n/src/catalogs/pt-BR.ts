@@ -336,8 +336,7 @@ export const ptBR = {
       },
       homeStyle: {
         legend: 'Estilo do início',
-        description:
-          'Muda a página inicial. O Mapa da travessia e o Painel sereno ainda mostram o Diário de bordo.',
+        description: 'Muda a página inicial. O caso é o mesmo nos três; só muda o desenho.',
         logbook: 'Diário de bordo',
         map: 'Mapa da travessia',
         dashboard: 'Painel sereno',
@@ -559,6 +558,25 @@ export const ptBR = {
       open: 'Revisar',
     },
     signedOut: 'Entre com a sua chave de acesso para continuar.',
+    /** The Painel sereno home's blocks, each reading its own page's data. */
+    dashboard: {
+      destinations: 'Destinos no topo',
+      noRanking:
+        'Nenhum país tem nota ainda. Em Comparar destinos, diga o que pesa mais para vocês.',
+      plan: 'Plano da família',
+      planEmpty: 'Nenhuma mudança no plano ainda.',
+      moves:
+        '{count, plural, one {# mudança} other {# mudanças}} em {stages, plural, one {# etapa} other {# etapas}}',
+      unplanned:
+        '{count, plural, =0 {Todo mundo já está numa etapa.} one {1 pessoa ainda sem etapa.} other {# pessoas ainda sem etapa.}}',
+      reports: 'Relatórios',
+      latest: 'Último relatório',
+      writing: 'O Arca está escrevendo um relatório.',
+      allReports: 'Ver os relatórios',
+      loading: 'Carregando…',
+      failed: 'Não deu para carregar esta parte.',
+      retry: 'Tentar de novo',
+    },
   },
   /** Creating the first account (spec 0003, R2): the owner's link request, then the passkey. */
   enroll: {

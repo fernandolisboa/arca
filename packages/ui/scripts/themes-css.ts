@@ -13,6 +13,7 @@ import {
   illustrationHighContrast,
   illustrations,
   illustrationWithHighContrast,
+  mapBands,
   mark,
   motion,
   palettes,
@@ -58,6 +59,7 @@ function paletteDeclarations(theme: ThemeId, mode: ResolvedMode): Declarations {
     ...prefixed({ ...palettes[theme][mode] }),
     ...prefixed({ ...mark[mode] }, 'mark-'),
     ...illustrationDeclarations(illustrations[theme][mode]),
+    ...prefixed({ ...mapBands[theme] }, 'band-'),
   };
 }
 
