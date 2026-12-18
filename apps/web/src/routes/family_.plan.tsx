@@ -5,7 +5,7 @@ import {
   type FamilyPlan,
   routes,
 } from '@arca/api-contract/client';
-import { Button, StatusChip, cardClass } from '@arca/ui';
+import { Button, StatusChip, cardClass, buttonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -448,7 +448,7 @@ function MoveCard({
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {result.route !== null && (
-          <button type="button" className={textLinkClass} onClick={onDetail}>
+          <button type="button" className={buttonClass('quiet')} onClick={onDetail}>
             {t('plan.details')}
           </button>
         )}
@@ -461,10 +461,15 @@ function MoveCard({
             {t('plan.documents')}
           </Link>
         )}
-        <button type="button" className={textLinkClass} onClick={onEdit}>
+        <button type="button" className={buttonClass('quiet')} onClick={onEdit}>
           {t('plan.edit')}
         </button>
-        <button type="button" className={textLinkClass} onClick={onRemove} disabled={removing}>
+        <button
+          type="button"
+          className={buttonClass('quiet-danger')}
+          onClick={onRemove}
+          disabled={removing}
+        >
           {t('plan.remove')}
         </button>
       </div>

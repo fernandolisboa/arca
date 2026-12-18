@@ -1,6 +1,5 @@
 import { staleAfterDays } from '@arca/api-contract/client';
-import { StarRating, formatCalendarDate } from '@arca/ui';
-import { textLinkClass } from '../forms/text-link.js';
+import { StarRating, formatCalendarDate, buttonClass } from '@arca/ui';
 import { type Edit, ratingEdit } from './edits.js';
 import {
   measured,
@@ -178,7 +177,7 @@ export function SuggestionLines({
       {!rated && (
         <button
           type="button"
-          className={`${textLinkClass} self-start text-small`}
+          className={`${buttonClass('quiet')} text-small`}
           aria-label={confirmLabel}
           onClick={() => {
             onConfirm(suggested.stars);

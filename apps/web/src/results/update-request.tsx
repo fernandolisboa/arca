@@ -4,11 +4,10 @@ import {
   correctionLimits,
   routes,
 } from '@arca/api-contract/client';
-import { Button, StatusChip, type StatusTone } from '@arca/ui';
+import { Button, StatusChip, type StatusTone, buttonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api, ownUpdateRequestsQuery } from '../api.js';
-import { textLinkClass } from '../forms/text-link.js';
 import { correctionFileAccept, correctionFileType } from '../knowledge/correction-file-type.js';
 import { uploadCorrectionFile } from '../knowledge/correction-upload.js';
 import { TextArea } from '../knowledge/corrections.js';
@@ -188,7 +187,7 @@ export function RouteUpdateRequest({
       {own.isSuccess && !waiting && !open && (
         <button
           type="button"
-          className={`${textLinkClass} self-start text-small`}
+          className={`${buttonClass('quiet')} text-small`}
           onClick={() => {
             setOpen(true);
           }}

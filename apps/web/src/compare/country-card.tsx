@@ -1,5 +1,5 @@
 import type { DestinationComparison } from '@arca/api-contract/client';
-import { Bar, StatusChip, cardClass } from '@arca/ui';
+import { Bar, StatusChip, cardClass, buttonClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
 import { FlagLead } from '../country-flag.js';
@@ -83,7 +83,7 @@ export function CountryCard({
           <span className="text-small text-muted">
             {t('compare.coverage', { coverage: String(country.coverage) })}
           </span>
-          <div className="flex flex-wrap items-center gap-x-6 sm:ml-auto">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
             <Link
               to="/family/results"
               hash={resultsAnchor(country.country)}
@@ -93,7 +93,7 @@ export function CountryCard({
             </Link>
             <button
               type="button"
-              className={textLinkClass}
+              className={buttonClass('quiet')}
               aria-label={t('compare.hideLabel', { country: name })}
               onClick={() => {
                 change({ kind: 'hide', country: country.country });
@@ -104,7 +104,9 @@ export function CountryCard({
           </div>
         </div>
         <details>
-          <summary className={`${textLinkClass} cursor-pointer`}>{t('compare.details')}</summary>
+          <summary className={`${buttonClass('quiet')} cursor-pointer`}>
+            {t('compare.details')}
+          </summary>
           <ul className="mt-2 flex flex-col divide-y divide-line">
             {counted.map((criterion) => (
               <CriterionLine

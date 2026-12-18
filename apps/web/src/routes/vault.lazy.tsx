@@ -1,6 +1,6 @@
 import type { ApiError } from '@arca/api-contract/client';
 import { EnvelopeNotOpenedError, EnvelopeNotSealedError } from '@arca/platform';
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { WrongRecoverySecret } from '@arca/vault';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createLazyFileRoute } from '@tanstack/react-router';
@@ -309,7 +309,7 @@ function NewSecret({ vault, rotationDue, onSecret }: VaultStepProps) {
           <button
             type="button"
             disabled={waiting}
-            className={`${textLinkClass} self-start`}
+            className={buttonClass('quiet')}
             onClick={reseal}
           >
             {t('vault.resealOnly')}

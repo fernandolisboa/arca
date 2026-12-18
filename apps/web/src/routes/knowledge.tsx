@@ -13,6 +13,7 @@ import {
   tabPanelProps,
   wideQuery,
   type LayoutOption,
+  buttonClass,
 } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
@@ -141,7 +142,7 @@ function Knowledge() {
       <Page title={title}>
         <button
           type="button"
-          className={`${textLinkClass} self-start`}
+          className={buttonClass('quiet')}
           onClick={() => {
             setPicked(null);
           }}

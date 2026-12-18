@@ -9,7 +9,7 @@ import {
   correctionTargets,
   routes,
 } from '@arca/api-contract/client';
-import { Button, StatusChip, type StatusTone } from '@arca/ui';
+import { Button, StatusChip, type StatusTone, buttonClass } from '@arca/ui';
 import { type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
@@ -33,7 +33,6 @@ import {
 import { saveCorrectionFile, uploadCorrectionFile } from './correction-upload.js';
 import { SelectField } from '../forms/select-field.js';
 import { TextField } from '../forms/text-field.js';
-import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from './words.js';
 
 type ListedRequest = CorrectionRequests['requests'][number];
@@ -279,7 +278,7 @@ function CorrectionForm({
               </span>
               <button
                 type="button"
-                className={textLinkClass}
+                className={buttonClass('quiet')}
                 onClick={() => {
                   remove(draft.id);
                 }}
@@ -330,7 +329,7 @@ function CorrectionForm({
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             onClick={() => {
               add('link');
             }}
@@ -339,7 +338,7 @@ function CorrectionForm({
           </button>
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             onClick={() => {
               add('text');
             }}
@@ -349,7 +348,7 @@ function CorrectionForm({
           {filePicking !== undefined && (
             <button
               type="button"
-              className={textLinkClass}
+              className={buttonClass('quiet')}
               onClick={() => {
                 pickFile();
               }}
@@ -383,7 +382,7 @@ function CorrectionForm({
         </Button>
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           onClick={() => {
             close(false);
           }}
@@ -418,7 +417,7 @@ export function PointOutError({ item }: { readonly item: CorrectionItem }) {
     <div className="flex flex-wrap items-center gap-3">
       <button
         type="button"
-        className={`${textLinkClass} self-start text-small`}
+        className={`${buttonClass('quiet')} text-small`}
         onClick={() => {
           setSent(false);
           setOpen(true);
@@ -520,7 +519,7 @@ function AnswerEntry({
       {open !== undefined && (
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           onClick={() => {
             open(answer.number);
           }}
@@ -567,7 +566,7 @@ function FileEntry({
       )}
       <button
         type="button"
-        className={textLinkClass}
+        className={buttonClass('quiet')}
         onClick={() => {
           setFailed(false);
           saveCorrectionFile(
@@ -690,7 +689,7 @@ export function RequestCard({
         <button
           type="button"
           aria-describedby={headingId}
-          className={`${textLinkClass} self-start text-small`}
+          className={`${buttonClass('quiet')} text-small`}
           onClick={() => {
             setFailed(false);
             api

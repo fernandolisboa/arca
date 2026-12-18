@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { buttonClass } from '../button.js';
 import { Icon } from '../icon.js';
 
 export interface StarRatingProps {
@@ -77,7 +78,11 @@ export function StarRating({
           type="button"
           onClick={onClear}
           aria-label={compact ? clearLabel : undefined}
-          className={`inline-flex ${compact ? 'size-7 justify-center' : 'min-h-touch px-1'} items-center text-small text-muted underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`}
+          className={
+            compact
+              ? 'inline-flex size-7 items-center justify-center text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+              : `${buttonClass('quiet')} text-small`
+          }
         >
           {compact ? <Icon name="close" size={14} /> : clearLabel}
         </button>

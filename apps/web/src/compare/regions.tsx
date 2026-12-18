@@ -1,6 +1,5 @@
-import { cardClass } from '@arca/ui';
+import { cardClass, buttonClass } from '@arca/ui';
 import { Fragment, useId, useState } from 'react';
-import { textLinkClass } from '../forms/text-link.js';
 import { PlaceHeader, StarCell, TotalCell } from './cells.js';
 import { CriterionLine, SuggestionLines } from './criterion-lines.js';
 import { type Edit, type Preferences, ratingEdit } from './edits.js';
@@ -91,7 +90,7 @@ function RegionRow({
           {read.length > 0 && (
             <button
               type="button"
-              className={`${textLinkClass} text-small whitespace-nowrap`}
+              className={`${buttonClass('quiet')} text-small whitespace-nowrap`}
               aria-label={t('compare.regions.sourcesLabel', { region: name })}
               aria-expanded={open}
               {...(open ? { 'aria-controls': detailsId } : {})}
@@ -188,7 +187,7 @@ export function RegionList({
   const countryName = words.country(country.country);
   return (
     <details>
-      <summary className={`${textLinkClass} cursor-pointer`}>
+      <summary className={`${buttonClass('quiet')} cursor-pointer`}>
         {t('compare.regions.show', { n: country.regions.length })}
       </summary>
       <p className="mt-2 text-small text-muted">{t('compare.regions.lead')}</p>

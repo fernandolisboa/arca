@@ -779,7 +779,7 @@ function VaultLink({
         </span>
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           disabled={save.isPending}
           onClick={() => {
             save.mutate({ state: 'had', vaultDocumentId: null });
@@ -855,7 +855,7 @@ function ClearMark({
     <div className="flex flex-col gap-1">
       <button
         type="button"
-        className={`${textLinkClass} self-start`}
+        className={buttonClass('quiet')}
         disabled={save.isPending}
         onClick={() => {
           save.mutate(null);

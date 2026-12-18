@@ -1,5 +1,5 @@
 import type { DestinationComparison } from '@arca/api-contract/client';
-import { StatusChip, cardClass } from '@arca/ui';
+import { StatusChip, cardClass, buttonClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import { Fragment, useId, useState } from 'react';
 import { FlagLead } from '../country-flag.js';
@@ -195,7 +195,7 @@ function CountryRow({
               {read.length > 0 && (
                 <button
                   type="button"
-                  className={textLinkClass}
+                  className={buttonClass('quiet')}
                   aria-expanded={open}
                   {...(open ? { 'aria-controls': detailsId } : {})}
                   onClick={() => {
@@ -214,7 +214,7 @@ function CountryRow({
               </Link>
               <button
                 type="button"
-                className={textLinkClass}
+                className={buttonClass('quiet')}
                 aria-label={t('compare.hideLabel', { country: name })}
                 onClick={() => {
                   change({ kind: 'hide', country: country.country });
@@ -226,7 +226,7 @@ function CountryRow({
             {country.regions.length > 0 && (
               <button
                 type="button"
-                className={`${textLinkClass} text-small whitespace-nowrap`}
+                className={`${buttonClass('quiet')} text-small whitespace-nowrap`}
                 aria-expanded={regionsOpen}
                 aria-label={
                   regionsOpen

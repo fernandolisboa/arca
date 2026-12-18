@@ -1,5 +1,5 @@
 import { ApiError } from '@arca/api-contract/client';
-import { Button, cardClass } from '@arca/ui';
+import { Button, cardClass, buttonClass } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useId, useState } from 'react';
@@ -239,7 +239,7 @@ function Comparison({
                   {hidden.has(country) && (
                     <button
                       type="button"
-                      className={textLinkClass}
+                      className={buttonClass('quiet')}
                       aria-label={t('compare.showLabel', { country: name })}
                       onClick={() => {
                         change({ kind: 'show', country });

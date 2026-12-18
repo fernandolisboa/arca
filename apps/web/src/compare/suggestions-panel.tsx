@@ -4,11 +4,10 @@ import {
   ownCriteriaLimit,
   routes,
 } from '@arca/api-contract/client';
-import { Button, Icon, iconButtonClass } from '@arca/ui';
+import { Button, Icon, iconButtonClass, buttonClass } from '@arca/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api } from '../api.js';
-import { textLinkClass } from '../forms/text-link.js';
 import { commonFailure, reach } from '../requests.js';
 import type { Edit, Preferences } from './edits.js';
 import { openSuggestions, readySuggestions, type Suggestion } from './suggestions.js';
@@ -100,11 +99,7 @@ export function SuggestionsPanel({
         {last !== undefined && (
           <>
             <span>{t('compare.suggestionDone', { kind: last.kind, name: last.name })}</span>
-            <button
-              type="button"
-              className={`${textLinkClass} inline-flex items-center gap-1`}
-              onClick={undo}
-            >
+            <button type="button" className={buttonClass('quiet')} onClick={undo}>
               <Icon name="undo" size={16} />
               {t('compare.undo')}
             </button>

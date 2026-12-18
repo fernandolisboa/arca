@@ -1,10 +1,9 @@
 import { maxPushChannels, type NotificationChannel } from '@arca/api-contract/client';
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { notificationChannelsQuery, sessionQuery } from './api.js';
-import { dangerLinkClass } from './forms/text-link.js';
 import { notifications, notificationsUnavailable, passkeys } from './platform.js';
 import { enablePush, pushFailure, stopPush, type PushFailure } from './push.js';
 import { thisDeviceChannel } from './push-device.js';
@@ -166,7 +165,7 @@ function ChannelRow({
       <button
         type="button"
         disabled={disabled}
-        className={`${dangerLinkClass} self-start`}
+        className={buttonClass('quiet-danger')}
         onClick={onStop}
       >
         {t('settings.notifications.remove')}

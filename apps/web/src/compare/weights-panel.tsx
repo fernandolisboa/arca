@@ -3,9 +3,8 @@ import {
   ownCriterionNameLimit,
   type DestinationComparison,
 } from '@arca/api-contract/client';
-import { Button, ScaleChoice, cardClass } from '@arca/ui';
+import { Button, ScaleChoice, cardClass, buttonClass } from '@arca/ui';
 import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
-import { dangerLinkClass, textLinkClass } from '../forms/text-link.js';
 import { TextField } from '../forms/text-field.js';
 import type { Edit, Preferences } from './edits.js';
 import { SuggestionsPanel } from './suggestions-panel.js';
@@ -210,10 +209,10 @@ function OwnCriterion({
       {mode === 'remove' ? (
         <div role="group" aria-label={t('compare.removeLabel', { name: label })}>
           <p className="text-small">{t('compare.removeConfirm', { name: label })}</p>
-          <div className="flex flex-wrap gap-x-6">
+          <div className="flex flex-wrap gap-x-3 gap-y-2">
             <button
               type="button"
-              className={dangerLinkClass}
+              className={buttonClass('quiet-danger')}
               onClick={() => {
                 change({ kind: 'remove', criterion: criterion.id });
                 setMode('view');
@@ -223,7 +222,7 @@ function OwnCriterion({
             </button>
             <button
               type="button"
-              className={textLinkClass}
+              className={buttonClass('quiet')}
               onClick={() => {
                 setMode('view');
               }}
@@ -233,10 +232,10 @@ function OwnCriterion({
           </div>
         </div>
       ) : (
-        <div className="flex flex-wrap gap-x-6">
+        <div className="flex flex-wrap gap-x-3 gap-y-2">
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             aria-label={t('compare.renameLabel', { name: label })}
             onClick={() => {
               setMode('rename');
@@ -246,7 +245,7 @@ function OwnCriterion({
           </button>
           <button
             type="button"
-            className={dangerLinkClass}
+            className={buttonClass('quiet-danger')}
             aria-label={t('compare.removeLabel', { name: label })}
             onClick={() => {
               setMode('remove');
@@ -350,7 +349,7 @@ function NameForm({
           {submitLabel}
         </Button>
         {onCancel !== undefined && (
-          <button type="button" className={textLinkClass} onClick={onCancel}>
+          <button type="button" className={buttonClass('quiet')} onClick={onCancel}>
             {words.t('compare.cancel')}
           </button>
         )}

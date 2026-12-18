@@ -8,7 +8,7 @@ import {
   maxItemJsonLength,
   routes,
 } from '@arca/api-contract/client';
-import { Button, Disclosure, StatusChip } from '@arca/ui';
+import { Button, Disclosure, StatusChip, buttonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { use, useId, useState } from 'react';
 import { api, knowledgeVersionsQuery, versionReviewQuery } from '../api.js';
@@ -386,7 +386,7 @@ function RouteHistory({
             ) : (
               <button
                 type="button"
-                className={textLinkClass}
+                className={buttonClass('quiet')}
                 onClick={() => {
                   open(version.number);
                 }}

@@ -1,5 +1,5 @@
 import { inviteLifetimeHours, maxOpenInvites, type Invite } from '@arca/api-contract/client';
-import { Button, ChoiceGroup, cardClass } from '@arca/ui';
+import { Button, ChoiceGroup, cardClass, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -8,7 +8,7 @@ import { caseQuery, invitesQuery, sessionQuery } from '../api.js';
 import { addToCase, caseFailure, type CaseFailure } from '../case.js';
 import { emailInput, nameInput } from '../forms/inputs.js';
 import { TextField } from '../forms/text-field.js';
-import { dangerLinkClass, textLinkClass } from '../forms/text-link.js';
+import { textLinkClass } from '../forms/text-link.js';
 import {
   decideInvite,
   decisionFailure,
@@ -218,7 +218,7 @@ function Review({
       <button
         type="button"
         disabled={waiting}
-        className={dangerLinkClass}
+        className={buttonClass('quiet-danger')}
         onClick={() => {
           decide('decline');
         }}

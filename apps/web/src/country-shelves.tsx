@@ -1,5 +1,5 @@
 import { maxDocumentBatch } from '@arca/api-contract/client';
-import { Button, menuItemClass } from '@arca/ui';
+import { Button, menuItemClass, buttonClass } from '@arca/ui';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CountryFlag } from './country-flag.js';
@@ -11,7 +11,6 @@ import {
 } from './document-countries.js';
 import { CheckRow } from './forms/check-row.js';
 import { CountryPickButton, type CountryOptionGroup } from './forms/country-field.js';
-import { textLinkClass } from './forms/text-link.js';
 
 /**
  * The views of the documents list: every document, each country with a document and those under
@@ -75,7 +74,7 @@ export function CountryRail({
         <li>
           <CountryPickButton
             label={t('vault.documents.countries.chooseLabel')}
-            className={`${textLinkClass} px-3`}
+            className={buttonClass('quiet')}
             groups={groups}
             onPick={onView}
           >
@@ -152,7 +151,7 @@ export function DocumentCountryChips({
         <li>
           <CountryPickButton
             label={t('vault.documents.countries.useInLabel', { name })}
-            className={`${textLinkClass} min-h-8 text-small`}
+            className={`${buttonClass('quiet')} min-h-8 text-small`}
             disabled={disabled}
             groups={offered}
             onPick={(country) => {
@@ -226,7 +225,7 @@ export function BringFromVault({
             {t('vault.documents.countries.bringSubmit', { count: chosen.size })}
           </Button>
         )}
-        <button type="button" className={textLinkClass} onClick={onCancel}>
+        <button type="button" className={buttonClass('quiet')} onClick={onCancel}>
           {t('vault.documents.countries.bringCancel')}
         </button>
       </div>

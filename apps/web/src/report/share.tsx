@@ -1,10 +1,9 @@
 import { type ReportAccess, type ReportReader, routes } from '@arca/api-contract/client';
-import { Button, Icon, Sheet, iconButtonClass } from '@arca/ui';
+import { Button, Icon, Sheet, iconButtonClass, buttonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { api, familyReportQuery, familyReportsQuery, reportAccessQuery } from '../api.js';
 import { CheckRow } from '../forms/check-row.js';
-import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import { reach } from '../requests.js';
 
@@ -57,7 +56,7 @@ export function ShareReport({
       ) : (
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           aria-haspopup="dialog"
           aria-label={t('reports.share.openNamed', { title })}
           onClick={show}
