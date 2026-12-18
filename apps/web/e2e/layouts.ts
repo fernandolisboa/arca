@@ -9,7 +9,7 @@ export interface Layout {
   readonly textSize?: string;
 }
 
-/** The built-in defaults: the fixed bottom dock on phones and the side column from 768 px. */
+/** The built-in navigation defaults (spec 0006, Defaults). */
 export const defaultLayout: Layout = {
   narrow: axisList.navNarrow.default,
   wide: axisList.navWide.default,

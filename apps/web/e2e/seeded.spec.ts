@@ -517,7 +517,7 @@ async function memberCompares(browser: Browser) {
   await family(page);
   await page
     .getByRole('navigation', { name: 'Navegação principal' })
-    .getByRole('link', { name: 'Destinos', exact: true })
+    .getByRole('link', { name: 'Comparar destinos', exact: true })
     .click();
   await expect(page.getByRole('heading', { level: 2, name: 'Comparar destinos' })).toBeVisible();
   const ranking = page.getByRole('region', { name: 'Seu ranking' });

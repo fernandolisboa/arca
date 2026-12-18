@@ -20,21 +20,21 @@ One visual language for every screen, with the choices the owner asked for: four
 
 The owner picked these on 2026-11-03 and revised them on 2026-11-06, when the first round of the visual refresh chose the "Papel" direction (the canvas [Arca: novo visual](https://claude.ai/artifact/Ta6giPWVFMYQnv5UFiyjEM), private to the owner): a white page, near-black type, color only in small details, soft cards and a top bar on wide screens. On 2026-12-17 the owner chose the visual review's three directions as looks, with Diário de bordo as the default ([ADR-0047](../adr/0047-menu-by-journey-and-home-styles.md), [#611](https://github.com/fernandolisboa/arca/issues/611)): the built-in defaults became that look (Caderno, Retrô, square corners, side column, Diário de bordo home), with the fixed bottom dock on phones. Stored choices win, so a person who picked an axis keeps it. Identifiers are English; the pt-BR labels come from the i18n catalog.
 
-| Axis                           | Default    | Other options                                                                                               |
-| ------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| Color theme                    | `notebook` | `paper`, `serene`, `panel`                                                                                  |
-| Mode                           | `light`    | `dark`, `system`                                                                                            |
-| Font pair                      | `retro`    | `clean`, `expressive`, `editorial`, `elegant`, `geometric`, `friendly`, `readable`, `dyslexic`, `technical` |
-| Corners                        | `square`   | `soft`, `round`                                                                                             |
-| Navigation from 768 px         | `side`     | `top`, `menu`, `floating-dock`                                                                              |
-| Navigation below 768 px        | `fixed-dock` | `menu`, `floating-dock`                                                                                   |
-| Dock edge (floating dock only) | `bottom`   | `left`, `right`                                                                                             |
-| Navigation size                | `expanded` | `collapsed` (icons only)                                                                                    |
-| Navigation auto-hide           | `off`      | `on`                                                                                                        |
-| Text size                      | `100`      | `75`, `90`, `112`, `125`, `150` (percent of the root size)                                                  |
-| Contrast                       | `standard` | `high`                                                                                                      |
-| Motion                         | `on`       | `off` (also forced off by `prefers-reduced-motion: reduce`)                                                 |
-| Home style                     | `logbook`  | `map`, `dashboard`                                                                                         |
+| Axis                           | Default      | Other options                                                                                               |
+| ------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------- |
+| Color theme                    | `notebook`   | `paper`, `serene`, `panel`                                                                                  |
+| Mode                           | `light`      | `dark`, `system`                                                                                            |
+| Font pair                      | `retro`      | `clean`, `expressive`, `editorial`, `elegant`, `geometric`, `friendly`, `readable`, `dyslexic`, `technical` |
+| Corners                        | `square`     | `soft`, `round`                                                                                             |
+| Navigation from 768 px         | `side`       | `top`, `menu`, `floating-dock`                                                                              |
+| Navigation below 768 px        | `fixed-dock` | `menu`, `floating-dock`                                                                                     |
+| Dock edge (floating dock only) | `bottom`     | `left`, `right`                                                                                             |
+| Navigation size                | `expanded`   | `collapsed` (icons only)                                                                                    |
+| Navigation auto-hide           | `off`        | `on`                                                                                                        |
+| Text size                      | `100`        | `75`, `90`, `112`, `125`, `150` (percent of the root size)                                                  |
+| Contrast                       | `standard`   | `high`                                                                                                      |
+| Motion                         | `on`         | `off` (also forced off by `prefers-reduced-motion: reduce`)                                                 |
+| Home style                     | `logbook`    | `map`, `dashboard`                                                                                          |
 
 **Global defaults.** These are the built-in defaults. Once accounts and roles exist, an administrator can change the defaults for everyone in Settings. A person's preferences store only the axes that person changed, and each axis resolves as: the person's choice, else the global default, else the built-in default. So changing a global default reaches everyone who never picked that axis, and no one who did. The global defaults are a server-side setting behind the API, changed only by an administrator and recorded in the audit log; they come with the spec that adds accounts and sync. Until then the built-in defaults apply.
 

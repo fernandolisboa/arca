@@ -55,6 +55,9 @@ function Swatches({ theme }: { readonly theme: string }) {
   );
 }
 
+/** No look matches: the group shows "Personalizado" and checks none. */
+const customLook = 'custom';
+
 /** A look's own colors, font and corners, scoped to this element, in the mode and contrast in use. */
 function LookPreview({ look }: { readonly look: LookId }) {
   const { t } = useTranslation();
@@ -82,19 +85,18 @@ function LookPicker() {
   const { t } = useTranslation();
   const { resolved } = useAppearance();
   const inUse = lookInUse(resolved);
-  const custom = 'custom';
   return (
-    <ChoiceGroup<LookId | typeof custom>
+    <ChoiceGroup<LookId | typeof customLook>
       legend={t('settings.appearance.looks.legend')}
       description={t('settings.appearance.looks.description')}
       choices={lookIds.map((look) => ({
         value: look,
-        label: t(`settings.appearance.homeStyle.${looks[look].homeStyle}`),
+        label: t(`settings.appearance.looks.${look}`),
         preview: <LookPreview look={look} />,
       }))}
-      value={inUse ?? custom}
+      value={inUse ?? customLook}
       onChange={(look) => {
-        if (look !== custom) appearance.applyLook(look);
+        if (look !== customLook) appearance.applyLook(look);
       }}
       before={
         inUse === undefined ? (

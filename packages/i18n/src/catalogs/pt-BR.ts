@@ -249,8 +249,11 @@ export const ptBR = {
       cleared: 'Estas opções voltaram ao padrão.',
       looks: {
         legend: 'Visuais prontos',
+        logbook: 'Diário de bordo',
+        map: 'Mapa da travessia',
+        dashboard: 'Painel sereno',
         description:
-          'Um toque troca as cores, as fontes, os cantos, o menu em telas grandes e o estilo do início. Depois, mude o que quiser.',
+          'Um toque troca as cores, as fontes, os cantos, a navegação em telas grandes e o estilo do início. Depois, mude o que quiser.',
         custom:
           'Personalizado: você mudou alguma dessas opções. Escolha um visual para voltar a ele.',
       },

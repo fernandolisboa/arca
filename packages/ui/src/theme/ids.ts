@@ -1,7 +1,7 @@
 /**
  * The thirteen appearance axes, their identifiers and built-in defaults (spec 0006, Defaults): the
- * Diário de bordo look with the fixed bottom dock on phones. This
- * module imports nothing, so the boot script and the build config can use it without React or CSS.
+ * Diário de bordo look with the fixed bottom dock on phones. This module imports nothing, so the
+ * boot script and the build config can use it without React or CSS.
  */
 export const axes = {
   theme: {

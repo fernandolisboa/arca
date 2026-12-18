@@ -193,7 +193,7 @@ test('marks the area of a page below another page path, and its page as current'
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, defaultLayout, { path: '/family/plan' });
+  await open(page, { narrow: 'menu', wide: 'top', edge: 'bottom' }, { path: '/family/plan' });
   const navigation = page.getByRole('navigation', { name: 'Navegação principal' });
   await expect(navigation.getByRole('link', { name: 'Plano', exact: true })).toHaveAttribute(
     'aria-current',
@@ -367,10 +367,10 @@ test.describe('floating dock', () => {
 test.describe('the mark and the name', () => {
   const side = { narrow: 'menu', wide: 'side', edge: 'bottom' };
   const cases = [
-    ['the phone menu', 390, defaultLayout, {}],
-    ['a phone fixed dock', 390, { narrow: 'fixed-dock', wide: 'top', edge: 'bottom' }, {}],
+    ['the phone menu', 390, { narrow: 'menu', wide: 'top', edge: 'bottom' }, {}],
+    ['a phone fixed dock', 390, defaultLayout, {}],
     ['a phone floating dock', 390, { narrow: 'floating-dock', wide: 'top', edge: 'left' }, {}],
-    ['the top bar', 1280, defaultLayout, {}],
+    ['the top bar', 1280, { narrow: 'menu', wide: 'top', edge: 'bottom' }, {}],
     ['the wide menu', 1280, { narrow: 'menu', wide: 'menu', edge: 'bottom' }, {}],
     ['the side column', 1280, side, {}],
     ['the collapsed side column', 1280, side, { navCollapse: 'collapsed' }],

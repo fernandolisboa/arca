@@ -185,6 +185,7 @@ describe('AppShell', () => {
     expect(html).not.toContain('aria-label="Abrir menu"');
     expect(html).toContain('data-dock="fixed"');
     expect(html).toMatch(/<nav[^>]*class="[^"]*w-\[calc\(240px/);
+    expect(count(html, /href="\/configuracoes"/g)).toBe(2);
   });
 
   it('shows only the menu button in the menu layout, with the mark and a skip link', () => {

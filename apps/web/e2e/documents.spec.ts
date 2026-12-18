@@ -305,6 +305,13 @@ test('marks an item, links a vault document and finds it under the route’s cou
   const problems = watchProblems(page);
   await reportViolations(page);
   await withoutAutofill(page);
+  // The journey moves through the menu on phones and the top bar on wide screens.
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'arca.appearance',
+      JSON.stringify({ v: 1, axes: { navNarrow: 'menu', navWide: 'top' } }),
+    );
+  });
   const { credential, userId } = await createdPrfCredential(page);
   const { email } = await seedAccount(credential, userId, { confirmed: true });
   await page.goto(`${databaseServer.origin}/sign-in`);

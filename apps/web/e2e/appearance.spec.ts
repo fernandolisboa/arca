@@ -152,23 +152,35 @@ test('applies a look in one tap and derives the one in use', async ({ page }) =>
     await expect(html).toHaveAttribute(attribute, value);
   }
 
-  await page.getByRole('group', { name: 'Cantos' }).getByRole('radio', { name: 'Retos' }).check();
+  await page
+    .getByRole('group', { name: 'Cantos' })
+    .getByRole('radio', { name: 'Retos', exact: true })
+    .check();
   await expect(looks.getByText('Personalizado')).toBeVisible();
   await expect(looks.getByRole('radio', { checked: true })).toHaveCount(0);
 
   await page
     .getByRole('group', { name: 'Cantos' })
-    .getByRole('radio', { name: 'Arredondados' })
+    .getByRole('radio', { name: 'Arredondados', exact: true })
     .check();
   await expect(looks.getByRole('radio', { name: 'Mapa da travessia' })).toBeChecked();
   await expect(looks.getByText('Personalizado')).toHaveCount(0);
 
-  await page.reload();
-  await expect(
-    page
-      .getByRole('group', { name: 'Visuais prontos' })
-      .getByRole('radio', { name: 'Mapa da travessia' }),
-  ).toBeChecked();
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('arca.appearance') ?? '{}')),
+  ).toEqual({
+    v: 1,
+    axes: {
+      mode: 'dark',
+      navNarrow: 'menu',
+      motion: 'off',
+      theme: 'serene',
+      font: 'expressive',
+      corners: 'round',
+      navWide: 'top',
+      homeStyle: 'map',
+    },
+  });
   expect(problems).toEqual([]);
 });
 
