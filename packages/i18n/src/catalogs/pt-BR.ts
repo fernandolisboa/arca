@@ -247,6 +247,13 @@ export const ptBR = {
       useDefault: 'Padrão ({value})',
       clearSection: 'Voltar estas opções ao padrão',
       cleared: 'Estas opções voltaram ao padrão.',
+      looks: {
+        legend: 'Visuais prontos',
+        description:
+          'Um toque troca as cores, as fontes, os cantos, o menu em telas grandes e o estilo do início. Depois, mude o que quiser.',
+        custom:
+          'Personalizado: você mudou alguma dessas opções. Escolha um visual para voltar a ele.',
+      },
       theme: {
         legend: 'Cores',
         paper: 'Papel',
