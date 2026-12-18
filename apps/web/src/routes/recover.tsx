@@ -1,5 +1,5 @@
 import { pendingPasskeyHours, recoveryLinkMinutes } from '@arca/api-contract/client';
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -163,7 +163,7 @@ function RedeemCode({
         {message}
       </p>
       {failure === 'expired' && (
-        <button type="button" className={textLinkClass} onClick={onNewLink}>
+        <button type="button" className={buttonClass('quiet')} onClick={onNewLink}>
           {t('recover.newLink')}
         </button>
       )}

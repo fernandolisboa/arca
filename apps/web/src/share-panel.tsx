@@ -1,4 +1,4 @@
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
@@ -42,7 +42,7 @@ export function SharePanel({
 }) {
   const { t } = useTranslation();
   const close = (
-    <button type="button" disabled={disabled} className={textLinkClass} onClick={onClose}>
+    <button type="button" disabled={disabled} className={buttonClass('quiet')} onClick={onClose}>
       {t('vault.documents.share.close')}
     </button>
   );
@@ -277,7 +277,7 @@ function PersonChoice({
           disabled={disabled}
           aria-describedby={detailsId}
           aria-pressed={accepted}
-          className={`${textLinkClass} ms-8 self-start`}
+          className={`${buttonClass('quiet')} ms-8`}
           onClick={() => {
             onAccept(!accepted);
           }}

@@ -1,4 +1,4 @@
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -184,7 +184,7 @@ function Register({
         {message}
       </p>
       {failure === 'expired' && (
-        <button type="button" className={textLinkClass} onClick={onNewLink}>
+        <button type="button" className={buttonClass('quiet')} onClick={onNewLink}>
           {t('enroll.register.newLink')}
         </button>
       )}

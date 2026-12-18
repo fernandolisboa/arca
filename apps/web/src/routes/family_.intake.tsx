@@ -380,7 +380,7 @@ function Drafting({
             ) : (
               <button
                 type="button"
-                className={`${textLinkClass} self-start`}
+                className={buttonClass('quiet')}
                 disabled={busy !== undefined}
                 onClick={() => {
                   setConfirmingDelete(true);
@@ -591,7 +591,7 @@ function Review({
               : t('intake.needNames')}
       </p>
       {!locked && (
-        <button type="button" className={`${textLinkClass} self-start`} onClick={onRestart}>
+        <button type="button" className={buttonClass('quiet')} onClick={onRestart}>
           {t('intake.restart')}
         </button>
       )}

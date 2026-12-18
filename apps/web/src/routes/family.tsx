@@ -46,7 +46,7 @@ import { CheckRow } from '../forms/check-row.js';
 import { nameInput } from '../forms/inputs.js';
 import { MembershipChoice, type Membership } from '../forms/membership-choice.js';
 import { TextField } from '../forms/text-field.js';
-import { dangerLinkClass, textLinkClass } from '../forms/text-link.js';
+import { textLinkClass } from '../forms/text-link.js';
 import { Page } from '../page.js';
 import { initials, shortName } from '../person-names.js';
 import { passkeys } from '../platform.js';
@@ -237,7 +237,7 @@ function FamilyNews({ view, accountId }: { readonly view: CaseView; readonly acc
       {news.joined.length > 0 && <p className="text-small text-muted">{t('family.news.decide')}</p>}
       <button
         type="button"
-        className={textLinkClass}
+        className={buttonClass('quiet')}
         onClick={() => {
           const current = seenOf(view);
           writeSeen(accountId, current);
@@ -917,7 +917,11 @@ function Panel({
       className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6"
     >
       {onBack !== undefined && (
-        <button type="button" className={`${textLinkClass} gap-1 lg:hidden`} onClick={onBack}>
+        <button
+          type="button"
+          className={`${buttonClass('quiet')} gap-1 lg:hidden`}
+          onClick={onBack}
+        >
           <Icon name="back" size={16} />
           {t('family.back')}
         </button>
@@ -1144,7 +1148,7 @@ function KeptActions({
         {others.length > 0 && (
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             aria-expanded={panel === 'sharing'}
             onClick={() => {
               toggle('sharing');
@@ -1155,7 +1159,7 @@ function KeptActions({
         )}
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           aria-expanded={panel === 'edit'}
           onClick={() => {
             toggle('edit');
@@ -1166,7 +1170,7 @@ function KeptActions({
         {withoutAccount && others.length > 0 && (
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             aria-expanded={panel === 'handOver'}
             onClick={() => {
               toggle('handOver');
@@ -1623,7 +1627,7 @@ function RelationshipList({
               {editable && (
                 <button
                   type="button"
-                  className={dangerLinkClass}
+                  className={buttonClass('quiet-danger')}
                   disabled={remove.pending}
                   onClick={() => {
                     remove.run(() =>
@@ -1890,7 +1894,7 @@ function Confirmed({
 }) {
   const { t } = useTranslation();
   const [asking, setAsking] = useState(false);
-  const actionClass = tone === 'danger' ? dangerLinkClass : textLinkClass;
+  const actionClass = tone === 'danger' ? buttonClass('quiet-danger') : buttonClass('quiet');
   if (!asking) {
     return (
       <button
@@ -1922,7 +1926,7 @@ function Confirmed({
         </button>
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           onClick={() => {
             setAsking(false);
           }}

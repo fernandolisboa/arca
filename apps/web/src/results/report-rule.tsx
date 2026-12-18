@@ -4,11 +4,10 @@ import {
   routes,
   ruleReportReasons,
 } from '@arca/api-contract/client';
-import { Button, ChoiceGroup } from '@arca/ui';
+import { Button, ChoiceGroup, buttonClass } from '@arca/ui';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api.js';
-import { textLinkClass } from '../forms/text-link.js';
 import { TextField } from '../forms/text-field.js';
 
 type Reason = ReportRuleRequest['reason'];
@@ -46,7 +45,7 @@ export function ReportRule({
       <button
         type="button"
         aria-describedby={describedBy}
-        className={`${textLinkClass} self-start text-small`}
+        className={`${buttonClass('quiet')} text-small`}
         onClick={() => {
           setState('open');
         }}
@@ -108,7 +107,7 @@ export function ReportRule({
         </Button>
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           onClick={() => {
             setState('closed');
           }}

@@ -9,7 +9,7 @@ import {
   type QuestionStep,
 } from '@arca/api-contract/client';
 import type { Messages } from '@arca/i18n';
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -182,7 +182,7 @@ function Answering({
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       <button
         type="button"
-        className={textLinkClass}
+        className={buttonClass('quiet')}
         onClick={() => {
           setSummary(!summary);
         }}
@@ -511,7 +511,7 @@ function StepForm({
                     {asked.proposal.status === 'open' && (
                       <button
                         type="button"
-                        className={textLinkClass}
+                        className={buttonClass('quiet')}
                         disabled={pending}
                         onClick={() => {
                           if (asked.proposal === undefined) return;

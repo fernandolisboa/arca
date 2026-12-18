@@ -1,10 +1,9 @@
-import { Button, Icon, iconButtonClass } from '@arca/ui';
+import { Button, Icon, iconButtonClass, buttonClass } from '@arca/ui';
 import { useId, useState } from 'react';
 import { useCopy } from './use-copy.js';
 import { useTranslation } from 'react-i18next';
 import { download } from './download.js';
 import { groupCode } from './enrollment.js';
-import { textLinkClass } from './forms/text-link.js';
 import { commonFailure, type CommonFailure } from './requests.js';
 
 const partLabels = {
@@ -113,7 +112,7 @@ export function RecoveryCodeSheet({
             <p className="text-muted">{t('recoveryKit.downloadWarning')}</p>
             <button
               type="button"
-              className={textLinkClass}
+              className={buttonClass('quiet')}
               onClick={() => {
                 download(t(labels.fileName), t(labels.fileText, { code: grouped }));
               }}
@@ -124,7 +123,7 @@ export function RecoveryCodeSheet({
         ) : (
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             onClick={() => {
               setWarned(true);
             }}

@@ -7,11 +7,10 @@ import {
   type QuestionInput,
 } from '@arca/api-contract/client';
 import type { Messages } from '@arca/i18n';
-import { Button, ChoiceGroup, SearchPicker } from '@arca/ui';
+import { Button, ChoiceGroup, SearchPicker, buttonClass } from '@arca/ui';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CountryField } from '../forms/country-field.js';
-import { dangerLinkClass, textLinkClass } from '../forms/text-link.js';
 import { SelectField } from '../forms/select-field.js';
 import { TextField } from '../forms/text-field.js';
 import { formatAmount, formatDateValue } from './format.js';
@@ -870,7 +869,7 @@ function ListEditor({
                     <div className="flex items-center justify-between gap-3">
                       <button
                         type="button"
-                        className={dangerLinkClass}
+                        className={buttonClass('quiet-danger')}
                         onClick={() => {
                           setKeys(keys.filter((_, at) => at !== index));
                           toggle(key, false);
@@ -902,7 +901,7 @@ function ListEditor({
                     </div>
                     <button
                       type="button"
-                      className={textLinkClass}
+                      className={buttonClass('quiet')}
                       aria-label={t('questions.list.editItem', { item: title })}
                       onClick={() => {
                         toggle(key, true);
@@ -926,7 +925,7 @@ function ListEditor({
           </span>
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             onClick={() => {
               onChange(undefined);
             }}
@@ -944,7 +943,7 @@ function ListEditor({
               {t('questions.list.or')}
               <button
                 type="button"
-                className={textLinkClass}
+                className={buttonClass('quiet')}
                 onClick={() => {
                   onChange([]);
                 }}
@@ -953,7 +952,7 @@ function ListEditor({
               </button>
               <button
                 type="button"
-                className={textLinkClass}
+                className={buttonClass('quiet')}
                 onClick={() => {
                   onChange(null);
                 }}

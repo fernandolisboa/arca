@@ -402,7 +402,7 @@ function DeleteReport({
     return (
       <button
         type="button"
-        className={textLinkClass}
+        className={buttonClass('quiet')}
         aria-label={t('reports.deleteNamed', { title: report.title })}
         onClick={() => {
           setConfirming(true);
@@ -497,7 +497,7 @@ function NewReport({
         </Button>
       )}
       <StartRefusalAlert refusal={refusal} words={words} />
-      <button type="button" className={`${textLinkClass} self-start`} onClick={onCancel}>
+      <button type="button" className={buttonClass('quiet')} onClick={onCancel}>
         {t('reports.cancel')}
       </button>
     </div>

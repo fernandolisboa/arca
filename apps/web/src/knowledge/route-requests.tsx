@@ -1,6 +1,6 @@
 import { RequestFold } from './folds.js';
 import { type RouteRequests, correctionLimits, routes } from '@arca/api-contract/client';
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type SubmitEvent } from 'react';
 import { api, routeRequestsQuery } from '../api.js';
@@ -8,7 +8,6 @@ import { FlagLead } from '../country-flag.js';
 import { CountryField } from '../forms/country-field.js';
 import { SelectField } from '../forms/select-field.js';
 import { TextField } from '../forms/text-field.js';
-import { textLinkClass } from '../forms/text-link.js';
 import { filePicking } from '../platform.js';
 import { correctionFileAccept, correctionFileType } from './correction-file-type.js';
 import { uploadCorrectionFile } from './correction-upload.js';
@@ -72,7 +71,7 @@ function PageFields({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
         {page.file === undefined ? (
           filePicking !== undefined && (
-            <button type="button" className={textLinkClass} onClick={onPick}>
+            <button type="button" className={buttonClass('quiet')} onClick={onPick}>
               {t('knowledge.routeRequests.attachCopy')}
             </button>
           )
@@ -87,7 +86,7 @@ function PageFields({
             </span>
           </>
         )}
-        <button type="button" className={textLinkClass} onClick={onRemove}>
+        <button type="button" className={buttonClass('quiet')} onClick={onRemove}>
           {t('knowledge.routeRequests.removePage')}
         </button>
       </div>
@@ -149,7 +148,7 @@ function TopicPassages({
             )}
             <button
               type="button"
-              className={`${textLinkClass} self-start text-small`}
+              className={`${buttonClass('quiet')} text-small`}
               onClick={() => {
                 onRemove(passage.id);
               }}
@@ -159,7 +158,7 @@ function TopicPassages({
           </div>
         ))}
       {canAddSource(draft) && (
-        <button type="button" className={`${textLinkClass} self-start`} onClick={onAdd}>
+        <button type="button" className={buttonClass('quiet')} onClick={onAdd}>
           {t('knowledge.routeRequests.addPassage')}
         </button>
       )}
@@ -348,7 +347,7 @@ function RouteRequestWizard({
           {canAddSource(draft) && (
             <button
               type="button"
-              className={`${textLinkClass} self-start`}
+              className={buttonClass('quiet')}
               onClick={() => {
                 setDraft((current) => ({
                   ...current,
@@ -430,7 +429,7 @@ function RouteRequestWizard({
         {stepIndex > 0 && (
           <button
             type="button"
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             onClick={() => {
               setStepIndex(stepIndex - 1);
             }}
@@ -440,7 +439,7 @@ function RouteRequestWizard({
         )}
         <button
           type="button"
-          className={textLinkClass}
+          className={buttonClass('quiet')}
           onClick={() => {
             close(false);
           }}
@@ -477,7 +476,7 @@ function RouteRequestEntry({
           <AnswerBox title={t('knowledge.routeRequests.answerRoute')}>
             <button
               type="button"
-              className={textLinkClass}
+              className={buttonClass('quiet')}
               onClick={() => {
                 onOpenVersion(answer.routeId, answer.number);
               }}

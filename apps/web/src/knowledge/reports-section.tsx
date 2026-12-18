@@ -1,9 +1,9 @@
+import { buttonClass } from '@arca/ui';
 import { RequestFold } from './folds.js';
 import { routes, type KnowledgeVersion, type RuleReports } from '@arca/api-contract/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api, ruleReportsQuery } from '../api.js';
-import { textLinkClass } from '../forms/text-link.js';
 import { countryOfRoute } from './review-order.js';
 import type { KnowledgeWords } from './words.js';
 
@@ -110,7 +110,7 @@ export function ReportsSection({
                 <button
                   type="button"
                   aria-describedby={`${baseId}-${String(index)}`}
-                  className={`${textLinkClass} self-start`}
+                  className={buttonClass('quiet')}
                   onClick={() => {
                     setFailed(undefined);
                     api

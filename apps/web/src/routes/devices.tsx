@@ -3,7 +3,7 @@ import {
   type DevicePasskey,
   type DeviceSession,
 } from '@arca/api-contract/client';
-import { Button } from '@arca/ui';
+import { Button, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
@@ -23,7 +23,7 @@ import {
   revokeSession,
   type DeviceFailure,
 } from '../devices.js';
-import { dangerLinkClass, textLinkClass } from '../forms/text-link.js';
+import { textLinkClass } from '../forms/text-link.js';
 import { Page, PageColumns } from '../page.js';
 import { passkeys } from '../platform.js';
 import { useDateFormat } from '../use-date-format.js';
@@ -183,7 +183,7 @@ function Devices() {
               <button
                 type="button"
                 disabled={waiting}
-                className={`${dangerLinkClass} self-start`}
+                className={buttonClass('quiet-danger')}
                 onClick={() => {
                   change({ run: () => revokeOtherSessions(passkeys), done: 'othersRevoked' });
                 }}
@@ -271,7 +271,7 @@ function PasskeyCard({
         <button
           type="button"
           disabled={waiting}
-          className={`${dangerLinkClass} self-start`}
+          className={buttonClass('quiet-danger')}
           onClick={() => {
             onChange({
               run: () => revokePasskey(passkeys, passkey.id),
@@ -326,7 +326,7 @@ function SessionRow({
         <button
           type="button"
           disabled={waiting}
-          className={`${dangerLinkClass} self-start`}
+          className={buttonClass('quiet-danger')}
           onClick={() => {
             onChange({ run: () => revokeSession(passkeys, session.id), done: 'sessionRevoked' });
           }}

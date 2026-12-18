@@ -1,5 +1,5 @@
 import { ApiError, documentQuota, maxDocumentBytes } from '@arca/api-contract/client';
-import { Button, EmptyState } from '@arca/ui';
+import { Button, EmptyState, buttonClass } from '@arca/ui';
 import { WrongRecoverySecret } from '@arca/vault';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
@@ -28,7 +28,6 @@ import {
 import type { CountryOptionGroup } from './forms/country-field.js';
 import { recoveryCodeInput } from './forms/inputs.js';
 import { TextField } from './forms/text-field.js';
-import { dangerLinkClass, textLinkClass } from './forms/text-link.js';
 import { filePicking, passkeys } from './platform.js';
 import { useNames } from './questions/editors.js';
 import { commonFailure, type CommonFailure } from './requests.js';
@@ -427,7 +426,7 @@ export function DocumentsSection({ vault }: { readonly vault: UnlockedVault }) {
                 <button
                   type="button"
                   disabled={waiting}
-                  className={textLinkClass}
+                  className={buttonClass('quiet')}
                   onClick={() => {
                     setBringing(true);
                   }}
@@ -610,7 +609,7 @@ function DocumentRow({
             type="button"
             disabled={disabled}
             aria-describedby={nameId}
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             onClick={onSave}
           >
             {t('vault.documents.save')}
@@ -623,7 +622,7 @@ function DocumentRow({
             aria-describedby={nameId}
             aria-expanded={sharingOpen}
             aria-controls={sharingOpen ? panelId : undefined}
-            className={textLinkClass}
+            className={buttonClass('quiet')}
             onClick={() => {
               setSharingOpen((open) => !open);
             }}
@@ -636,7 +635,7 @@ function DocumentRow({
             type="button"
             disabled={disabled}
             aria-describedby={nameId}
-            className={dangerLinkClass}
+            className={buttonClass('quiet-danger')}
             onClick={onDelete}
           >
             {t('vault.documents.delete')}
