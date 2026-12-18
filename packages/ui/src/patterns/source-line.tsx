@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Icon } from '../icon.js';
 
 export interface SourceLineProps {
   /** The source's address. Only `https:` is shown; the visible host comes from it. */
@@ -63,5 +64,32 @@ export function SourceLine({ href, verifiedOn, locale, message }: SourceLineProp
     <p className="text-caption text-muted">
       {parts.map((part, index) => (index % 2 === 1 ? slots[part] : part))}
     </p>
+  );
+}
+
+export interface SourceChipProps {
+  /** The source's address. Only `https:` is shown; the chip names its host. */
+  readonly href: string;
+  /** The source's title, shown as the link's tooltip. */
+  readonly title?: string;
+}
+
+/**
+ * An official source as a chip that names the page's host and links to it. The host is what the
+ * data holds for certain, so the chip never guesses a publisher's name. The date goes beside it.
+ */
+export function SourceChip({ href, title }: SourceChipProps) {
+  const url = secureUrl(href);
+  if (url === null) return null;
+  return (
+    <a
+      href={url.href}
+      rel="noopener noreferrer"
+      title={title}
+      className="inline-flex min-h-8 items-center gap-1 rounded-chip bg-soft px-2.5 py-1 text-caption font-medium text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      {url.hostname}
+      <Icon name="external" size={12} />
+    </a>
   );
 }

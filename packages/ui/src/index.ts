@@ -15,7 +15,18 @@ export type {
   ShellLinkProps,
 } from './shell/nav.js';
 export { navTargetIds } from './shell/nav.js';
-export { formatCalendarDate, SourceLine, type SourceLineProps } from './patterns/source-line.js';
+export {
+  formatCalendarDate,
+  SourceChip,
+  type SourceChipProps,
+  SourceLine,
+  type SourceLineProps,
+} from './patterns/source-line.js';
+export {
+  SectionIndex,
+  type SectionIndexEntry,
+  type SectionIndexProps,
+} from './patterns/section-index.js';
 export { Icon, iconNames, type IconName, type IconProps } from './icon.js';
 export { Mark, type MarkProps } from './mark.js';
 export { cardClass } from './patterns/card.js';
