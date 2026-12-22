@@ -152,7 +152,7 @@ catalog:
   libpg-query: 18.2.2
   lucide-react: 1.66.0
   nitro: 3.0.260903-beta
-  parse5: 8.1.0
+  parse5: 8.1.1
   pdfjs-dist: 6.5.438
   pdfmake: 0.3.16
   pg: 8.23.1
