@@ -136,7 +136,8 @@ function failureOf(error: unknown): ClaudeFailure {
 function refuseUnfinished(finishReason: string, rawFinishReason: string | undefined): void {
   // The model never matched the schema: asking again can work, as with a reply that does not parse.
   if (rawFinishReason === 'schema_enforcement_failed') throw new ClaudeCallError('unparsable');
-  if (finishReason !== 'stop') {
+  // The SDK reports a turn paused mid-search as stopped.
+  if (finishReason !== 'stop' || rawFinishReason === 'pause_turn') {
     throw new ClaudeCallError(
       'failed',
       /^[a-z-]{1,32}$/u.test(finishReason) ? `finish ${finishReason}` : undefined,

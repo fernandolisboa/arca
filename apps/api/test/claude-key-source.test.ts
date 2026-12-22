@@ -83,7 +83,7 @@ describe('a Claude key read on every call (ADR-0031)', () => {
 });
 
 describe('a reply Claude did not finish', () => {
-  it.each(['refusal', 'max_tokens'])(
+  it.each(['refusal', 'max_tokens', 'pause_turn'])(
     'fails as a fixed kind on %s, though its text parses',
     async (stopReason) => {
       const fetch = (() => Promise.resolve(reply(stopReason))) as typeof globalThis.fetch;
