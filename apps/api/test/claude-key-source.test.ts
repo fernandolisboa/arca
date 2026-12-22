@@ -12,13 +12,15 @@ const call: StructuredCall = {
   timeoutMs: 5_000,
 };
 
-const reply = (stopReason = 'end_turn') =>
+const answer = { type: 'text', text: '{"ok":true}' };
+
+const reply = (stopReason = 'end_turn', content: object[] = [answer]) =>
   Response.json({
     id: 'msg_1',
     type: 'message',
     role: 'assistant',
     model: call.model,
-    content: [{ type: 'text', text: '{"ok":true}' }],
+    content,
     stop_reason: stopReason,
     stop_sequence: null,
     usage: { input_tokens: 10, output_tokens: 5 },
@@ -89,4 +91,46 @@ describe('a reply Claude did not finish', () => {
       expect(await kindOf(client.object(call))).toEqual({ kind: 'failed', message: 'failed' });
     },
   );
+
+  it('counts as unparsable, so a caller may ask again, when it never matched the schema', async () => {
+    const fetch = (() =>
+      Promise.resolve(reply('schema_enforcement_failed'))) as typeof globalThis.fetch;
+    const client = claudeClient({ apiKey: 'synthetic', fetch });
+    expect(await kindOf(client.object(call))).toEqual({
+      kind: 'unparsable',
+      message: 'unparsable',
+    });
+  });
+});
+
+describe('a reply with text around a web search', () => {
+  const search = [
+    { type: 'server_tool_use', id: 'srvtoolu_1', name: 'web_search', input: { query: 'x' } },
+    { type: 'web_search_tool_result', tool_use_id: 'srvtoolu_1', content: [] },
+  ];
+  const web = {
+    allowedDomains: ['gov.example'],
+    maxSearches: 1,
+    maxFetches: 1,
+    maxFetchTokens: 1_000,
+  };
+  const objectOf = (content: object[]) => {
+    const fetch = (() => Promise.resolve(reply('end_turn', content))) as typeof globalThis.fetch;
+    return claudeClient({ apiKey: 'synthetic', fetch }).object({ ...call, web });
+  };
+
+  it.each(['Let me look that up.', '{"ok":', '{"ok":false}'])(
+    'reads the answer from the last text block, not from %s before the search',
+    async (before) => {
+      const { output } = await objectOf([{ type: 'text', text: before }, ...search, answer]);
+      expect(output).toEqual({ ok: true });
+    },
+  );
+
+  it('is unparsable when the last text block is not the answer', async () => {
+    expect(await kindOf(objectOf([answer, ...search, { type: 'text', text: 'Done.' }]))).toEqual({
+      kind: 'unparsable',
+      message: 'unparsable',
+    });
+  });
 });

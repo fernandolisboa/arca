@@ -385,6 +385,21 @@ describe('stage models (ADR-0031)', () => {
     ]);
   });
 
+  it('falls back to the default for a stored choice that has left the list', async () => {
+    await testDatabase.asAdmin((client) =>
+      client.query(
+        `INSERT INTO knowledge.ai_stage_setting (stage, model, effort)
+         VALUES ('research', 'claude-opus-5-5', 'max')`,
+      ),
+    );
+    expect(await setup().settings.stage('research')).toEqual({
+      stage: 'research',
+      model: 'claude-opus-5-6',
+      effort: 'high',
+      isDefault: true,
+    });
+  });
+
   it('stores an admin choice from the list, audited, and refuses anything else', async () => {
     const byGrant = setup({ signedIn: granted });
     const chosen = { stage: 'research', model: 'claude-opus-5-6', effort: 'max' };

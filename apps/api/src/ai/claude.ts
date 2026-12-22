@@ -2,6 +2,7 @@ import { type AnthropicLanguageModelOptions, createAnthropic } from '@ai-sdk/ant
 import {
   APICallError,
   type JSONSchema7,
+  type LanguageModelMiddleware,
   type LanguageModelUsage,
   Output,
   type ProviderMetadata,
@@ -11,6 +12,7 @@ import {
   generateText,
   jsonSchema,
   streamText,
+  wrapLanguageModel,
 } from 'ai';
 
 /** Pinned in code: the provider would otherwise take `ANTHROPIC_BASE_URL` from the environment. */
@@ -131,7 +133,9 @@ function failureOf(error: unknown): ClaudeFailure {
  * A reply the model did not finish by itself is never read as its answer: a refusal or a cut-off
  * reply may still hold text that parses.
  */
-function refuseUnfinished(finishReason: string): void {
+function refuseUnfinished(finishReason: string, rawFinishReason: string | undefined): void {
+  // The model never matched the schema: asking again can work, as with a reply that does not parse.
+  if (rawFinishReason === 'schema_enforcement_failed') throw new ClaudeCallError('unparsable');
   if (finishReason !== 'stop') {
     throw new ClaudeCallError(
       'failed',
@@ -180,6 +184,20 @@ function dataTurn(context: string, prompt: string, ttl: CacheLifetime): ModelMes
     },
   ];
 }
+
+/**
+ * Reads the answer from the reply's last text block: with server tools, Claude may write text or a
+ * draft of the JSON before a search, and the SDK would otherwise join every block
+ * (https://platform.claude.com/docs/en/build-with-claude/structured-outputs/later-models).
+ */
+const answerInLastText: LanguageModelMiddleware = {
+  specificationVersion: 'v4',
+  wrapGenerate: async ({ doGenerate }) => {
+    const result = await doGenerate();
+    const last = result.content.findLast((part) => part.type === 'text');
+    return last === undefined ? result : { ...result, structuredOutputText: last.text };
+  },
+};
 
 /** The web searches the provider reports in its raw usage, if it reports them. */
 function webSearchesOf(metadata: ProviderMetadata | undefined): number | undefined {
@@ -237,7 +255,7 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
     const provider = await anthropic();
     const ttl = call.cacheLifetime ?? '1h';
     return {
-      model: provider(call.model),
+      model: wrapLanguageModel({ model: provider(call.model), middleware: answerInLastText }),
       instructions: cachedInstructions(call.instructions, ttl),
       ...(call.web === undefined
         ? {}
@@ -269,7 +287,7 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
     async object(call: StructuredCall): Promise<StructuredReply> {
       try {
         const result = await generateText(await request(call));
-        refuseUnfinished(result.finishReason);
+        refuseUnfinished(result.finishReason, result.rawFinishReason);
         return replyOf(result.output, result.usage, result.finalStep.providerMetadata);
       } catch (error) {
         throw new ClaudeCallError(failureOf(error), detailOf(error));
@@ -295,7 +313,7 @@ export function claudeClient({ apiKey, fetch }: ClaudeSettings) {
           },
         });
         for await (const partial of result.partialOutputStream) onPartial(partial);
-        refuseUnfinished(await result.finishReason);
+        refuseUnfinished(await result.finishReason, await result.rawFinishReason);
         const [output, usage] = await Promise.all([result.output, result.usage]);
         return replyOf(output, usage);
       } catch (error) {

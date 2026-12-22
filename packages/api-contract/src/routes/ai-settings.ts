@@ -25,7 +25,7 @@ export interface AiStageOptions {
   readonly provider: AiProvider;
   /**
    * A model joins its list only after the update request's evaluation cases pass on it (#465), or
-   * when the owner lists it himself, as he did Fable 5.2 on 2026-11-19 (ADR-0031).
+   * when the owner lists it himself, as he did Fable 5.2 and the 5.6 models (ADR-0031).
    */
   readonly models: readonly [string, ...string[]];
   /** Empty for a provider that takes no effort. */
@@ -77,8 +77,9 @@ export const aiStageOptions = {
   correction: claudeStage,
   /**
    * The family report (ticket #564): a strong model, as CLAUDE.md routes strategy and writing, at
-   * medium effort, since the reply is checked in code and long thinking costs output tokens. Only
-   * the model the report evaluation passed on (#566) is offered.
+   * medium effort, since the reply is checked in code and long thinking costs output tokens.
+   * Another model is offered once the report evaluation passes on it (#566); the owner moved the
+   * default from Opus 5.5 to 5.6 on 2026-12-22 ahead of that (ADR-0031).
    */
   report: { ...claudeStage, models: ['claude-opus-5-6'], defaultEffort: 'medium' },
 } as const satisfies Record<AiStage, AiStageOptions>;
