@@ -36,9 +36,10 @@ export interface AiStageOptions {
 
 /**
  * The Claude models Arca prices and the report evaluation can measure (#566), which a stage
- * offers only once its list names it (ADR-0031).
+ * offers only once its list names it (ADR-0031). A model that left the lists stays here, so what
+ * it already wrote keeps its cost.
  */
-export const claudeModels = ['claude-opus-5-5', 'claude-fable-5-2'] as const;
+export const claudeModels = ['claude-opus-5-6', 'claude-opus-5-5', 'claude-fable-5-2'] as const;
 
 /** A model that costs clearly more than another for the same work, so settings can warn. */
 export interface CostlierModel {
@@ -48,14 +49,14 @@ export interface CostlierModel {
 
 /** Each costlier model and its base; a test holds every factor to the reviewed prices. */
 export const costlierModels: ReadonlyMap<string, CostlierModel> = new Map([
-  ['claude-fable-5-2', { base: 'claude-opus-5-5', factor: 2 }],
+  ['claude-fable-5-2', { base: 'claude-opus-5-6', factor: 2 }],
 ]);
 
 const claudeStage = {
   provider: 'anthropic',
-  models: ['claude-opus-5-5', 'claude-fable-5-2'],
+  models: ['claude-opus-5-6', 'claude-fable-5-2'],
   efforts: aiEfforts,
-  defaultModel: 'claude-opus-5-5',
+  defaultModel: 'claude-opus-5-6',
   defaultEffort: 'high',
 } as const satisfies AiStageOptions;
 
@@ -68,9 +69,9 @@ export const aiStageOptions = {
   research: claudeStage,
   validation: {
     provider: 'typesafe',
-    models: ['jev-1.14.0'],
+    models: ['jev-1.16.0'],
     efforts: [],
-    defaultModel: 'jev-1.14.0',
+    defaultModel: 'jev-1.16.0',
     defaultEffort: null,
   },
   correction: claudeStage,
@@ -79,7 +80,7 @@ export const aiStageOptions = {
    * medium effort, since the reply is checked in code and long thinking costs output tokens. Only
    * the model the report evaluation passed on (#566) is offered.
    */
-  report: { ...claudeStage, models: ['claude-opus-5-5'], defaultEffort: 'medium' },
+  report: { ...claudeStage, models: ['claude-opus-5-6'], defaultEffort: 'medium' },
 } as const satisfies Record<AiStage, AiStageOptions>;
 
 /** Whether the reviewed list offers this model and effort for the stage. */

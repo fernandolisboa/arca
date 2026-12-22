@@ -461,7 +461,7 @@ describe('the family report (#564)', () => {
         calls += 1;
         return Promise.resolve({
           reply: { strategies: 'none' },
-          model: 'claude-opus-5-5',
+          model: 'claude-opus-5-6',
           promptVersion: 'report-1',
           inputTokens: 100,
           outputTokens: 10,
@@ -490,7 +490,7 @@ describe('the family report (#564)', () => {
         clock += 230_000;
         return Promise.resolve({
           reply: { strategies: 'none' },
-          model: 'claude-opus-5-5',
+          model: 'claude-opus-5-6',
           promptVersion: 'report-1',
         });
       },

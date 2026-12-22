@@ -3,4 +3,4 @@
  * rule is judgment rather than extraction. Kept in reviewed code, never in a deployment setting; a
  * change runs the rule summary evaluation and lands only if it passes.
  */
-export const ruleSummaryModel = 'claude-sonnet-5-5';
+export const ruleSummaryModel = 'claude-sonnet-5-6';

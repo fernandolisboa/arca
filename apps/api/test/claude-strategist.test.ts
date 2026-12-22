@@ -29,14 +29,14 @@ const request: ReportRequest = {
   locale: 'pt-BR',
 };
 const secret = 'texto-do-membro-que-nao-pode-vazar';
-const model = () => Promise.resolve({ model: 'claude-opus-5-5', effort: 'medium' as const });
+const model = () => Promise.resolve({ model: 'claude-opus-5-6', effort: 'medium' as const });
 
 const message = (text: string) =>
   Response.json({
     id: 'msg_1',
     type: 'message',
     role: 'assistant',
-    model: 'claude-opus-5-5',
+    model: 'claude-opus-5-6',
     content: [{ type: 'text', text }],
     stop_reason: 'end_turn',
     stop_sequence: null,
@@ -76,7 +76,7 @@ describe('the Claude strategist (#564)', () => {
     });
     expect(answer).toEqual({
       reply,
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       promptVersion: reportPromptVersion,
       inputTokens: 1900,
       outputTokens: 900,
@@ -85,7 +85,7 @@ describe('the Claude strategist (#564)', () => {
     });
     expect(bodies).toHaveLength(1);
     const [body] = bodies;
-    expect(body?.['model']).toBe('claude-opus-5-5');
+    expect(body?.['model']).toBe('claude-opus-5-6');
     expect(body?.['max_tokens']).toBe(32_000);
     expect(body?.['output_config']).toMatchObject({
       effort: 'medium',
@@ -125,7 +125,7 @@ describe('the Claude strategist (#564)', () => {
             id: 'msg_1',
             type: 'message',
             role: 'assistant',
-            model: 'claude-opus-5-5',
+            model: 'claude-opus-5-6',
             content: [{ type: 'text', text: '{"strategies":[]}' }],
             stop_reason: 'refusal',
             stop_sequence: null,
@@ -160,7 +160,7 @@ describe('the Claude strategist (#564)', () => {
           id: 'msg_1',
           type: 'message',
           role: 'assistant',
-          model: 'claude-opus-5-5',
+          model: 'claude-opus-5-6',
           content: [{ type: 'text', text: '{"strategies":[]}' }],
           stop_reason: 'max_tokens',
           stop_sequence: null,

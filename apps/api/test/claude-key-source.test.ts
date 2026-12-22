@@ -3,7 +3,7 @@ import { ClaudeCallError, claudeClient, type StructuredCall } from '../src/ai/cl
 
 // The Claude client with a key read on every call, as settings serve it (ADR-0031). Synthetic keys.
 const call: StructuredCall = {
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   instructions: 'Answer.',
   prompt: 'Synthetic.',
   schema: { type: 'object', properties: { ok: { type: 'boolean' } }, required: ['ok'] },

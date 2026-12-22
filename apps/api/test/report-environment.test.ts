@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { strategistFor } from '../src/report/environment.js';
 import { scriptedStrategist } from '../src/report/scripted-strategist.js';
 
-const model = () => Promise.resolve({ model: 'claude-opus-5-5', effort: 'medium' as const });
+const model = () => Promise.resolve({ model: 'claude-opus-5-6', effort: 'medium' as const });
 
 describe('the strategist each deployment has (#566)', () => {
   it.each([

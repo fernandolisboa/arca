@@ -378,20 +378,20 @@ describe('AI provider keys (ADR-0031)', () => {
 describe('stage models (ADR-0031)', () => {
   it('starts from the reviewed defaults', async () => {
     expect((await status()).stages).toEqual([
-      { stage: 'research', model: 'claude-opus-5-5', effort: 'high', isDefault: true },
-      { stage: 'validation', model: 'jev-1.14.0', effort: null, isDefault: true },
-      { stage: 'correction', model: 'claude-opus-5-5', effort: 'high', isDefault: true },
-      { stage: 'report', model: 'claude-opus-5-5', effort: 'medium', isDefault: true },
+      { stage: 'research', model: 'claude-opus-5-6', effort: 'high', isDefault: true },
+      { stage: 'validation', model: 'jev-1.16.0', effort: null, isDefault: true },
+      { stage: 'correction', model: 'claude-opus-5-6', effort: 'high', isDefault: true },
+      { stage: 'report', model: 'claude-opus-5-6', effort: 'medium', isDefault: true },
     ]);
   });
 
   it('stores an admin choice from the list, audited, and refuses anything else', async () => {
     const byGrant = setup({ signedIn: granted });
-    const chosen = { stage: 'research', model: 'claude-opus-5-5', effort: 'max' };
+    const chosen = { stage: 'research', model: 'claude-opus-5-6', effort: 'max' };
     expect((await byGrant.setStage(chosen)).status).toBe(200);
     expect(await setup().settings.stage('research')).toEqual({
       stage: 'research',
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       effort: 'max',
       isDefault: false,
     });
@@ -401,9 +401,9 @@ describe('stage models (ADR-0031)', () => {
     expect(await setup().settings.stage('correction')).toEqual({ ...other, isDefault: false });
     const refused = [
       { stage: 'validation', model: 'claude-fable-5-2', effort: null },
-      { stage: 'research', model: 'claude-sonnet-5-5', effort: 'high' },
-      { stage: 'validation', model: 'jev-1.14.0', effort: 'high' },
-      { stage: 'research', model: 'claude-opus-5-5', effort: null },
+      { stage: 'research', model: 'claude-sonnet-5-6', effort: 'high' },
+      { stage: 'validation', model: 'jev-1.16.0', effort: 'high' },
+      { stage: 'research', model: 'claude-opus-5-6', effort: null },
     ];
     for (const body of refused) {
       expect(await (await byGrant.setStage(body)).json()).toEqual({
