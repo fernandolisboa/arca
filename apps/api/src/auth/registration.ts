@@ -64,7 +64,7 @@ export interface RegistrationSettings {
  * verifies the attestation and stores the passkey and the session; Arca's callbacks claim the
  * registration context and create the account. Better Auth's adapter runs the ceremony in one
  * transaction, which the callbacks join, so a failure anywhere leaves no account behind. This
- * relies on the Drizzle adapter (1.7.15) opening that transaction with `db.transaction`; if an
+ * relies on the Drizzle adapter (1.7.16) opening that transaction with `db.transaction`; if an
  * upgrade stops doing so, the callbacks find no transaction and refuse every registration.
  */
 export function registrationHooks({ db, audit, ownerCode }: RegistrationSettings) {
@@ -328,9 +328,9 @@ export function registration(
         if (inviteId !== undefined) await inviteAccepted(inviteId);
         return { ok: true, body: {}, setCookies: answered.getSetCookie() };
       } catch (error) {
-        // The plugin turns every failure inside it into an APIError: a 500 for an attestation
-        // that fails verification and for a database fault alike, so all answer as a refusal and
-        // a 500 is logged as an error.
+        // The plugin turns every failure inside it into an APIError: a 400 for an attestation
+        // that fails verification and a 500 for a database fault. All answer as a refusal, and
+        // only a 500 is logged as an error.
         if (!isAPIError(error)) throw error;
         logger[error.statusCode >= 500 ? 'error' : 'info']({ errorName: 'RegistrationRefused' });
         return { ok: false, reason: 'refused' };

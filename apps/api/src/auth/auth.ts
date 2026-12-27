@@ -88,7 +88,7 @@ function signingCredential(context: { path?: string; body?: unknown } | null | u
   return context?.path === signInPath ? assertedCredential(context.body) : undefined;
 }
 
-/** The authenticator's UV flag; the passkey plugin itself never requires it (spec 0003, R3). */
+/** The authenticator's UV flag, checked again after the passkey plugin's own check (spec 0003, R3). */
 function requireUserVerified(userVerified: boolean | undefined): void {
   if (userVerified !== true) throw new APIError('UNAUTHORIZED', { code: 'USER_NOT_VERIFIED' });
 }
@@ -169,7 +169,7 @@ export function createAuth({
             : undefined,
         ),
       ),
-      // The plugin asks for user verification as "preferred"; Arca requires it (spec 0003, R3).
+      // User verification is required whatever the plugin's options say (spec 0003, R3).
       // A refused sign-in with a known passkey is recorded; the refusal itself stands.
       after: createAuthMiddleware(async (ctx): Promise<unknown> => {
         const returned: unknown = ctx.context.returned;
