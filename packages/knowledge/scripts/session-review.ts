@@ -273,6 +273,11 @@ export const sessionReviews: readonly SessionReview[] = [
     migration: 'knowledge_session_review_2026_12_cz_documents',
     versions: [{ routeId: 'cz-eu-blue-card', number: 6 }],
   },
+  {
+    id: '2026-12-us',
+    migration: 'knowledge_session_review_2026_12_us',
+    versions: [{ routeId: 'us-eb5', number: 11 }],
+  },
 ];
 
 /** A reviewed version as its migration stores it, with the hash of its cases the decision binds. */
