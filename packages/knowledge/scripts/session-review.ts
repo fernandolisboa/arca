@@ -286,6 +286,14 @@ export const sessionReviews: readonly SessionReview[] = [
       { routeId: 'lv-remote-work', number: 2 },
     ],
   },
+  {
+    id: '2026-12-gb',
+    migration: 'knowledge_session_review_2026_12_gb',
+    versions: [
+      { routeId: 'gb-skilled-worker', number: 4 },
+      { routeId: 'gb-skilled-worker', number: 5 },
+    ],
+  },
 ];
 
 /** A reviewed version as its migration stores it, with the hash of its cases the decision binds. */

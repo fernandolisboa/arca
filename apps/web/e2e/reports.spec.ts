@@ -70,6 +70,8 @@ test('writes a family report from the brief, adopts its strategy and lists it', 
 
   // The reader switches the style without writing a new report, and each style passes its checks
   // in a light and a dark theme.
+  // Reduced motion ends each colour transition at once, so axe never reads a colour half way.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const root = page.locator('html');
   for (const [style, landmark] of [
     ['Painel', report.getByRole('region', { name: 'Quem vai em cada etapa' })],
