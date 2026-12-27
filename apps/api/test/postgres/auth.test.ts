@@ -810,8 +810,11 @@ describe('the auth rate limits (spec 0003, R10)', () => {
     const { userId, passkey } = await account('uncounted@example.com');
     await failedTwice(passkey, appFor(failing));
     expect(await failedSignIns(userId)).toEqual([]);
+    // Each refusal is logged by the plugin before Arca fails to count it.
     expect(lines).toEqual([
+      { errorName: 'BetterAuthError' },
       { errorName: 'SignInFailedLog:Error' },
+      { errorName: 'BetterAuthError' },
       { errorName: 'SignInFailedLog:Error' },
     ]);
   });

@@ -328,9 +328,9 @@ export function registration(
         if (inviteId !== undefined) await inviteAccepted(inviteId);
         return { ok: true, body: {}, setCookies: answered.getSetCookie() };
       } catch (error) {
-        // The plugin turns every failure inside it into an APIError: a 500 for an attestation
-        // that fails verification and for a database fault alike, so all answer as a refusal and
-        // a 500 is logged as an error.
+        // The plugin turns every failure inside it into an APIError: a 400 for an attestation
+        // that fails verification and a 500 for a database fault. All answer as a refusal, and
+        // only a 500 is logged as an error.
         if (!isAPIError(error)) throw error;
         logger[error.statusCode >= 500 ? 'error' : 'info']({ errorName: 'RegistrationRefused' });
         return { ok: false, reason: 'refused' };
