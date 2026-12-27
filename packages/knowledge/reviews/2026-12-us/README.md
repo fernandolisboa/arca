@@ -15,12 +15,15 @@ The cases are version 10's, evaluated by the rules of 2027-01-01 with the assets
 
 ## Rounds
 
-ROUNDS
+One adversarial round, on 2026-12-27: a reviewer checked every changed item, every fee and all 139 quotes against the official pages, and looked for anything newer in the Federal Register, the eCFR and the current U.S. Code. It found nothing against what version 11 changes, and one gap that version 10 already had (leftover 5). No item changed after the round, so there was no second one. The repository's reviewers then found gaps only in this record and in the research notes, fixed before the merge.
 
 ## Leftover
 
 1. **The notice's date.** It is dated 2026-12-28, the day after this review; it was filed for public inspection on 2026-12-23, and govinfo already served the issue's text on 2026-12-27.
 2. **The amounts of 2032.** The law adjusts them again on 2032-01-01, and no version has an end date, so a new version is due by then.
 3. **The final rule after 91 FR 40676.** The notice says DHS will carry these amounts into the new regulation when it is final. No final rule yet.
-4. **Version 10's leftovers stay**, in [its record](../2026-11-us-documents/README.md#leftover), except the first, which ended on 2026-11-30.
-5. **Production rows were not read.** This session has no database credentials; the proof of publishing is the production build, which runs the migration.
+4. **The lower amount decides.** The case does not record where the investment goes, so the requirement and the cost use USD 937,500 for everyone, and only the requirement's title gives the USD 1,250,000 asked elsewhere.
+5. **Entry suspended for some nationalities.** [Proclamation 10998](https://www.govinfo.gov/content/pkg/FR-2025-12-19/html/2025-23570.htm) (90 FR 59717), in force since 2026-01-01, suspends the entry of immigrants from the countries it lists. Brazil is not one of them. `us-eb3` version 1 has an assessment for it; `us-eb5` does not say it yet, and its next version should.
+6. **Earlier leftovers stay:** [version 10's](../2026-11-us-documents/README.md#leftover), except the first, which ended on 2026-11-30, and [version 9's](../2026-11-us/README.md#leftover), except the second, the 2027 amounts, which this review closes.
+7. **One quote fewer.** An item holds at most five quotes, so `capital` no longer quotes the rule on gifted and loaned capital (1153(b)(5)(L)(iii)), which its title does not state. The source stays cited.
+8. **Production rows were not read.** This session has no database credentials; the proof of publishing is the production build, which runs the migration.

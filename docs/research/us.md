@@ -32,8 +32,8 @@ On 2026-11-06 the Federal Register had no technical amendment with the 2027 inve
 
 | Fact | Source |
 | --- | --- |
-| Minimum investment: USD 800,000 in a targeted employment area (TEA), USD 1,050,000 elsewhere (EB-5 Reform and Integrity Act of 2022) | [Claxton Law Group](https://claxtonlawgroup.com/investor-visas/eb-5-minimum-investment-2026) |
-| Amounts scheduled to adjust for inflation on 2027-01-01; projection USD 937,500 (TEA) and USD 1,250,000 (non-TEA) | [EB5AN](https://eb5visainvestments.com/blog/eb-5-investment-amounts-could-increase-by-over-100000-on-january-1-2027-how-to-secure-your-eb-5-green-card-at-todays-lower-cost/) |
+| Minimum investment: USD 800,000 in a targeted employment area (TEA), USD 1,050,000 elsewhere, for petitions filed before 2027-01-01 (EB-5 Reform and Integrity Act of 2022) | [Claxton Law Group](https://claxtonlawgroup.com/investor-visas/eb-5-minimum-investment-2026) |
+| Minimum investment from 2027-01-01 through 2031-12-31: USD 937,500 (TEA or infrastructure), USD 1,250,000 elsewhere; read on 2026-12-27 | [DHS notice, 91 FR 86220](https://www.federalregister.gov/documents/2026/12/28/2026-26241/adjustment-of-the-eb-5-minimum-investment-amounts) |
 | Derivatives: spouse and unmarried children under 21 | [NTL](https://ntlinternational.com/residency/usa-eb5-visa/) |
 | November 2026 Visa Bulletin: EB-5 set-aside categories current for all countries | [EB5AN](https://eb5visainvestments.com/?p=206367) |
 | Concurrent filing of the investor petition and adjustment of status is possible when the applicant is in the U.S. in valid status | **Unverified** |
