@@ -4,6 +4,10 @@ Research notes for the United Kingdom's Skilled Worker visa, route `gb-skilled-w
 
 ## Audits
 
+### 2026-12-27
+
+A session review ([ADR-0032](../../adr/0032-session-reviews-activate-through-a-reviewed-pull-request.md)), on the owner's request, for Statement of Changes HC 791 of 10 December 2026: version 4 from 2027-01-01 (the Immigration Salary List closes, a new Temporary Shortage List runs to 31 July 2028, prison officers and Approved Premises jobs) and version 5 from 2027-01-27 (the lower salary options of workers since before 4 April 2024 last until 4 April 2035). Details and leftovers are in [the review](../../../packages/knowledge/reviews/2026-12-gb/README.md). Watch next: the fees table of April 2027, which should show whether the reduced Salary List fee is gone; the further Earned Settlement changes of 2027; care workers' switching, which ends on 22 July 2028.
+
 ### 2026-11-20
 
 A session review ([ADR-0032](../../adr/0032-session-reviews-activate-through-a-reviewed-pull-request.md)), on the owner's request: version 3 corrects version 2 from 2026-04-08 and is stored active. What changed, the rounds and the leftover list are in [the review](../../../packages/knowledge/reviews/2026-11-gb/README.md). Nothing published up to 2026-11-20 changes an amount or a rule version 2 models: no statement of changes after HC 584, no fees or health charge instrument since the 8 October 2026 table. Watch next: the Temporary Shortage List closes to certificates issued from 31 December 2026, and the fees table changes each April.
