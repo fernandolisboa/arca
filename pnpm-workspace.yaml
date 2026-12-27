@@ -98,7 +98,7 @@ overrides:
 catalog:
   '@ai-sdk/anthropic': 4.0.95
   '@axe-core/playwright': 4.14.0
-  '@better-auth/passkey': 1.7.15
+  '@better-auth/passkey': 1.7.16
   '@fontsource-variable/atkinson-hyperlegible-next': 5.3.0
   '@fontsource-variable/bricolage-grotesque': 5.3.0
   '@fontsource-variable/dm-sans': 5.3.0
@@ -139,13 +139,13 @@ catalog:
   '@vitejs/plugin-react': 6.2.1
   age-encryption: 0.3.1
   ai: 7.0.161
-  better-auth: 1.7.15
+  better-auth: 1.7.16
   cctv-age: 0.2.0
   drizzle-kit: 1.0.0-rc.5
   drizzle-orm: 1.0.0-rc.5
   eslint: 10.15.0
   fast-check: 4.10.2
-  hono: 4.13.16
+  hono: 4.13.26
   i18next-icu: 2.6.1
   i18next: 26.7.1
   intl-messageformat: 12.1.4
