@@ -274,6 +274,19 @@ export const sessionReviews: readonly SessionReview[] = [
     versions: [{ routeId: 'cz-eu-blue-card', number: 6 }],
   },
   {
+    id: '2026-12-us',
+    migration: 'knowledge_session_review_2026_12_us',
+    versions: [{ routeId: 'us-eb5', number: 11 }],
+  },
+  {
+    id: '2026-12-lv',
+    migration: 'knowledge_session_review_2026_12_lv',
+    versions: [
+      { routeId: 'lv-capital-investment', number: 7 },
+      { routeId: 'lv-remote-work', number: 2 },
+    ],
+  },
+  {
     id: '2026-12-gb',
     migration: 'knowledge_session_review_2026_12_gb',
     versions: [
