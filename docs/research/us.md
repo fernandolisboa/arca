@@ -19,7 +19,7 @@ Checked on 2026-11-05 against 8 U.S.C. 1153(b)(5)(C) on govinfo.gov: USD 800,000
 
 Known gaps in version 1 (version 2 keeps them):
 
-- The amounts change for petitions filed on or after 2027-01-01, so a new version is needed once DHS publishes them; no version has an end date ([#219](https://github.com/fernandolisboa/arca/issues/219)).
+- The amounts change for petitions filed on or after 2027-01-01, so a new version is needed once DHS publishes them; no version has an end date ([#219](https://github.com/fernandolisboa/arca/issues/219)); done in version 11, from DHS's notice of 2026-12-28 ([record](../../packages/knowledge/reviews/2026-12-us/README.md)).
 - Only the USD 800,000 amount (TEA or infrastructure) is modeled; the TEA status of a project is not a case fact.
 - Ages are read at `factsAsOf`, which fits a family that has not filed yet. After filing, the Child Status Protection Act (8 U.S.C. 1153(h)) can keep a child who turns 21 during processing; version 1 does not model it.
 - Any biological parent link counts. A child born out of wedlock qualifies through the father only with legitimation or a bona fide relationship ((C) and (D)), which the snapshot cannot tell.

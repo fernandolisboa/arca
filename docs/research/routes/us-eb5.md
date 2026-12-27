@@ -4,6 +4,14 @@ Research notes for the U.S. EB-5 immigrant investor route, route `us-eb5` in `pa
 
 ## Audits
 
+### 2026-12-27, session review of the 2027 amounts
+
+The [session rule review](../../runbooks/session-rule-review.md) of the investment amounts from 2027-01-01 ([#219](https://github.com/fernandolisboa/arca/issues/219)).
+
+- **Version audited:** 10
+- **Outcome:** new version, 11, from 2027-01-01, which keeps version 10 with the amounts of DHS's notice, 91 FR 86220: USD 937,500 in a targeted employment area or an infrastructure project and USD 1,250,000 elsewhere, through 2031-12-31. No fee changes. What was read, the rounds and the leftover list are in [the review's record](../../../packages/knowledge/reviews/2026-12-us/README.md).
+- **Watch next:** the final rule after 91 FR 40676, which will carry these amounts; the regional center program's end on 2027-09-30, unless Congress extends it; the next adjustment, on 2032-01-01.
+
 ### 2026-11-25, session review of the documents
 
 The [session rule review](../../runbooks/session-rule-review.md#documents) of the route's documents ([#524](https://github.com/fernandolisboa/arca/issues/524)).
