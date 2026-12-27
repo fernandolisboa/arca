@@ -54,7 +54,7 @@
     {
       "key": "assessment:eligible-occupation",
       "url": "https://www.gov.uk/government/publications/statement-of-changes-to-the-immigration-rules-hc-791-10-december-2026/statement-of-changes-to-the-immigration-rules-hc-791-10-december-2026-accessible",
-      "quote": "(b) an application has been made using a certificate of sponsorship issued by a sponsor to an applicant on or before 31 July 2028."
+      "quote": "SW 6.1A. A SOC 2020 occupation code (or, where relevant, an eligible job within a SOC 2020 occupation code) is only included on the Temporary Shortage List where: (a) it is listed in Appendix Temporary Shortage List; and (b) an application has been made using a certificate of sponsorship issued by a sponsor to an applicant on or before 31 July 2028.”. APP SW7. For SW 6.1(g), substitute: “(g) the SOC 2020 occupation code “3314 Prison service officers (below principal officer)” or for an Approved Premises job, if the application is for permission to stay and:"
     },
     {
       "key": "assessment:eligible-occupation",
@@ -89,7 +89,7 @@
     {
       "key": "assessment:salary-isl-or-new-entrant",
       "url": "https://www.gov.uk/government/publications/statement-of-changes-to-the-immigration-rules-hc-791-10-december-2026/statement-of-changes-to-the-immigration-rules-hc-791-10-december-2026-accessible",
-      "quote": "(a) the applicant’s most recent permission was as a Skilled Worker in which they were sponsored to work in a job listed in Appendix Immigration Salary List (or the previous Appendix Shortage Occupation List) under the applicable rules at that time; and"
+      "quote": "(a) the applicant’s most recent permission was as a Skilled Worker in which they were sponsored to work in a job listed in Appendix Immigration Salary List (or the previous Appendix Shortage Occupation List) under the applicable rules at that time; and (b) the applicant is being sponsored to continue working in either the same SOC 2020 occupation code as in their previous permission, or a job that was listed in Appendix Immigration Salary List under the rules in force before 31 December 2026. SW 11.2. If the applicant is being sponsored for a job in the SOC 2020 occupation code “6135 Care workers and home carers” or “6136 Senior care workers”, they must meet the requirements in SW 6.1B."
     },
     {
       "key": "assessment:salary-isl-or-new-entrant",
@@ -260,6 +260,11 @@
       "key": "dependent:spouse",
       "url": "https://www.gov.uk/government/publications/statement-of-changes-to-the-immigration-rules-hc-791-10-december-2026/statement-of-changes-to-the-immigration-rules-hc-791-10-december-2026-accessible",
       "quote": "APP SW16. In SW 29.1A(a)(iii), after ““3314 Prison service officers (below principal officer)””, insert “or in an Approved Premises job”."
+    },
+    {
+      "key": "dependent:spouse",
+      "url": "https://www.gov.uk/guidance/immigration-rules/immigration-rules-appendix-skilled-worker",
+      "quote": "(iii) the SOC 2020 occupation code “3314 Prison service officers (below principal officer)” and the application is for permission to stay;"
     },
     {
       "key": "dependent:partner",
