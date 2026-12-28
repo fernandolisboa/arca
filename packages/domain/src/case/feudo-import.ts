@@ -90,6 +90,8 @@ export const feudoLineStatuses = [
   'edited',
   /** The file is older than what was last imported. */
   'older',
+  /** The linked income is gone and another may be it, so the person must say what to do. */
+  'unmatched',
   /** A currency Arca does not hold money in. */
   'unsupported',
 ] as const;
@@ -309,10 +311,10 @@ function previewIncomes(figures: FeudoFigures, person: ImportingPerson) {
     }
     const unclaimed = current.filter((_, index) => !taken.has(index));
     if (link !== undefined) {
-      // Incomes have no IDs, so a linked one that is gone was removed only if no other income could
-      // be it after an edit, whatever the edit changed.
+      // Incomes have no IDs: with another income left, the linked one may have been edited into it
+      // or removed, and only the person knows which.
       return unclaimed.length > 0
-        ? { ...base, status: 'edited', target: 'skip' }
+        ? { ...base, status: 'unmatched', target: null }
         : { ...base, status: 'new', target: 'new' };
     }
     const similar = unclaimed.some(

@@ -2,9 +2,11 @@ import type { FeudoLineStatus, FeudoPreview, FeudoSummary } from '@arca/api-cont
 import { StatusChip, cardClass } from '@arca/ui';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
 import { CountryField } from '../forms/country-field.js';
 import { SelectField } from '../forms/select-field.js';
 import { TextField } from '../forms/text-field.js';
+import { textLinkClass } from '../forms/text-link.js';
 import { PageColumns } from '../page.js';
 import { useNames } from '../questions/editors.js';
 import { formatAmount, formatDateValue } from '../questions/format.js';
@@ -16,6 +18,7 @@ import {
   isChosen,
   leaveOut,
   positionNames,
+  retargetIncome,
   retargetPosition,
   tally,
 } from './choices.js';
@@ -34,10 +37,14 @@ const categoryKeys = {
 } as const satisfies Record<Category, string>;
 
 const tones = { new: 'unknown', update: 'ok', unchanged: 'unknown' } as const;
+type Explained = Exclude<FeudoLineStatus, keyof typeof tones>;
+const isToned = (status: FeudoLineStatus): status is keyof typeof tones => status in tones;
 
-// The choices' values, which no screen shows.
+// The values of the two fields whose options have their own labels.
 const liquidChoices = ['unknown', 'yes', 'no'] as const;
 const incomeKindChoices = ['active', 'passive'] as const;
+
+const incomesQuestion = { question: 'incomes' };
 
 const lineGrid = 'grid grid-cols-[minmax(0,1fr)] gap-4 p-4 lg:grid-cols-2 lg:gap-6';
 // Side by side only where the column is wide enough to show each field's choices whole.
@@ -89,13 +96,13 @@ function Line({
               {fact}
             </p>
           ))}
-          {status === 'edited' || status === 'older' || status === 'unsupported' ? (
-            // A sentence, not a chip: it says why the line stays out.
-            <p className="rounded-control bg-warn-bg px-3 py-2 text-small text-warn-ink">
-              {t(`feudoImport.status.${status}`)}
-            </p>
-          ) : (
+          {isToned(status) ? (
             <StatusChip tone={tones[status]} label={t(`feudoImport.status.${status}`)} />
+          ) : (
+            // A sentence, not a chip: it says why the line is not saved as it is.
+            <p className="rounded-control bg-warn-bg px-3 py-2 text-small text-warn-ink">
+              {t(`feudoImport.status.${status satisfies Explained}`)}
+            </p>
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-3">{children}</div>
@@ -108,6 +115,7 @@ function Line({
 export function Review({
   summary,
   preview,
+  incomesAnsweredByOther,
   choices,
   countries,
   onChange,
@@ -116,6 +124,7 @@ export function Review({
 }: {
   readonly summary: FeudoSummary;
   readonly preview: FeudoPreview;
+  readonly incomesAnsweredByOther: boolean;
   readonly choices: Choices;
   readonly countries: readonly string[];
   readonly onChange: (choices: Choices) => void;
@@ -293,6 +302,14 @@ export function Review({
           );
         })}
       </Section>
+      {incomesAnsweredByOther && (
+        <p className="rounded-control border border-line bg-warn-bg px-4 py-3">
+          {t('feudoImport.answeredByOther')}{' '}
+          <Link to="/family/questions" search={incomesQuestion} className={textLinkClass}>
+            {t('feudoImport.saved.questions')}
+          </Link>
+        </p>
+      )}
       <Section
         title={t('feudoImport.incomes')}
         empty={preview.incomes.length === 0 ? t('feudoImport.noIncomes') : undefined}
@@ -332,7 +349,7 @@ export function Review({
                   { value: leaveOut, label: t('feudoImport.skip') },
                 ]}
                 onChange={(target) => {
-                  setIncome(line.category, { ...choice, target });
+                  setIncome(line.category, retargetIncome(choice, target, preview));
                 }}
               />
               {isChosen(choice.target) && (

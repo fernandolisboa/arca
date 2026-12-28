@@ -1245,12 +1245,16 @@ export const ptBR = {
       unchanged: 'Igual à última importação',
       edited:
         'Esta linha mudou no caso desde a última importação. Ela fica como está, a não ser que você escolha outra coisa.',
+      unmatched:
+        'A renda que veio desta linha mudou ou saiu do caso. Escolha o que fazer com o valor do arquivo.',
       older: 'Este arquivo é mais antigo que o da última importação.',
       unsupported: 'O Arca não trabalha com esta moeda. A linha fica de fora.',
     },
     stale: 'O Feudo não lê este banco desde {date}. A média das rendas pode estar baixa.',
     jointIncomes:
       'O arquivo tem conta conjunta. Nas rendas, o que caiu nela conta inteiro, mesmo o que a outra pessoa depositou. Ajuste o valor se for o caso.',
+    answeredByOther:
+      'Outra pessoa respondeu suas rendas no questionário. Se você salvar uma renda aqui, a resposta dela deixa de contar.',
     action: 'O que fazer',
     choose: 'Escolha',
     addAsset: 'Adicionar como bem novo',

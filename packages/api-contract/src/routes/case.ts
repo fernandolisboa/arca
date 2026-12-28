@@ -419,6 +419,8 @@ export const FeudoImportPreview = z.object({
   preview: feudoPreviewSchema,
   /** A digest of what the lines were matched against, which the save must name. */
   revision: z.string(),
+  /** Another member's answer counts as the viewer's incomes, and saving incomes closes it. */
+  incomesAnsweredByOther: z.boolean(),
 });
 export type FeudoImportPreview = z.infer<typeof FeudoImportPreview>;
 export const previewFeudoImport = {

@@ -6,6 +6,7 @@ import type {
   CaseQuestions,
   CaseView,
   FamilyBrief,
+  FeudoImportPreview,
   HandOverCasePersonRequest,
   ReportRuleRequest,
   SetChecklistMarkRequest,
@@ -33,7 +34,6 @@ import {
   type DocumentGuideEntry,
   type FeudoConfirmation,
   type FeudoFigures,
-  type FeudoPreview,
   type HeldAsset,
   type KnownCodes,
   type RatingSuggestions,
@@ -251,7 +251,7 @@ export interface CaseFiles {
   readonly previewFeudo: (
     accountId: string,
     figures: FeudoFigures,
-  ) => Promise<{ readonly preview: FeudoPreview; readonly revision: string } | null>;
+  ) => Promise<FeudoImportPreview | null>;
   /**
    * Saves the confirmed lines on the viewer's own person; `case_invalid` when the finances changed
    * since the preview or a line names what the file does not hold.
@@ -1271,7 +1271,13 @@ export function createCaseFiles({
         const person = rows === undefined ? undefined : personOf(rows, accountId);
         if (rows === undefined || person === undefined) return null;
         const matched = await financesToMatch(tx, rows, person.id);
-        return { preview: previewFeudoImport(figures, matched), revision: importRevision(matched) };
+        const counted = await readEffective(tx, accountId, rows.caseId);
+        const incomes = counted && questionState(counted, person.id).finances?.incomes;
+        return {
+          preview: previewFeudoImport(figures, matched),
+          revision: importRevision(matched),
+          incomesAnsweredByOther: JSON.stringify(incomes) !== JSON.stringify(matched.incomes),
+        };
       }),
 
     importFeudo: (accountId, confirmation) =>

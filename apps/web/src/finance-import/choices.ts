@@ -74,7 +74,20 @@ export function retargetPosition(
   if (asset !== undefined) {
     return { target, share: percent(asset.share), liquid: liquidity(asset.liquid) };
   }
-  return { ...choice, target, share: joint ? '' : '100' };
+  return { target, share: joint ? '' : '100', liquid: 'unknown' };
+}
+
+/** An income set to replace one of the case takes its kind and country, as the case has them. */
+export function retargetIncome(
+  choice: IncomeChoice,
+  target: string,
+  preview: FeudoPreview,
+): IncomeChoice {
+  const replaced =
+    isChosen(target) && target !== addNew ? preview.currentIncomes[Number(target)] : undefined;
+  return replaced === undefined
+    ? { ...choice, target }
+    : { ...choice, target, kind: replaced.kind, sourceCountry: replaced.sourceCountry };
 }
 
 export function tally(choices: Choices) {

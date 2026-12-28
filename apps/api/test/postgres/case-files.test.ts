@@ -2071,7 +2071,8 @@ describe('importing a Feudo summary (ADR-0048)', () => {
   const previewOf = async (accountId: string, from = figures) => {
     const matched = await files.previewFeudo(accountId, from);
     if (matched === null) throw new Error('outside a case');
-    return { ...matched.preview, revision: matched.revision };
+    const { preview, ...rest } = matched;
+    return { ...preview, ...rest };
   };
   const mine = async (accountId: string) => {
     const view = await files.view(accountId);
@@ -2122,6 +2123,10 @@ describe('importing a Feudo summary (ADR-0048)', () => {
       'account-joint',
       'income.salary',
     ]);
+    // The routes and the read-back case see the imported amount.
+    expect(
+      (await files.playback(alice))?.sentences.filter(({ kind }) => kind === 'income'),
+    ).toMatchObject([{ kind: 'income' }]);
     expect((await events(alice)).at(-1)).toEqual({
       code: 'finances_imported',
       details: { caseId, positions: 2, incomes: 1 },
@@ -2197,7 +2202,9 @@ describe('importing a Feudo summary (ADR-0048)', () => {
         answers: [{ questionId: 'incomes', answer: [proposed] }],
       }),
     );
-    expect((await previewOf(alice)).currentIncomes).toEqual([]);
+    const preview = await previewOf(alice);
+    expect(preview.currentIncomes).toEqual([]);
+    expect(preview.incomesAnsweredByOther).toBe(true);
     const view = viewOf(await save(alice, { incomes: [salary('9200')] }));
     expect(
       view.people.find(({ id }) => id === people.alice)?.finances?.incomes?.map(({ kind }) => kind),

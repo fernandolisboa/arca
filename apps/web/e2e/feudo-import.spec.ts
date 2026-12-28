@@ -76,7 +76,9 @@ test('a person checks a Feudo summary, saves it, and a newer file updates it', a
   const problems = watchProblems(page);
   await signedIn(page);
   await family(page);
-  await page.goto(`${databaseServer.origin}/family/import`);
+  // The way in is the finances step of the questionnaire.
+  await page.goto(`${databaseServer.origin}/family/questions?question=incomes`);
+  await page.getByRole('link', { name: 'Importar do Feudo' }).click();
 
   await choose(page, first, { format: 'other' });
   await expect(page.getByRole('alert')).toContainText('Este não é um resumo do Feudo.');

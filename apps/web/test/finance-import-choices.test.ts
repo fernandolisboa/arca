@@ -4,6 +4,7 @@ import {
   confirmationOf,
   initialChoices,
   positionNames,
+  retargetIncome,
   retargetPosition,
   tally,
 } from '../src/finance-import/choices.js';
@@ -81,6 +82,17 @@ describe('the choices of an import', () => {
     });
     expect(retargetPosition(choice, 'new', preview, true).share).toBe('');
     expect(retargetPosition(choice, 'new', preview, false).share).toBe('100');
+  });
+
+  it('keeps the kind and country of the income a line replaces', () => {
+    const choice = { target: '', kind: 'passive', monthly: '10', sourceCountry: 'PT' };
+    expect(retargetIncome(choice, '0', preview)).toEqual({
+      target: '0',
+      kind: 'active',
+      monthly: '10',
+      sourceCountry: 'BR',
+    });
+    expect(retargetIncome(choice, 'new', preview)).toEqual({ ...choice, target: 'new' });
   });
 
   it('sends only the lines marked to save, with their figures alone', () => {

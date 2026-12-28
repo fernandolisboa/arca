@@ -36646,6 +36646,7 @@
                                   "unchanged",
                                   "edited",
                                   "older",
+                                  "unmatched",
                                   "unsupported"
                                 ]
                               },
@@ -36745,6 +36746,7 @@
                                   "unchanged",
                                   "edited",
                                   "older",
+                                  "unmatched",
                                   "unsupported"
                                 ]
                               },
@@ -36946,11 +36948,15 @@
                     },
                     "revision": {
                       "type": "string"
+                    },
+                    "incomesAnsweredByOther": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "preview",
-                    "revision"
+                    "revision",
+                    "incomesAnsweredByOther"
                   ]
                 }
               }

@@ -167,7 +167,7 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
       const [file] = (await filePicking?.pick({ accept: ['.json', 'application/json'] })) ?? [];
       if (file !== undefined) await open(file);
     } catch {
-      setRefusal('invalid');
+      setFailure('other');
     }
   };
   const picker =
@@ -241,6 +241,7 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
       <Review
         summary={opened.summary}
         preview={opened.preview}
+        incomesAnsweredByOther={opened.incomesAnsweredByOther}
         choices={choices}
         countries={countries}
         onChange={setChoices}

@@ -71,6 +71,7 @@ const feudoConfirmation = {
 const feudoPreview = {
   preview: { positions: [], incomes: [], assets: [], currentIncomes: [] },
   revision: 'A'.repeat(43),
+  incomesAnsweredByOther: false,
 };
 
 /** Each write route, its body, and the call it makes on the case. */
