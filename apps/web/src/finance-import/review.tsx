@@ -12,6 +12,9 @@ import {
   type Choices,
   type IncomeChoice,
   type PositionChoice,
+  addNew,
+  isChosen,
+  leaveOut,
   positionNames,
   retargetPosition,
   tally,
@@ -33,8 +36,6 @@ const categoryKeys = {
 const tones = { new: 'unknown', update: 'ok', unchanged: 'unknown' } as const;
 
 // The choices' values, which no screen shows.
-const addNew = 'new';
-const leaveOut = 'skip';
 const liquidChoices = ['unknown', 'yes', 'no'] as const;
 const incomeKindChoices = ['active', 'passive'] as const;
 
@@ -255,7 +256,7 @@ export function Review({
                   }}
                 />
               )}
-              {choice.target !== 'skip' && choice.target !== '' && (
+              {isChosen(choice.target) && (
                 <div className={pairGrid}>
                   <TextField
                     label={t('feudoImport.share')}
@@ -334,7 +335,7 @@ export function Review({
                   setIncome(line.category, { ...choice, target });
                 }}
               />
-              {choice.target !== 'skip' && choice.target !== '' && (
+              {isChosen(choice.target) && (
                 <>
                   <div className={pairGrid}>
                     <SelectField

@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
 import type { Transaction } from '@arca/db';
 import {
   type FeudoImportPlan,
   type FeudoLink,
+  type ImportingPerson,
   importedBalanceSchema,
+  importedIncomeSchema,
   feudoIncomeCategories,
-  incomeSchema,
 } from '@arca/domain';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -24,7 +26,7 @@ const linkRow = z.discriminatedUnion('line', [
   z.object({
     line: z.literal('income'),
     reference: z.enum(feudoIncomeCategories),
-    imported: incomeSchema,
+    imported: importedIncomeSchema,
     adjusted: z.boolean(),
   }),
 ]);
@@ -32,8 +34,19 @@ const linkRow = z.discriminatedUnion('line', [
 export async function readFeudoLinks(tx: Transaction, personId: string): Promise<FeudoLink[]> {
   const { rows } = await tx.execute<Record<string, unknown>>(sql`
     SELECT line, reference, asset_id AS "assetId", imported, adjusted
-      FROM cases.feudo_link WHERE person_id = ${personId}`);
+      FROM cases.feudo_link WHERE person_id = ${personId} ORDER BY line, reference`);
   return rows.map((row) => linkRow.parse(row));
+}
+
+/**
+ * A digest of what a summary is matched against, which a save must name so it never applies to
+ * finances the preview did not show, such as after a save whose answer was lost.
+ */
+export function importRevision({ assets, incomes, links }: ImportingPerson): string {
+  const held = [...assets].sort((left, right) => (left.id ?? '').localeCompare(right.id ?? ''));
+  return createHash('sha256')
+    .update(JSON.stringify([held, incomes ?? null, links]))
+    .digest('base64url');
 }
 
 interface LinkWrite {

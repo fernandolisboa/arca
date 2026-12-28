@@ -1768,8 +1768,8 @@ export function createApp({
     const account = await caseAccount(c, 'write');
     if ('refused' in account) return account.refused;
     const figures = caseRoutes.previewFeudoImport.body.parse(await c.req.json());
-    const preview = await account.cases.previewFeudo(account.current.accountId, figures);
-    return preview === null ? fail(c, 'not_found', 404) : c.json({ preview }, 200);
+    const matched = await account.cases.previewFeudo(account.current.accountId, figures);
+    return matched === null ? fail(c, 'not_found', 404) : c.json(matched, 200);
   });
   caseWrite(
     openApiRoutes.importFeudoSummary,

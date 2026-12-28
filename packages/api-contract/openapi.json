@@ -36525,8 +36525,7 @@
                       "properties": {
                         "reference": {
                           "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
+                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
                         },
                         "kind": {
                           "type": "string",
@@ -36843,7 +36842,16 @@
                                 "format": "uuid"
                               },
                               "kind": {
-                                "type": "string"
+                                "type": "string",
+                                "enum": [
+                                  "cash",
+                                  "investment",
+                                  "real_estate",
+                                  "business",
+                                  "retirement",
+                                  "vehicle",
+                                  "other"
+                                ]
                               },
                               "value": {
                                 "type": "object",
@@ -36869,6 +36877,12 @@
                               "share": {
                                 "type": "string",
                                 "pattern": "^(?:0\\.[0-9]{1,6}|1(?:\\.0{1,6})?)$"
+                              },
+                              "liquid": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -36876,7 +36890,8 @@
                               "kind",
                               "value",
                               "valuedAt",
-                              "share"
+                              "share",
+                              "liquid"
                             ]
                           }
                         },
@@ -36928,10 +36943,14 @@
                         "assets",
                         "currentIncomes"
                       ]
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
-                    "preview"
+                    "preview",
+                    "revision"
                   ]
                 }
               }
@@ -36970,7 +36989,7 @@
     "/case/imports/feudo": {
       "post": {
         "operationId": "importFeudoSummary",
-        "summary": "Saves the confirmed lines of a Feudo summary on the viewer's own person, as assets and incomes, and links each to its line; never sets that the assets are recorded in full; 409 case_invalid when a line names what the file or the case no longer holds, 409 case_limit as for assets and past 20 incomes",
+        "summary": "Saves the confirmed lines of a Feudo summary on the viewer's own person, as assets and incomes, and links each to its line; never sets that the assets are recorded in full; 409 case_invalid when the finances changed since the preview or a line names what the file does not hold, 409 case_limit as for assets and past the most incomes a person holds",
         "requestBody": {
           "required": true,
           "content": {
@@ -36978,6 +36997,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  },
                   "figures": {
                     "type": "object",
                     "properties": {
@@ -36988,8 +37011,7 @@
                           "properties": {
                             "reference": {
                               "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
                             },
                             "kind": {
                               "type": "string",
@@ -37121,7 +37143,7 @@
                       ],
                       "additionalProperties": false
                     },
-                    "maxItems": 100
+                    "maxItems": 200
                   },
                   "incomes": {
                     "type": "array",
@@ -37211,6 +37233,7 @@
                   }
                 },
                 "required": [
+                  "revision",
                   "figures",
                   "positions",
                   "incomes"

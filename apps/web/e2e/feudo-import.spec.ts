@@ -56,12 +56,19 @@ const summary = (investmentMinor: number) => ({
   ],
 });
 
-const choose = (page: Page, name: RegExp | string, content: unknown) =>
-  page.getByLabel(name).setInputFiles({
+async function choose(page: Page, button: string, content: unknown) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: button }).click();
+  await (
+    await chooser
+  ).setFiles({
     name: 'resumo.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(content)),
   });
+}
+
+const first = 'Escolher o arquivo do Feudo';
 
 const line = (page: Page, name: string) => page.getByRole('listitem', { name, exact: true });
 
@@ -71,10 +78,10 @@ test('a person checks a Feudo summary, saves it, and a newer file updates it', a
   await family(page);
   await page.goto(`${databaseServer.origin}/family/import`);
 
-  await choose(page, 'Arquivo do Feudo', { format: 'other' });
+  await choose(page, first, { format: 'other' });
   await expect(page.getByRole('alert')).toContainText('Este não é um resumo do Feudo.');
 
-  await choose(page, 'Arquivo do Feudo', summary(4_200_000));
+  await choose(page, first, summary(4_200_000));
   const investment = line(page, 'Banco Exemplo · Reserva');
   const joint = line(page, 'Conta 1');
   await expect(investment).toContainText('R$ 42.000,00');
@@ -82,20 +89,20 @@ test('a person checks a Feudo summary, saves it, and a newer file updates it', a
   // A joint account asks for the share, and a kind with no suggestion must be chosen.
   await joint.getByLabel('Sua parte (%)').fill('50');
   const other = line(page, 'Outras rendas');
-  await other.getByLabel('Tipo de renda').selectOption({ label: 'Sem trabalhar' });
+  await other.getByLabel('Tipo de renda').selectOption({ label: 'Renda passiva' });
   expect(await horizontalOverflow(page)).toBe(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Salvar no meu caso' }).click();
   await expect(page.getByRole('status')).toContainText('4 linhas entraram no caso.');
 
-  await choose(page, 'Arquivo do Feudo', summary(4_500_000));
+  await choose(page, first, summary(4_500_000));
   await expect(investment).toContainText('Atualiza o que você importou antes');
   await expect(line(page, 'Salário')).toContainText('Igual à última importação');
   await expect(page.getByText('Investimentos: R$ 42.000,00')).toBeVisible();
   await page.getByRole('button', { name: 'Salvar no meu caso' }).click();
   await expect(page.getByRole('status')).toContainText('entraram no caso.');
 
-  await choose(page, 'Arquivo do Feudo', summary(4_500_000));
+  await choose(page, first, summary(4_500_000));
   await expect(page.getByText('Investimentos: R$ 45.000,00')).toBeVisible();
   // Updated in place: still one investment and one account among the case's assets.
   await expect(page.getByText(/^Investimentos: R\$/)).toHaveCount(1);

@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "9e546568-6414-41e1-8e62-ff641d447b6b",
+  "id": "a5142d16-7437-412d-8758-041f1130bde7",
   "prevIds": [
     "fc44d57f-372b-48de-849a-f646d643cb53"
   ],
@@ -391,8 +391,8 @@
       "row": {
         "schema": "cases",
         "table": "feudo_link",
-        "name": "feudo_link_reference_length",
-        "value": "char_length(\"reference\") BETWEEN 1 AND 200",
+        "name": "feudo_link_reference_shape",
+        "value": "\"reference\" ~ '^[A-Za-z0-9._-]{1,64}$'",
         "entityType": "checks"
       }
     },

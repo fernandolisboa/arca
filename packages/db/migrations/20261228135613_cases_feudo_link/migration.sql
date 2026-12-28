@@ -11,7 +11,7 @@ CREATE TABLE "cases"."feudo_link" (
 	CONSTRAINT "feudo_link_asset_key" UNIQUE("asset_id","person_id"),
 	CONSTRAINT "feudo_link_line" CHECK ("line" IN ('position', 'income')),
 	CONSTRAINT "feudo_link_position_asset" CHECK (("line" = 'position') = ("asset_id" IS NOT NULL)),
-	CONSTRAINT "feudo_link_reference_length" CHECK (char_length("reference") BETWEEN 1 AND 200),
+	CONSTRAINT "feudo_link_reference_shape" CHECK ("reference" ~ '^[A-Za-z0-9._-]{1,64}$'),
 	CONSTRAINT "feudo_link_imported_shape" CHECK (jsonb_typeof("imported") = 'object' AND octet_length("imported"::text) <= 512)
 );
 --> statement-breakpoint

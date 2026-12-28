@@ -51,7 +51,16 @@ const preview = {
       monthly: reais('10'),
     },
   ],
-  assets: [{ id: asset, kind: 'cash', value: reais('1'), valuedAt: '2026-01-01', share: '0.25' }],
+  assets: [
+    {
+      id: asset,
+      kind: 'cash',
+      value: reais('1'),
+      valuedAt: '2026-01-01',
+      share: '0.25',
+      liquid: true,
+    },
+  ],
   currentIncomes: [{ kind: 'active', monthly: reais('100'), sourceCountry: 'BR' }],
 } as unknown as FeudoPreview;
 
@@ -63,27 +72,45 @@ describe('the choices of an import', () => {
     expect(tally(choices)).toEqual({ chosen: 2, undecided: 1 });
   });
 
-  it('takes the share of the asset a line is linked to', () => {
+  it('takes the share and liquidity of the asset a line is linked to', () => {
     const choice = { target: '', share: '', liquid: 'unknown' } as const;
-    expect(retargetPosition(choice, asset, preview, true).share).toBe('25');
+    expect(retargetPosition(choice, asset, preview, true)).toEqual({
+      target: asset,
+      share: '25',
+      liquid: 'yes',
+    });
     expect(retargetPosition(choice, 'new', preview, true).share).toBe('');
     expect(retargetPosition(choice, 'new', preview, false).share).toBe('100');
   });
 
-  it('sends only the lines marked to save, as the API reads them', () => {
+  it('sends only the lines marked to save, with their figures alone', () => {
     const choices = initialChoices(preview);
-    const sent = confirmationOf({ positions: [], incomes: [] }, preview, {
-      positions: new Map(choices.positions).set('joint', {
-        target: asset,
-        share: '50',
-        liquid: 'no',
-      }),
-      incomes: new Map(choices.incomes).set('income.other', {
-        target: 'skip',
-        kind: '',
-        monthly: '10',
-        sourceCountry: 'BR',
-      }),
+    const figures = {
+      positions: [{ reference: 'joint' }, { reference: 'kept' }],
+      incomes: [{ category: 'income.salary' }, { category: 'income.other' }],
+    } as unknown as Parameters<typeof confirmationOf>[0];
+    const revision = 'r'.repeat(43);
+    const sent = confirmationOf(
+      figures,
+      { preview, revision },
+      {
+        positions: new Map(choices.positions).set('joint', {
+          target: asset,
+          share: '50',
+          liquid: 'no',
+        }),
+        incomes: new Map(choices.incomes).set('income.other', {
+          target: 'skip',
+          kind: '',
+          monthly: '10',
+          sourceCountry: 'BR',
+        }),
+      },
+    );
+    expect(sent.revision).toBe(revision);
+    expect(sent.figures).toEqual({
+      positions: [{ reference: 'joint' }],
+      incomes: [{ category: 'income.salary' }],
     });
     expect(sent.positions).toEqual([
       { reference: 'joint', target: asset, share: '0.5', liquid: false },

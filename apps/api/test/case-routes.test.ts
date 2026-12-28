@@ -49,6 +49,30 @@ const view: CaseView = {
   assets: [],
 };
 
+const figures = {
+  positions: [
+    {
+      reference: 'account-cash',
+      kind: 'cash',
+      balanceMinor: 100,
+      currency: 'BRL',
+      readOn: '2026-11-05',
+      joint: false,
+    },
+  ],
+  incomes: [],
+};
+const feudoConfirmation = {
+  revision: 'A'.repeat(43),
+  figures,
+  positions: [{ reference: 'account-cash', target: 'new', share: '1', liquid: null }],
+  incomes: [],
+};
+const feudoPreview = {
+  preview: { positions: [], incomes: [], assets: [], currentIncomes: [] },
+  revision: 'A'.repeat(43),
+};
+
 /** Each write route, its body, and the call it makes on the case. */
 const writes: readonly [string, unknown, string, unknown][] = [
   ['/case', { displayName: 'Alice' }, 'create', 'Alice'],
@@ -65,6 +89,7 @@ const writes: readonly [string, unknown, string, unknown][] = [
     { personId: child, displayName: 'Filha', caseMember: true },
   ],
   ['/case/people/remove', { personId: child }, 'removePerson', child],
+  ['/case/imports/feudo', feudoConfirmation, 'importFeudo', feudoConfirmation],
   ['/case/questions/proposals/accept', { proposalId: child }, 'acceptProposal', child],
   ['/case/questions/proposals/decline', { proposalId: child }, 'declineProposal', child],
   ['/case/questions/proposals/withdraw', { proposalId: child }, 'withdrawProposal', child],
@@ -259,6 +284,10 @@ function setup({
       calls.push(['evaluations', accountId]);
       return Promise.resolve(inCase ? evaluations : null);
     },
+    previewFeudo: (accountId: string, request: unknown) => {
+      calls.push(['previewFeudo', accountId, request]);
+      return Promise.resolve(inCase ? feudoPreview : null);
+    },
     routeDocuments: (accountId: string, routeId: string, principalId: string) => {
       calls.push(['routeDocuments', accountId, routeId, principalId]);
       return Promise.resolve(inCase ? routeDocuments : null);
@@ -435,6 +464,35 @@ describe('the case routes (spec 0007, R3)', () => {
         expect(await errorOf(response)).toBe(code);
         expect(calls).toEqual([]);
       }
+    }
+  });
+
+  it('previews a Feudo summary under the write limit, 404 outside a case, and refuses names', async () => {
+    const path = '/case/imports/feudo/preview';
+    const { call, calls, limited } = setup();
+    const response = await call('POST', path, figures);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(feudoPreview);
+    expect(calls).toEqual([['previewFeudo', owner.accountId, figures]]);
+    expect(limited).toEqual(['case_write_account']);
+    const outside = await setup({ inCase: false }).call('POST', path, figures);
+    expect(outside.status).toBe(404);
+    const named = {
+      ...figures,
+      positions: figures.positions.map((line) => ({ ...line, institution: 'Banco Exemplo' })),
+    };
+    const refusedName = setup();
+    expect((await refusedName.call('POST', path, named)).status).toBe(400);
+    expect(refusedName.calls).toEqual([]);
+    for (const [options, status, code] of [
+      [{ confirmedAccount: false }, 403, 'account_unconfirmed'],
+      [{ allowed: false }, 429, 'rate_limited'],
+    ] as const) {
+      const refused = setup(options);
+      const answer = await refused.call('POST', path, figures);
+      expect(answer.status).toBe(status);
+      expect(await errorOf(answer)).toBe(code);
+      expect(refused.calls).toEqual([]);
     }
   });
 

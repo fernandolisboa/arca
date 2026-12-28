@@ -1200,7 +1200,7 @@ export const feudoLink = cases.table(
       'feudo_link_position_asset',
       sql`(${table.line} = 'position') = (${table.assetId} IS NOT NULL)`,
     ),
-    check('feudo_link_reference_length', sql`char_length(${table.reference}) BETWEEN 1 AND 200`),
+    check('feudo_link_reference_shape', sql`${table.reference} ~ '^[A-Za-z0-9._-]{1,64}$'`),
     jsonShape('feudo_link_imported_shape', table.imported, 'object', 512),
     pgPolicy('feudo_link_select_own', {
       for: 'select',

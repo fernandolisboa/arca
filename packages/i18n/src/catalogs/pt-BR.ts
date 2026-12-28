@@ -1194,7 +1194,6 @@ export const ptBR = {
     restart: 'Voltar ao relato',
     toQuestions: 'Ir para o questionário',
   },
-  /** The case read back in plain sentences, each opening its question (spec 0007, R5). */
   feudoImport: {
     title: 'Importar do Feudo',
     lead: 'Traga seus saldos e a média das suas rendas. Nada é salvo antes de você conferir.',
@@ -1208,7 +1207,8 @@ export const ptBR = {
     pick: {
       title: 'Escolha o arquivo',
       how: 'No Feudo, use “Baixar resumo para o Arca” e escolha aqui o arquivo baixado.',
-      label: 'Arquivo do Feudo',
+      label: 'Escolher o arquivo do Feudo',
+      unavailable: 'Este aparelho não consegue escolher arquivos.',
       privacy:
         'O arquivo é aberto aqui no seu aparelho. Os nomes de bancos e contas não são enviados nem guardados.',
       another: 'Escolher outro arquivo',
@@ -1244,7 +1244,7 @@ export const ptBR = {
       update: 'Atualiza o que você importou antes',
       unchanged: 'Igual à última importação',
       edited:
-        'Você mudou esta linha no caso. Ela fica como está, a não ser que você escolha outra coisa.',
+        'Esta linha mudou no caso desde a última importação. Ela fica como está, a não ser que você escolha outra coisa.',
       older: 'Este arquivo é mais antigo que o da última importação.',
       unsupported: 'O Arca não trabalha com esta moeda. A linha fica de fora.',
     },
@@ -1256,7 +1256,7 @@ export const ptBR = {
     addAsset: 'Adicionar como bem novo',
     updateAsset: 'Atualizar: {kind} de {value}, em {date}',
     addIncome: 'Adicionar como renda nova',
-    replaceIncome: 'Substituir: {kind}, {value} por mês, de {country}',
+    replaceIncome: 'Substituir: {kind}, {value} por mês ({country})',
     skip: 'Deixar de fora',
     share: 'Sua parte (%)',
     shareHint: 'Quanto deste saldo é seu, de 0 a 100.',
@@ -1265,8 +1265,8 @@ export const ptBR = {
     no: 'Não',
     unknown: 'Não sei',
     incomeKind: 'Tipo de renda',
-    active: 'De trabalho',
-    passive: 'Sem trabalhar',
+    active: 'Renda de trabalho',
+    passive: 'Renda passiva',
     monthly: 'Valor por mês (R$)',
     fileAverage: 'Média no arquivo: {value}',
     country: 'De que país vem',
@@ -1276,7 +1276,7 @@ export const ptBR = {
       incomes: 'Rendas por mês',
       none: 'Nada anotado.',
       asset: '{kind}: {value}, em {date}',
-      income: '{kind}: {value}, de {country}',
+      income: '{kind}: {value} ({country})',
     },
     summary: {
       title: 'Para salvar',
@@ -1294,8 +1294,9 @@ export const ptBR = {
       questions: 'Ver no questionário',
     },
     failure:
-      '{reason, select, case_invalid {O caso mudou desde a conferência. Escolha o arquivo de novo.} not_found {Isso não está mais disponível. Atualize a página.} case_limit {O caso chegou ao limite de bens ou rendas. Tire o que não usa e tente de novo.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
+      '{reason, select, case_invalid {O caso mudou desde a conferência. Escolha o arquivo de novo para ver como está agora.} not_found {Isso não está mais disponível. Atualize a página.} case_limit {O caso chegou ao limite de bens ou rendas, ou as partes de um bem passam de 100%. Confira e tente de novo.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
   },
+  /** The case read back in plain sentences, each opening its question (spec 0007, R5). */
   playback: {
     title: 'Resumo do caso',
     show: 'Ver o resumo do caso',

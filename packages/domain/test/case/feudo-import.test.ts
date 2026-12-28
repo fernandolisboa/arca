@@ -54,6 +54,14 @@ describe('reading a summary file', () => {
     expect(result).toEqual({ ok: false, reason });
   });
 
+  it('takes no account name or number where the opaque reference goes', () => {
+    const result = withSummary((summary) => {
+      const [first] = summary['positions'] as Record<string, unknown>[];
+      if (first !== undefined) first['reference'] = 'Banco Exemplo ag 0001 cc 12345-6';
+    });
+    expect(result).toEqual({ ok: false, reason: 'invalid' });
+  });
+
   it('takes a position without institution and name, as the connection sends it', () => {
     const result = withSummary((summary) => {
       for (const position of summary['positions'] as Record<string, unknown>[]) {
@@ -70,7 +78,10 @@ const asset = (
   id: string,
   amount: number,
   valuedAt: string,
-  { kind = 'investment', share = '1' }: { kind?: 'investment' | 'cash'; share?: string } = {},
+  {
+    kind = 'investment',
+    share = '1',
+  }: { kind?: 'investment' | 'cash' | 'real_estate'; share?: string } = {},
 ): HeldAsset => ({
   id,
   share,
@@ -127,12 +138,29 @@ describe('previewing positions', () => {
     ['leaves a value edited by hand', 150, '2026-11-01', 100, '2026-11-01', 'edited', 'skip'],
     ['leaves a date edited by hand', 100, '2026-11-02', 100, '2026-11-01', 'edited', 'skip'],
     ['ignores an older file', 100, '2026-12-20', 100, '2026-12-20', 'older', 'skip'],
+    [
+      'takes a balance another import already wrote',
+      4200000,
+      '2026-12-10',
+      100,
+      '2026-11-01',
+      'unchanged',
+      typed,
+    ],
   ])('%s', (_case, held, heldAt, imported, importedAt, status, target) => {
     const person = {
       assets: [asset(typed, held, heldAt, { share: '0.5' })],
       links: [positionLink(imported, importedAt)],
     };
     expect(firstPosition(person)).toMatchObject({ status, target, share: '0.5' });
+  });
+
+  it('leaves an asset turned into something an account is not', () => {
+    const person = {
+      assets: [asset(typed, 100, '2026-11-01', { kind: 'real_estate' })],
+      links: [positionLink(100, '2026-11-01')],
+    };
+    expect(firstPosition(person)).toMatchObject({ status: 'edited', target: 'skip' });
   });
 
   it('offers a removed line as new', () => {
@@ -160,10 +188,10 @@ const income = (amount: number, kind: 'active' | 'passive' = 'active') => ({
   monthly: brl(amount),
   sourceCountry: 'BR',
 });
-const salaryLink = (amount: number, adjusted = false): FeudoLink => ({
+const salaryLink = (amount: number, adjusted = false, month = '2026-11'): FeudoLink => ({
   line: 'income',
   reference: 'income.salary',
-  imported: income(amount),
+  imported: { ...income(amount), month },
   adjusted,
 });
 const firstIncome = (person: ImportingPerson) => previewFeudoImport(figures, person).incomes[0];
@@ -191,6 +219,22 @@ describe('previewing incomes', () => {
     ['leaves an amount adjusted on import', [income(100)], salaryLink(100, true), 'edited', 'skip'],
     ['leaves an amount edited by hand', [income(150)], salaryLink(100), 'edited', 'skip'],
     ['offers a removed one as new', [], salaryLink(100), 'new', 'new'],
+    ['leaves a kind edited by hand', [income(100, 'passive')], salaryLink(100), 'edited', 'skip'],
+    [
+      'leaves a country edited by hand',
+      [{ ...income(100), sourceCountry: 'PT' }],
+      salaryLink(100),
+      'edited',
+      'skip',
+    ],
+    [
+      'leaves a removed one out while another income could be it',
+      [income(5, 'passive')],
+      salaryLink(100),
+      'edited',
+      'skip',
+    ],
+    ['ignores an older file', [income(100)], salaryLink(100, false, '2026-12'), 'older', 'skip'],
   ])('%s', (_case, incomes, link, status, target) => {
     expect(firstIncome({ assets: [], incomes, links: [link] })).toMatchObject({ status, target });
   });
@@ -203,7 +247,9 @@ describe('previewing incomes', () => {
   });
 });
 
+const countries = new Set(['BR', 'PT']);
 const confirmation = (changes: Partial<FeudoConfirmation>): FeudoConfirmation => ({
+  revision: 'A'.repeat(43),
   figures,
   positions: [],
   incomes: [],
@@ -225,7 +271,7 @@ const takeSalary = (monthly: string, replaces?: string) => ({
         },
 });
 const planned = (changes: Partial<FeudoConfirmation>, person: ImportingPerson) => {
-  const result = planFeudoImport(confirmation(changes), person);
+  const result = planFeudoImport(confirmation(changes), person, countries);
   if (!result.ok) throw new Error(result.reason);
   return result.plan;
 };
@@ -256,7 +302,7 @@ describe('planning what to save', () => {
   it('updates a linked asset in place, keeping what the file does not say', () => {
     const held = asset(typed, 100, '2026-11-01', { kind: 'cash' });
     const plan = planned(
-      { positions: [{ reference: investment, target: typed, share: '1', liquid: null }] },
+      { positions: [{ reference: investment, target: typed, share: '1', liquid: false }] },
       { assets: [{ ...held, asset: { ...held.asset, liquid: false } }], links: [] },
     );
     expect(plan.assets).toEqual([
@@ -268,11 +314,25 @@ describe('planning what to save', () => {
     ]);
   });
 
+  it('clears a liquidity the person says they do not know', () => {
+    const held = asset(typed, 100, '2026-11-01', { kind: 'cash' });
+    const plan = planned(
+      { positions: [{ reference: investment, target: typed, share: '1', liquid: null }] },
+      { assets: [{ ...held, asset: { ...held.asset, liquid: true } }], links: [] },
+    );
+    expect(plan.assets[0]?.asset).not.toHaveProperty('liquid');
+  });
+
   it('remembers an amount the person adjusted', () => {
     const plan = planned({ incomes: [takeSalary('4600')] }, nothing);
     expect(plan.incomes).toEqual([income(460000)]);
     expect(plan.incomeLinks).toEqual([
-      { line: 'income', reference: 'income.salary', imported: income(460000), adjusted: true },
+      {
+        line: 'income',
+        reference: 'income.salary',
+        imported: { ...income(460000), month: '2026-11' },
+        adjusted: true,
+      },
     ]);
   });
 
@@ -295,6 +355,7 @@ describe('planning what to save', () => {
       planFeudoImport(
         confirmation({ positions: [{ ...line, share: '1', liquid: null }] }),
         nothing,
+        countries,
       ),
     ).toEqual({ ok: false, reason: 'case_invalid' });
   });
@@ -310,6 +371,7 @@ describe('planning what to save', () => {
           ],
         }),
         { assets: [asset(typed, 1, '2026-01-01')], links: [] },
+        countries,
       ),
     ).toEqual({ ok: false, reason: 'case_invalid' });
   });
@@ -321,17 +383,26 @@ describe('planning what to save', () => {
           incomes: [takeSalary('9200', '2')],
         }),
         { assets: [], incomes: [income(100)], links: [] },
+        countries,
       ),
     ).toEqual({ ok: false, reason: 'case_invalid' });
   });
 
+  it('refuses a source country the dataset does not have', () => {
+    const line = { ...takeSalary('9200'), sourceCountry: 'ZZ' };
+    expect(planFeudoImport(confirmation({ incomes: [line] }), nothing, countries)).toEqual({
+      ok: false,
+      reason: 'case_invalid',
+    });
+  });
+
   it('refuses more incomes than a person holds', () => {
     expect(
-      planFeudoImport(confirmation({ incomes: [takeSalary('9200')] }), {
-        assets: [],
-        incomes: Array.from({ length: 20 }, () => income(1)),
-        links: [],
-      }),
+      planFeudoImport(
+        confirmation({ incomes: [takeSalary('9200')] }),
+        { assets: [], incomes: Array.from({ length: 20 }, () => income(1)), links: [] },
+        countries,
+      ),
     ).toEqual({ ok: false, reason: 'case_limit' });
   });
 });

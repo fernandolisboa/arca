@@ -9,10 +9,17 @@ import {
   type FeudoPosition,
   feudoFiguresSchema,
   feudoIncomeCategories,
+  maxFeudoPositions,
 } from './feudo-summary.js';
 import { type HeldAsset, storedMoney } from './questions.js';
 import { unitsMoneySchema } from './shown-result.js';
-import { type assetKinds, countryCodeSchema, incomeKinds, incomeSchema } from './snapshot.js';
+import {
+  assetKinds,
+  countryCodeSchema,
+  incomeKinds,
+  incomeSchema,
+  maxIncomes,
+} from './snapshot.js';
 import { storedOwnerShareSchema } from './storage.js';
 
 /*
@@ -33,6 +40,12 @@ export const importedBalanceSchema = z.strictObject({
 });
 export type ImportedBalance = z.infer<typeof importedBalanceSchema>;
 
+/** An income as it was saved, with the newest month of the file it came from. */
+export const importedIncomeSchema = incomeSchema.extend({
+  month: z.string().regex(/^[0-9]{4}-[0-9]{2}$/),
+});
+export type ImportedIncome = z.infer<typeof importedIncomeSchema>;
+
 export type FeudoLink =
   | {
       readonly line: 'position';
@@ -43,7 +56,7 @@ export type FeudoLink =
   | {
       readonly line: 'income';
       readonly reference: FeudoIncomeCategory;
-      readonly imported: Income;
+      readonly imported: ImportedIncome;
       /** The person saved another amount than the file's, so a later file never replaces it. */
       readonly adjusted: boolean;
     };
@@ -73,7 +86,7 @@ export const feudoLineStatuses = [
   'new',
   'update',
   'unchanged',
-  /** The person changed the saved line since the last import. */
+  /** The saved line changed in the case since the last import. */
   'edited',
   /** The file is older than what was last imported. */
   'older',
@@ -120,10 +133,11 @@ export const feudoPreviewSchema = z.object({
   assets: z.array(
     z.object({
       id: z.uuid(),
-      kind: z.string(),
+      kind: z.enum(assetKinds),
       value: unitsMoneySchema,
       valuedAt: calendarDateSchema,
       share: storedOwnerShareSchema,
+      liquid: z.boolean().nullable(),
     }),
   ),
   currentIncomes: z.array(
@@ -138,6 +152,8 @@ export type FeudoPreview = z.infer<typeof feudoPreviewSchema>;
 
 /** The lines the person confirmed, with the file's figures; a line left out is not listed. */
 export const feudoConfirmationSchema = z.strictObject({
+  /** The revision the preview answered, so a save never applies to finances it did not show. */
+  revision: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   figures: feudoFiguresSchema,
   positions: z
     .array(
@@ -145,11 +161,11 @@ export const feudoConfirmationSchema = z.strictObject({
         reference: z.string(),
         target: z.union([z.literal('new'), z.uuid()]),
         share: storedOwnerShareSchema,
-        /** Null leaves it as it is. */
+        /** Null is "not known". */
         liquid: z.boolean().nullable(),
       }),
     )
-    .max(100),
+    .max(maxFeudoPositions),
   incomes: z
     .array(
       z.strictObject({
@@ -199,6 +215,8 @@ const balanceOf = (
 const holds = (held: HeldAsset, balance: ImportedBalance) =>
   sameMoney(held.asset.value, balance.value) && held.asset.valuedAt === balance.valuedAt;
 
+const newestMonth = (months: readonly string[]) => [...months].sort().at(-1) ?? '';
+
 const positionLinks = (links: readonly FeudoLink[]) =>
   new Map(links.flatMap((link) => (link.line === 'position' ? [[link.reference, link]] : [])));
 
@@ -211,10 +229,7 @@ function previewPositions(figures: FeudoFigures, person: ImportingPerson) {
   const linked = new Set(
     [...links.values()].flatMap(({ assetId }) => (held.has(assetId) ? [assetId] : [])),
   );
-  const lastMonth = figures.incomes
-    .flatMap(({ months }) => months)
-    .sort()
-    .at(-1);
+  const lastMonth = newestMonth(figures.incomes.flatMap(({ months }) => months));
   return figures.positions.map((position): FeudoPreview['positions'][number] => {
     const { reference, currency, joint, kind, readOn } = position;
     const base = {
@@ -222,7 +237,7 @@ function previewPositions(figures: FeudoFigures, person: ImportingPerson) {
       balance: supported(currency) ? units({ amount: position.balanceMinor, currency }) : null,
       share: joint ? null : '1',
       liquid: null,
-      stale: lastMonth !== undefined && readOn.slice(0, 7) < lastMonth,
+      stale: readOn.slice(0, 7) < lastMonth,
     };
     if (!supported(currency)) return { ...base, status: 'unsupported', target: 'skip' };
     const link = links.get(reference);
@@ -239,10 +254,17 @@ function previewPositions(figures: FeudoFigures, person: ImportingPerson) {
       return { ...base, status: 'new', target };
     }
     const kept = { ...base, share: asset.share, liquid: asset.asset.liquid ?? null };
+    // Turned into something an account is not, such as real estate.
+    if (!linkableKinds.includes(asset.asset.kind)) {
+      return { ...kept, status: 'edited', target: 'skip' };
+    }
+    // The case already says what the file says, whoever wrote it, as a co-owner's import may have.
+    if (holds(asset, balanceOf({ ...position, currency }))) {
+      return { ...kept, status: 'unchanged', target: link.assetId };
+    }
     if (!holds(asset, link.imported)) return { ...kept, status: 'edited', target: 'skip' };
     if (readOn < link.imported.valuedAt) return { ...kept, status: 'older', target: 'skip' };
-    const status = holds(asset, balanceOf({ ...position, currency })) ? 'unchanged' : 'update';
-    return { ...kept, status, target: link.assetId };
+    return { ...kept, status: 'update', target: link.assetId };
   });
 }
 
@@ -276,20 +298,26 @@ function previewIncomes(figures: FeudoFigures, person: ImportingPerson) {
     const base = { category, kind, sourceCountry, average, monthly: average };
     const at = untouched.get(category);
     if (link !== undefined && at !== undefined) {
+      if (newestMonth(income.months) < link.imported.month) {
+        return { ...base, status: 'older', target: 'skip' };
+      }
       if (link.adjusted) {
         return { ...base, status: 'edited', target: 'skip', monthly: units(link.imported.monthly) };
       }
       const status = sameMoney(link.imported.monthly, file) ? 'unchanged' : 'update';
       return { ...base, status, target: at };
     }
-    const similar = current.some(
-      (other, index) =>
-        !taken.has(index) &&
-        (kind === null || other.kind === kind) &&
-        other.sourceCountry === sourceCountry,
+    const unclaimed = current.filter((_, index) => !taken.has(index));
+    if (link !== undefined) {
+      // Incomes have no IDs, so a linked one that is gone was removed only if no other income could
+      // be it after an edit, whatever the edit changed.
+      return unclaimed.length > 0
+        ? { ...base, status: 'edited', target: 'skip' }
+        : { ...base, status: 'new', target: 'new' };
+    }
+    const similar = unclaimed.some(
+      (other) => (kind === null || other.kind === kind) && other.sourceCountry === sourceCountry,
     );
-    // A linked income that is gone was changed when one like it remains, and removed otherwise.
-    if (link !== undefined && similar) return { ...base, status: 'edited', target: 'skip' };
     return { ...base, status: 'new', target: similar ? null : 'new' };
   });
 }
@@ -309,6 +337,7 @@ export function previewFeudoImport(figures: FeudoFigures, person: ImportingPerso
               value: units(asset.value),
               valuedAt: asset.valuedAt,
               share,
+              liquid: asset.liquid ?? null,
             },
           ],
     ),
@@ -337,11 +366,16 @@ export interface FeudoImportPlan {
   readonly incomeLinks: readonly Extract<FeudoLink, { line: 'income' }>[];
 }
 
+/** A position's asset with what the person says of its liquidity, "not known" included. */
+function withLiquidity<Asset extends HeldAsset['asset']>(asset: Asset, liquid: boolean | null) {
+  const next = { ...asset };
+  delete next.liquid;
+  return liquid === null ? next : { ...next, liquid };
+}
+
 export type PlannedImport =
   | { readonly ok: true; readonly plan: FeudoImportPlan }
   | { readonly ok: false; readonly reason: 'case_invalid' | 'case_limit' };
-
-const maxIncomes = 20;
 
 /**
  * The assets and incomes the confirmed lines give; `case_invalid` when a line names what the file
@@ -350,6 +384,7 @@ const maxIncomes = 20;
 export function planFeudoImport(
   confirmation: FeudoConfirmation,
   person: ImportingPerson,
+  countries: ReadonlySet<string>,
 ): PlannedImport {
   const invalid = { ok: false, reason: 'case_invalid' } as const;
   const positions = new Map(
@@ -369,9 +404,8 @@ export function planFeudoImport(
     const { currency } = position;
     if (!supported(currency)) return invalid;
     const imported = balanceOf({ ...position, currency });
-    const liquidity = liquid === null ? {} : { liquid };
     if (target === 'new') {
-      added.push({ share, asset: { kind: position.kind, ...imported, ...liquidity } });
+      added.push({ share, asset: withLiquidity({ kind: position.kind, ...imported }, liquid) });
       positionWrites.push({ reference, imported });
       continue;
     }
@@ -380,7 +414,8 @@ export function planFeudoImport(
       return invalid;
     }
     updated.add(target);
-    assets.set(target, { id: target, share, asset: { ...held.asset, ...imported, ...liquidity } });
+    const asset = withLiquidity({ ...held.asset, ...imported }, liquid);
+    assets.set(target, { id: target, share, asset });
     positionWrites.push({ reference, assetId: target, imported });
   }
 
@@ -391,7 +426,9 @@ export function planFeudoImport(
   const categories = new Set<string>();
   for (const { category, kind, monthly, sourceCountry, replaces } of confirmation.incomes) {
     const file = figures.get(category);
-    if (file === undefined || categories.has(category)) return invalid;
+    if (file === undefined || categories.has(category) || !countries.has(sourceCountry)) {
+      return invalid;
+    }
     categories.add(category);
     const parsed = incomeSchema.safeParse({
       kind,
@@ -415,7 +452,7 @@ export function planFeudoImport(
     incomeWrites.push({
       line: 'income',
       reference: category,
-      imported: income,
+      imported: { ...income, month: newestMonth(file.months) },
       adjusted: income.monthly.amount !== file.monthlyAverageMinor,
     });
   }

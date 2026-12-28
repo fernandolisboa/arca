@@ -99,6 +99,7 @@ export type {
   CaseQuestions,
   FeudoConfirmation,
   FeudoLineStatus,
+  FeudoImportPreview,
   FeudoPreview,
   FeudoSummary,
   CaseRelationship,

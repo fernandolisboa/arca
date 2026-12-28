@@ -27,8 +27,11 @@ export const maxFeudoPositions = 200;
 export const maxFeudoFileBytes = 256 * 1024;
 
 const position = z.strictObject({
-  /** Feudo's opaque account ID: it tells a later file's line apart, and names nothing. */
-  reference: z.string().min(1).max(200),
+  /**
+   * Feudo's opaque account ID: it tells a later file's line apart. It is sent and stored, so it is
+   * held to an ID's characters and no name or note fits in it.
+   */
+  reference: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
   kind: z.enum(['cash', 'investment']),
   balanceMinor: z.int().min(0),
   currency: z.string().regex(/^[A-Z]{3}$/),
@@ -69,7 +72,6 @@ export const feudoFiguresSchema = z.strictObject({
 });
 export type FeudoFigures = z.infer<typeof feudoFiguresSchema>;
 export type FeudoPosition = FeudoFigures['positions'][number];
-export type FeudoIncome = FeudoFigures['incomes'][number];
 
 export const feudoSummarySchema = z.strictObject({
   format: z.literal(feudoSummaryFormat),

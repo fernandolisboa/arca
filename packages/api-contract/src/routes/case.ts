@@ -415,7 +415,11 @@ export const withdrawAnswerProposal = write(
 );
 
 export const PreviewFeudoImportRequest = feudoFiguresSchema;
-export const FeudoImportPreview = z.object({ preview: feudoPreviewSchema });
+export const FeudoImportPreview = z.object({
+  preview: feudoPreviewSchema,
+  /** A digest of what the lines were matched against, which the save must name. */
+  revision: z.string(),
+});
 export type FeudoImportPreview = z.infer<typeof FeudoImportPreview>;
 export const previewFeudoImport = {
   method: 'post',
@@ -429,7 +433,7 @@ export const previewFeudoImport = {
 export const importFeudoSummary = write(
   '/case/imports/feudo',
   'importFeudoSummary',
-  "Saves the confirmed lines of a Feudo summary on the viewer's own person, as assets and incomes, and links each to its line; never sets that the assets are recorded in full; 409 case_invalid when a line names what the file or the case no longer holds, 409 case_limit as for assets and past 20 incomes",
+  "Saves the confirmed lines of a Feudo summary on the viewer's own person, as assets and incomes, and links each to its line; never sets that the assets are recorded in full; 409 case_invalid when the finances changed since the preview or a line names what the file does not hold, 409 case_limit as for assets and past the most incomes a person holds",
   feudoConfirmationSchema,
 );
 

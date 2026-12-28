@@ -8,6 +8,13 @@ import { amountText, amountValue, percentFromShare, shareFromPercent } from '../
 
 export type Confirmation = RouteBody<typeof routes.importFeudoSummary>;
 
+// A line's target when it is not an asset or an income of the case; empty while not chosen.
+export const addNew = 'new';
+export const leaveOut = 'skip';
+
+/** Whether the line's choice saves it. */
+export const isChosen = (target: string) => target !== leaveOut && target !== '';
+
 export interface PositionChoice {
   /** An asset's ID, `new`, `skip`, or empty while the person has not chosen. */
   readonly target: string;
@@ -53,7 +60,10 @@ export const initialChoices = (preview: FeudoPreview): Choices => ({
   ),
 });
 
-/** A position pointed somewhere else takes that asset's share, or the file line's own default. */
+/**
+ * A position pointed somewhere else takes that asset's share and liquidity, or the file line's own
+ * default share.
+ */
 export function retargetPosition(
   choice: PositionChoice,
   target: string,
@@ -61,7 +71,9 @@ export function retargetPosition(
   joint: boolean,
 ): PositionChoice {
   const asset = preview.assets.find(({ id }) => id === target);
-  if (asset !== undefined) return { ...choice, target, share: percent(asset.share) };
+  if (asset !== undefined) {
+    return { target, share: percent(asset.share), liquid: liquidity(asset.liquid) };
+  }
   return { ...choice, target, share: joint ? '' : '100' };
 }
 
@@ -70,46 +82,56 @@ export function tally(choices: Choices) {
     ({ target }) => target,
   );
   return {
-    chosen: targets.filter((target) => target !== 'skip' && target !== '').length,
+    chosen: targets.filter(isChosen).length,
     undecided: targets.filter((target) => target === '').length,
   };
 }
 
-/** The confirmed lines, with the file's figures; a line left out or undecided is not listed. */
+/** The confirmed lines, with their figures alone; a line left out or undecided is not sent. */
 export function confirmationOf(
   figures: Confirmation['figures'],
-  preview: FeudoPreview,
+  { preview, revision }: { readonly preview: FeudoPreview; readonly revision: string },
   choices: Choices,
 ): Confirmation {
+  const positions = [...choices.positions].flatMap(([reference, { target, share, liquid }]) =>
+    isChosen(target)
+      ? [
+          {
+            reference,
+            target,
+            share: shareFromPercent(share) ?? share,
+            liquid: liquid === 'unknown' ? null : liquid === 'yes',
+          },
+        ]
+      : [],
+  );
+  const incomes = preview.incomes.flatMap(({ category }) => {
+    const choice = choices.incomes.get(category);
+    if (choice === undefined || !isChosen(choice.target)) return [];
+    const replaced =
+      choice.target === addNew ? undefined : preview.currentIncomes[Number(choice.target)];
+    return [
+      {
+        category,
+        kind: choice.kind as 'active' | 'passive',
+        monthly: amountValue(choice.monthly),
+        sourceCountry: choice.sourceCountry,
+        replaces: replaced ?? null,
+      },
+    ];
+  });
   return {
-    figures,
-    positions: [...choices.positions].flatMap(([reference, { target, share, liquid }]) =>
-      target === 'skip' || target === ''
-        ? []
-        : [
-            {
-              reference,
-              target,
-              share: shareFromPercent(share) ?? share,
-              liquid: liquid === 'unknown' ? null : liquid === 'yes',
-            },
-          ],
-    ),
-    incomes: preview.incomes.flatMap(({ category }) => {
-      const choice = choices.incomes.get(category);
-      if (choice === undefined || choice.target === 'skip' || choice.target === '') return [];
-      const replaced =
-        choice.target === 'new' ? undefined : preview.currentIncomes[Number(choice.target)];
-      return [
-        {
-          category,
-          kind: choice.kind as 'active' | 'passive',
-          monthly: amountValue(choice.monthly),
-          sourceCountry: choice.sourceCountry,
-          replaces: replaced ?? null,
-        },
-      ];
-    }),
+    revision,
+    figures: {
+      positions: figures.positions.filter(({ reference }) =>
+        positions.some((line) => line.reference === reference),
+      ),
+      incomes: figures.incomes.filter(({ category }) =>
+        incomes.some((line) => line.category === category),
+      ),
+    },
+    positions,
+    incomes,
   };
 }
 

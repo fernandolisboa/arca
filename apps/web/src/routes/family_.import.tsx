@@ -4,10 +4,10 @@ import {
   maxFeudoFileBytes,
   readFeudoSummary,
   routes,
-  type FeudoPreview,
+  type FeudoImportPreview,
   type FeudoSummary,
 } from '@arca/api-contract/client';
-import { Button, buttonClass, cardClass, fieldControlClass } from '@arca/ui';
+import { Button, buttonClass, cardClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useId, useState, type SubmitEvent } from 'react';
@@ -25,7 +25,7 @@ import { confirmationOf, initialChoices, tally, type Choices } from '../finance-
 import { Review } from '../finance-import/review.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { Page } from '../page.js';
-import { passkeys } from '../platform.js';
+import { filePicking, passkeys } from '../platform.js';
 import { reach } from '../requests.js';
 
 export const Route = createFileRoute('/family_/import')({ component: FeudoImport });
@@ -99,17 +99,13 @@ function FeudoImport() {
 
 const noChoices: Choices = { positions: new Map(), incomes: new Map() };
 
-interface Opened {
-  readonly summary: FeudoSummary;
-  readonly preview: FeudoPreview;
-}
+type Opened = FeudoImportPreview & { readonly summary: FeudoSummary };
 
 type Refusal = 'not_summary' | 'unsupported_version' | 'invalid';
 
 function Importing({ countries }: { readonly countries: readonly string[] }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const fileId = useId();
   const formId = useId();
   const [opened, setOpened] = useState<Opened>();
   const [choices, setChoices] = useState<Choices>(noChoices);
@@ -134,11 +130,9 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
         setRefusal(read.reason);
         return;
       }
-      const { preview } = await reach(
-        api.call(routes.previewFeudoImport, feudoFigures(read.summary)),
-      );
-      setOpened({ summary: read.summary, preview });
-      setChoices(initialChoices(preview));
+      const matched = await reach(api.call(routes.previewFeudoImport, feudoFigures(read.summary)));
+      setOpened({ summary: read.summary, ...matched });
+      setChoices(initialChoices(matched.preview));
     } catch (error) {
       setFailure(caseFailure(error));
     } finally {
@@ -146,12 +140,12 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
     }
   };
 
-  const save = async (event: SubmitEvent<HTMLFormElement>, { summary, preview }: Opened) => {
+  const save = async (event: SubmitEvent<HTMLFormElement>, { summary, ...matched }: Opened) => {
     event.preventDefault();
     setFailure(undefined);
     setPending('saving');
     try {
-      const confirmation = confirmationOf(feudoFigures(summary), preview, choices);
+      const confirmation = confirmationOf(feudoFigures(summary), matched, choices);
       const updated = await writeCase(passkeys, routes.importFeudoSummary, confirmation);
       queryClient.setQueryData(caseQuery.queryKey, { case: updated });
       await Promise.all(
@@ -168,26 +162,29 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
     }
   };
 
-  const picker = (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={fileId} className="font-medium">
-        {opened === undefined ? t('feudoImport.pick.label') : t('feudoImport.pick.another')}
-      </label>
-      <input
-        id={fileId}
-        type="file"
-        accept=".json,application/json"
-        className={`${fieldControlClass} py-2`}
+  const pick = async () => {
+    try {
+      const [file] = (await filePicking?.pick({ accept: ['.json', 'application/json'] })) ?? [];
+      if (file !== undefined) await open(file);
+    } catch {
+      setRefusal('invalid');
+    }
+  };
+  const picker =
+    filePicking === undefined ? (
+      <p>{t('feudoImport.pick.unavailable')}</p>
+    ) : (
+      <Button
+        type="button"
+        variant={opened === undefined ? 'primary' : 'secondary'}
         disabled={pending !== undefined}
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          // Cleared, so choosing the same file again reads it again.
-          event.currentTarget.value = '';
-          if (file !== undefined) void open(file);
+        onClick={() => {
+          void pick();
         }}
-      />
-    </div>
-  );
+      >
+        {opened === undefined ? t('feudoImport.pick.label') : t('feudoImport.pick.another')}
+      </Button>
+    );
   const problem = (
     <p role="alert" className={(refusal ?? failure) ? 'text-danger-ink' : 'sr-only'}>
       {refusal !== undefined
@@ -217,13 +214,11 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
         )}
         <section className={`${cardClass} flex flex-col gap-4 p-4`}>
           <h3 className="font-display text-lead">{t('feudoImport.pick.title')}</h3>
-          <div className="grid gap-4 lg:grid-cols-2 lg:items-end">
-            <div className="flex flex-col gap-2">
-              <p>{t('feudoImport.pick.how')}</p>
-              <p className="text-small text-muted">{t('feudoImport.pick.privacy')}</p>
-            </div>
-            {picker}
+          <div className="flex flex-col gap-2">
+            <p>{t('feudoImport.pick.how')}</p>
+            <p className="text-small text-muted">{t('feudoImport.pick.privacy')}</p>
           </div>
+          <div className="self-start">{picker}</div>
           {pending === 'reading' && <p role="status">{t('feudoImport.pick.reading')}</p>}
           {problem}
         </section>

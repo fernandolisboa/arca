@@ -7,6 +7,7 @@ import {
   coupleEdgeSchema,
   distinct,
   incomeSchema,
+  maxIncomes,
   maxWorkPeriods,
   parentEdgeSchema,
   periodInOrder,
@@ -69,7 +70,7 @@ export const storedProfileSchema = z.strictObject({
 
 export const storedFinancesSchema = z.strictObject({
   /** Absent when unknown; `[]` when the person has none. */
-  incomes: z.array(incomeSchema).max(20).optional(),
+  incomes: z.array(incomeSchema).max(maxIncomes).optional(),
   assetsRecordedInFull: z.boolean(),
 });
 

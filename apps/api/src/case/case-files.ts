@@ -95,7 +95,7 @@ import { type CaseEvaluationsView, caseEvaluations } from './evaluations.js';
 import { type RouteDocumentsView, type SeenMark, caseRouteDocuments } from './route-documents.js';
 import { caseRecognitionHolders } from './recognition.js';
 import { casePlayback } from './playback.js';
-import { readFeudoLinks, saveFeudoLinks } from './feudo-links.js';
+import { importRevision, readFeudoLinks, saveFeudoLinks } from './feudo-links.js';
 import { deleteBrief, readBrief, saveBrief } from './brief.js';
 import {
   type FamilyPlanView,
@@ -248,10 +248,13 @@ export interface CaseFiles {
    * The lines of a Feudo summary matched against the viewer's own finances, saving nothing
    * (ADR-0048); null outside a case.
    */
-  readonly previewFeudo: (accountId: string, figures: FeudoFigures) => Promise<FeudoPreview | null>;
+  readonly previewFeudo: (
+    accountId: string,
+    figures: FeudoFigures,
+  ) => Promise<{ readonly preview: FeudoPreview; readonly revision: string } | null>;
   /**
-   * Saves the confirmed lines on the viewer's own person; `case_invalid` when a line names what
-   * the file or the case no longer holds.
+   * Saves the confirmed lines on the viewer's own person; `case_invalid` when the finances changed
+   * since the preview or a line names what the file does not hold.
    */
   readonly importFeudo: (
     accountId: string,
@@ -797,14 +800,20 @@ export function createCaseFiles({
     return (await saveState(tx, rows, personId, applied.state, saved)).events;
   };
 
+  const personOf = (rows: CaseRows, accountId: string) =>
+    rows.people.find((row) => row.accountId === accountId);
+
   const ownPerson = (rows: CaseRows, accountId: string) => {
-    const person = rows.people.find((row) => row.accountId === accountId);
+    const person = personOf(rows, accountId);
     if (person === undefined) throw new Refused('not_found');
     return person;
   };
 
-  /** What a Feudo summary is matched against: the person's finances as they count. */
-  const importing = async (tx: Transaction, rows: CaseRows, personId: string) => {
+  /**
+   * What a Feudo summary is matched against: the person's finances as stored, so a save never takes
+   * another member's answer for them as their own (ADR-0045).
+   */
+  const financesToMatch = async (tx: Transaction, rows: CaseRows, personId: string) => {
     const { assets, finances } = questionState(rows, personId);
     return {
       assets,
@@ -1258,20 +1267,19 @@ export function createCaseFiles({
 
     previewFeudo: (accountId, figures) =>
       withIdentity(db(), { accountId }, async (tx) => {
-        const rows = await readEffective(tx, accountId);
-        if (rows === undefined) return null;
-        const person = rows.people.find((row) => row.accountId === accountId);
-        return person === undefined
-          ? null
-          : previewFeudoImport(figures, await importing(tx, rows, person.id));
+        const rows = await readCase(tx, accountId);
+        const person = rows === undefined ? undefined : personOf(rows, accountId);
+        if (rows === undefined || person === undefined) return null;
+        const matched = await financesToMatch(tx, rows, person.id);
+        return { preview: previewFeudoImport(figures, matched), revision: importRevision(matched) };
       }),
 
     importFeudo: (accountId, confirmation) =>
       write(accountId, async (tx, rows) => {
         const { id: personId } = ownPerson(rows, accountId);
-        const effective = await readEffective(tx, accountId, rows.caseId);
-        if (effective === undefined) throw new Refused('not_found');
-        const planned = planFeudoImport(confirmation, await importing(tx, effective, personId));
+        const matched = await financesToMatch(tx, rows, personId);
+        if (importRevision(matched) !== confirmation.revision) throw new Refused('case_invalid');
+        const planned = planFeudoImport(confirmation, matched, known.countries);
         if (!planned.ok) throw new Refused(planned.reason);
         const { plan } = planned;
         const questionIds: QuestionId[] = [];
