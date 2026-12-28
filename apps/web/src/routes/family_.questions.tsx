@@ -334,6 +334,14 @@ function Answering({
           {t('questions.forOther', { name: names.get(person.personId) ?? '' })}
         </p>
       )}
+      {current.id === 'finances' && person.personId === view.me && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-control border border-line bg-soft px-4 py-3">
+          {t('feudoImport.offer')}
+          <Link to="/family/import" className={textLinkClass}>
+            {t('feudoImport.open')}
+          </Link>
+        </p>
+      )}
       <StepForm
         key={`${person.personId}:${current.id}:${String(revision)}`}
         name={names.get(person.personId) ?? ''}

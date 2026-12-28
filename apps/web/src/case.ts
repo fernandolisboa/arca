@@ -25,6 +25,7 @@ type CaseRoute =
   | typeof routes.handOverCasePerson
   | typeof routes.addCaseMember
   | typeof routes.answerCaseQuestions
+  | typeof routes.importFeudoSummary
   | typeof routes.acceptAnswerProposal
   | typeof routes.declineAnswerProposal
   | typeof routes.withdrawAnswerProposal;

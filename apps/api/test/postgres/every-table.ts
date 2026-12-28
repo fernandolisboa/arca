@@ -277,6 +277,21 @@ export async function seeded(testDatabase: AuthTestDatabase): Promise<Seeded> {
        VALUES ($1, $2, '{"weights": {"climate": 4}, "ratings": {}, "ownCriteria": [], "hidden": []}')`,
       [accountId, caseId],
     );
+    // The sharer's own link stays out of the account's export.
+    await insert(
+      `INSERT INTO cases.feudo_link (case_id, person_id, line, reference, imported)
+       VALUES ($1, $2, 'income', 'income.salary', $4), ($1, $3, 'income', 'income.yields', $4)`,
+      [
+        caseId,
+        selfId,
+        sharerPersonId,
+        JSON.stringify({
+          kind: 'active',
+          monthly: { amount: 1000, currency: 'BRL' },
+          sourceCountry: 'BR',
+        }),
+      ],
+    );
     await insert(
       `INSERT INTO cases.family_brief (account_id, case_id, text) VALUES ($1, $2, 'Queremos abrir um negócio.')`,
       [accountId, caseId],

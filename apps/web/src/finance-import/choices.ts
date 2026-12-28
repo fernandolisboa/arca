@@ -1,0 +1,132 @@
+import type { FeudoPreview, FeudoSummary, RouteBody, routes } from '@arca/api-contract/client';
+import { amountText, amountValue, percentFromShare, shareFromPercent } from '../questions/entry.js';
+
+/*
+ * What the person chooses for each line of a Feudo summary, as the screen's fields hold it, and
+ * the confirmation those choices send. The API matches and checks everything again.
+ */
+
+export type Confirmation = RouteBody<typeof routes.importFeudoSummary>;
+
+export interface PositionChoice {
+  /** An asset's ID, `new`, `skip`, or empty while the person has not chosen. */
+  readonly target: string;
+  /** A percentage as typed. */
+  readonly share: string;
+  readonly liquid: 'yes' | 'no' | 'unknown';
+}
+
+export interface IncomeChoice {
+  /** The place of the case's income to replace, `new`, `skip`, or empty. */
+  readonly target: string;
+  readonly kind: string;
+  /** Reais as typed. */
+  readonly monthly: string;
+  readonly sourceCountry: string;
+}
+
+export interface Choices {
+  readonly positions: ReadonlyMap<string, PositionChoice>;
+  readonly incomes: ReadonlyMap<string, IncomeChoice>;
+}
+
+const liquidity = (value: boolean | null) => (value === null ? 'unknown' : value ? 'yes' : 'no');
+const percent = (share: string | null) => (share === null ? '' : percentFromShare(share));
+
+export const initialChoices = (preview: FeudoPreview): Choices => ({
+  positions: new Map(
+    preview.positions.map(({ reference, target, share, liquid }) => [
+      reference,
+      { target: target ?? '', share: percent(share), liquid: liquidity(liquid) },
+    ]),
+  ),
+  incomes: new Map(
+    preview.incomes.map(({ category, target, kind, monthly, sourceCountry }) => [
+      category,
+      {
+        target: target === null ? '' : String(target),
+        kind: kind ?? '',
+        monthly: amountText(monthly.amount),
+        sourceCountry,
+      },
+    ]),
+  ),
+});
+
+/** A position pointed somewhere else takes that asset's share, or the file line's own default. */
+export function retargetPosition(
+  choice: PositionChoice,
+  target: string,
+  preview: FeudoPreview,
+  joint: boolean,
+): PositionChoice {
+  const asset = preview.assets.find(({ id }) => id === target);
+  if (asset !== undefined) return { ...choice, target, share: percent(asset.share) };
+  return { ...choice, target, share: joint ? '' : '100' };
+}
+
+export function tally(choices: Choices) {
+  const targets = [...choices.positions.values(), ...choices.incomes.values()].map(
+    ({ target }) => target,
+  );
+  return {
+    chosen: targets.filter((target) => target !== 'skip' && target !== '').length,
+    undecided: targets.filter((target) => target === '').length,
+  };
+}
+
+/** The confirmed lines, with the file's figures; a line left out or undecided is not listed. */
+export function confirmationOf(
+  figures: Confirmation['figures'],
+  preview: FeudoPreview,
+  choices: Choices,
+): Confirmation {
+  return {
+    figures,
+    positions: [...choices.positions].flatMap(([reference, { target, share, liquid }]) =>
+      target === 'skip' || target === ''
+        ? []
+        : [
+            {
+              reference,
+              target,
+              share: shareFromPercent(share) ?? share,
+              liquid: liquid === 'unknown' ? null : liquid === 'yes',
+            },
+          ],
+    ),
+    incomes: preview.incomes.flatMap(({ category }) => {
+      const choice = choices.incomes.get(category);
+      if (choice === undefined || choice.target === 'skip' || choice.target === '') return [];
+      const replaced =
+        choice.target === 'new' ? undefined : preview.currentIncomes[Number(choice.target)];
+      return [
+        {
+          category,
+          kind: choice.kind as 'active' | 'passive',
+          monthly: amountValue(choice.monthly),
+          sourceCountry: choice.sourceCountry,
+          replaces: replaced ?? null,
+        },
+      ];
+    }),
+  };
+}
+
+type Position = FeudoSummary['positions'][number];
+
+/**
+ * A position's name as the file gives it; without one, its number among the unnamed positions, for
+ * a generic label such as "Conta 1".
+ */
+export function positionNames(
+  positions: readonly Position[],
+): ReadonlyMap<string, string | number> {
+  let unnamed = 0;
+  return new Map(
+    positions.map(({ reference, institution, name }) => {
+      const parts = [institution, name].filter((part) => part !== null && part !== '');
+      return [reference, parts.length > 0 ? parts.join(' · ') : ++unnamed];
+    }),
+  );
+}

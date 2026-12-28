@@ -31,6 +31,9 @@ import {
   type ComparisonPreferences,
   type DecisionStates,
   type DocumentGuideEntry,
+  type FeudoConfirmation,
+  type FeudoFigures,
+  type FeudoPreview,
   type HeldAsset,
   type KnownCodes,
   type RatingSuggestions,
@@ -39,6 +42,9 @@ import {
   type StoredFinances,
   type StoredProfile,
   applyAnswers,
+  planFeudoImport,
+  previewFeudoImport,
+  type QuestionState,
   answerOf,
   answerReadsAs,
   emptyQuestionState,
@@ -89,6 +95,7 @@ import { type CaseEvaluationsView, caseEvaluations } from './evaluations.js';
 import { type RouteDocumentsView, type SeenMark, caseRouteDocuments } from './route-documents.js';
 import { caseRecognitionHolders } from './recognition.js';
 import { casePlayback } from './playback.js';
+import { readFeudoLinks, saveFeudoLinks } from './feudo-links.js';
 import { deleteBrief, readBrief, saveBrief } from './brief.js';
 import {
   type FamilyPlanView,
@@ -236,6 +243,19 @@ export interface CaseFiles {
   readonly answerQuestions: (
     accountId: string,
     request: AnswerCaseQuestionsRequest,
+  ) => Promise<CaseWritten>;
+  /**
+   * The lines of a Feudo summary matched against the viewer's own finances, saving nothing
+   * (ADR-0048); null outside a case.
+   */
+  readonly previewFeudo: (accountId: string, figures: FeudoFigures) => Promise<FeudoPreview | null>;
+  /**
+   * Saves the confirmed lines on the viewer's own person; `case_invalid` when a line names what
+   * the file or the case no longer holds.
+   */
+  readonly importFeudo: (
+    accountId: string,
+    confirmation: FeudoConfirmation,
   ) => Promise<CaseWritten>;
   /** Makes another member's open proposal the kept person's answer (ADR-0045). */
   readonly acceptProposal: (accountId: string, proposalId: string) => Promise<CaseWritten>;
@@ -452,6 +472,7 @@ async function insertAsset(tx: Transaction, personId: string, share: string, ass
   if (id === null) throw new Refused('not_found');
   // `add_asset` takes the fields every asset has; a business's own fields follow as an update.
   if (asset.kind === 'business') await updateAssetRow(tx, id, asset);
+  return id;
 }
 
 async function updateAssetRow(tx: Transaction, assetId: string, asset: StoredAsset) {
@@ -499,9 +520,13 @@ async function saveHeldAssets(
 ) {
   const { dropped, added, updated, reshared } = heldAssetChanges(before, after);
   for (const id of dropped) await deleteOwnerRow(tx, id, personId);
-  for (const { share, asset } of added) await insertAsset(tx, personId, share, asset);
+  const addedIds: string[] = [];
+  for (const { share, asset } of added) {
+    addedIds.push(await insertAsset(tx, personId, share, asset));
+  }
   for (const { id, asset } of updated) await updateAssetRow(tx, id, asset);
   for (const { id, share } of reshared) await setOwnerShare(tx, id, personId, share);
+  return addedIds;
 }
 
 /**
@@ -671,28 +696,30 @@ export function createCaseFiles({
     });
 
   /**
-   * Saves a kept person's answers, then closes the open proposals the save decides (ADR-0045): on
-   * a question the keeper had not answered, every one; on one they had, those their new answer
-   * matches or replaces. Each closes as accepted when the keeper kept its answer, else superseded.
+   * Saves what the answered questions changed of a kept person, then closes the open proposals the
+   * save decides (ADR-0045): on a question the keeper had not answered, every one; on one they had,
+   * those their new answer matches or replaces. Each closes as accepted when the keeper kept its
+   * answer, else superseded. `added` holds the IDs of the assets the save added, in order.
    */
-  const saveAnswers = async (
+  const saveState = async (
     tx: Transaction,
     rows: CaseRows,
     personId: string,
-    answers: readonly Answered[],
-  ): Promise<readonly Event[]> => {
+    after: QuestionState,
+    questionIds: readonly QuestionId[],
+  ): Promise<{ readonly events: readonly Event[]; readonly added: readonly string[] }> => {
     const before = questionState(rows, personId);
-    const applied = applyAnswers(before, answers, known);
-    if (!applied.ok) throw new Refused('case_invalid');
-    const after = applied.state;
-    const answered = new Set(answers.map(({ questionId }) => asked(questionId).target.kind));
+    let added: readonly string[] = [];
+    const answered = new Set(questionIds.map((questionId) => asked(questionId).target.kind));
     if (answered.has('fact') || answered.has('marker') || answered.has('dependence')) {
       await saveProfile(tx, rows, personId, after.facts, after.dependsOn, known);
     }
     if ((answered.has('incomes') || answered.has('assetsMarker')) && after.finances) {
       await saveFinances(tx, personId, after.finances);
     }
-    if (answered.has('assets')) await saveHeldAssets(tx, personId, before.assets, after.assets);
+    if (answered.has('assets')) {
+      added = await saveHeldAssets(tx, personId, before.assets, after.assets);
+    }
     if (answered.has('relationships')) {
       const details = new Map(after.relationships.map((row) => [row.id, row.relationship]));
       const relationships = rows.relationships.map(({ id, ...relationship }) => ({
@@ -717,7 +744,7 @@ export function createCaseFiles({
         );
       }
     }
-    const saved = answers.map(({ questionId }) => questionId);
+    const saved = [...questionIds];
     await tx.execute(sql`
       INSERT INTO cases.person_profile (person_id, facts, answered_questions)
       VALUES (${personId}, '{}'::jsonb, ${textArray(saved)})
@@ -728,7 +755,7 @@ export function createCaseFiles({
     // Saving a step resends its answers unchanged, which decides no suggestion: the keeper accepts or declines it.
     const events: Event[] = [];
     const answeredBefore = answeredBy(rows, personId);
-    for (const { questionId } of answers) {
+    for (const questionId of questionIds) {
       const question = asked(questionId);
       const initial = !keeperAnswered(question, before, answeredBefore);
       const changed =
@@ -755,7 +782,35 @@ export function createCaseFiles({
         events.push(accepted, { ...accepted, subjectAccountId: proposal.author });
       }
     }
-    return events;
+    return { events, added };
+  };
+
+  const saveAnswers = async (
+    tx: Transaction,
+    rows: CaseRows,
+    personId: string,
+    answers: readonly Answered[],
+  ): Promise<readonly Event[]> => {
+    const applied = applyAnswers(questionState(rows, personId), answers, known);
+    if (!applied.ok) throw new Refused('case_invalid');
+    const saved = answers.map(({ questionId }) => questionId);
+    return (await saveState(tx, rows, personId, applied.state, saved)).events;
+  };
+
+  const ownPerson = (rows: CaseRows, accountId: string) => {
+    const person = rows.people.find((row) => row.accountId === accountId);
+    if (person === undefined) throw new Refused('not_found');
+    return person;
+  };
+
+  /** What a Feudo summary is matched against: the person's finances as they count. */
+  const importing = async (tx: Transaction, rows: CaseRows, personId: string) => {
+    const { assets, finances } = questionState(rows, personId);
+    return {
+      assets,
+      ...(finances?.incomes === undefined ? {} : { incomes: finances.incomes }),
+      links: await readFeudoLinks(tx, personId),
+    };
   };
 
   /**
@@ -1200,6 +1255,58 @@ export function createCaseFiles({
       ]);
       return 'reported';
     },
+
+    previewFeudo: (accountId, figures) =>
+      withIdentity(db(), { accountId }, async (tx) => {
+        const rows = await readEffective(tx, accountId);
+        if (rows === undefined) return null;
+        const person = rows.people.find((row) => row.accountId === accountId);
+        return person === undefined
+          ? null
+          : previewFeudoImport(figures, await importing(tx, rows, person.id));
+      }),
+
+    importFeudo: (accountId, confirmation) =>
+      write(accountId, async (tx, rows) => {
+        const { id: personId } = ownPerson(rows, accountId);
+        const effective = await readEffective(tx, accountId, rows.caseId);
+        if (effective === undefined) throw new Refused('not_found');
+        const planned = planFeudoImport(confirmation, await importing(tx, effective, personId));
+        if (!planned.ok) throw new Refused(planned.reason);
+        const { plan } = planned;
+        const questionIds: QuestionId[] = [];
+        if (plan.incomes !== null) questionIds.push('incomes');
+        if (plan.positionLinks.length > 0) questionIds.push('assets');
+        if (questionIds.length === 0) return [];
+        const before = questionState(rows, personId);
+        const saved = await saveState(
+          tx,
+          rows,
+          personId,
+          {
+            ...before,
+            assets: plan.assets,
+            // An import never says the assets are recorded in full.
+            finances:
+              plan.incomes === null
+                ? before.finances
+                : {
+                    incomes: plan.incomes,
+                    assetsRecordedInFull: before.finances?.assetsRecordedInFull ?? false,
+                  },
+          },
+          questionIds,
+        );
+        await saveFeudoLinks(tx, rows.caseId, personId, plan, saved.added);
+        return [
+          ...saved.events,
+          event('finances_imported', {
+            caseId: rows.caseId,
+            positions: plan.positionLinks.length,
+            incomes: plan.incomeLinks.length,
+          }),
+        ];
+      }),
 
     answerQuestions: (accountId, { personId, answers }) =>
       write(accountId, async (tx, rows) => {

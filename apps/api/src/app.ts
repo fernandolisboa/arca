@@ -1764,6 +1764,18 @@ export function createApp({
     caseRoutes.answerCaseQuestions.body,
     (files, id, request) => files.answerQuestions(id, request),
   );
+  v1.openapi(openApiRoutes.previewFeudoImport, async (c) => {
+    const account = await caseAccount(c, 'write');
+    if ('refused' in account) return account.refused;
+    const figures = caseRoutes.previewFeudoImport.body.parse(await c.req.json());
+    const preview = await account.cases.previewFeudo(account.current.accountId, figures);
+    return preview === null ? fail(c, 'not_found', 404) : c.json({ preview }, 200);
+  });
+  caseWrite(
+    openApiRoutes.importFeudoSummary,
+    caseRoutes.importFeudoSummary.body,
+    (files, id, confirmation) => files.importFeudo(id, confirmation),
+  );
   caseWrite(
     openApiRoutes.acceptAnswerProposal,
     caseRoutes.acceptAnswerProposal.body,

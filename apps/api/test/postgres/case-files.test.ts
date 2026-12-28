@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type FeudoConfirmation,
   type QuestionId,
   buildCaseSnapshot,
+  feudoConfirmationSchema,
+  feudoFiguresSchema,
   identityKey,
   parseCalendarDate,
   storedAssetSchema,
@@ -11,6 +14,7 @@ import { withIdentity } from '@arca/db';
 import { comparisonCatalog } from '@arca/knowledge';
 import { routeCatalog, routeIds } from '@arca/knowledge/bundled';
 import { CaseEvaluations } from '@arca/api-contract/routes';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { type CaseFiles, type CaseWritten, createCaseFiles } from '../../src/case/case-files.js';
@@ -1986,5 +1990,270 @@ describe('job offers with occupation, salary and sponsorship (#510)', () => {
         }),
       ),
     ).toBe('case_invalid');
+  });
+});
+
+describe('importing a Feudo summary (ADR-0048)', () => {
+  const figures = feudoFiguresSchema.parse({
+    positions: [
+      {
+        reference: 'account-investment',
+        kind: 'investment',
+        balanceMinor: 4200000,
+        currency: 'BRL',
+        readOn: '2026-11-05',
+        joint: false,
+      },
+      {
+        reference: 'account-joint',
+        kind: 'cash',
+        balanceMinor: 845000,
+        currency: 'BRL',
+        readOn: '2026-11-04',
+        joint: true,
+      },
+    ],
+    incomes: [
+      {
+        category: 'income.salary',
+        monthlyAverageMinor: 920000,
+        currency: 'BRL',
+        months: ['2026-09', '2026-10'],
+      },
+    ],
+  });
+  const later = feudoFiguresSchema.parse({
+    ...figures,
+    positions: figures.positions.map((position) => ({
+      ...position,
+      balanceMinor: position.balanceMinor + 100,
+      readOn: '2026-11-06',
+    })),
+    incomes: figures.incomes.map((income) => ({ ...income, monthlyAverageMinor: 950000 })),
+  });
+  const salary = (monthly: string, replaces: string | null = null) =>
+    feudoConfirmationSchema.shape.incomes.element.parse({
+      category: 'income.salary',
+      kind: 'active',
+      monthly,
+      sourceCountry: 'BR',
+      replaces:
+        replaces === null
+          ? null
+          : { kind: 'active', monthly: { amount: replaces, currency: 'BRL' }, sourceCountry: 'BR' },
+    });
+  const confirmation = (changes: Partial<FeudoConfirmation>): FeudoConfirmation => ({
+    figures,
+    positions: [],
+    incomes: [],
+    ...changes,
+  });
+  const line = (reference: string, target: string, share = '1') => ({
+    reference,
+    target,
+    share,
+    liquid: null,
+  });
+  const firstImport = confirmation({
+    positions: [line('account-investment', 'new'), line('account-joint', 'new', '0.5')],
+    incomes: [salary('9200')],
+  });
+  const previewOf = async (accountId: string, from = figures) => {
+    const preview = await files.previewFeudo(accountId, from);
+    if (preview === null) throw new Error('outside a case');
+    return preview;
+  };
+  const mine = async (accountId: string) => {
+    const view = await files.view(accountId);
+    const person = view?.people.find((row) => row.accountId === accountId);
+    if (view === null || person === undefined) throw new Error('no person');
+    return { view, person };
+  };
+  const links = (personId: string) =>
+    admin<{ line: string; reference: string; imported: unknown }>(
+      `SELECT line, reference, imported FROM cases.feudo_link WHERE person_id = $1 ORDER BY reference`,
+      [personId],
+    );
+
+  it('previews without saving anything, and answers null outside a case', async () => {
+    const { alice, people } = await family();
+    const preview = await previewOf(alice);
+    expect(preview.positions.map(({ status, target }) => [status, target])).toEqual([
+      ['new', 'new'],
+      ['new', 'new'],
+    ]);
+    const { view } = await mine(alice);
+    expect(view.assets).toEqual([]);
+    expect(view.people.find(({ id }) => id === people.alice)?.finances).toBeNull();
+    expect(await links(people.alice)).toEqual([]);
+    expect(await files.previewFeudo(await account(), figures)).toBeNull();
+  });
+
+  it('saves the confirmed lines on the own person, never recording the assets in full', async () => {
+    const { alice, people, caseId } = await family();
+    const view = viewOf(await files.importFeudo(alice, firstImport));
+    expect(view.people.find(({ id }) => id === people.alice)?.finances).toEqual({
+      incomes: [
+        { kind: 'active', monthly: { amount: 920000, currency: 'BRL' }, sourceCountry: 'BR' },
+      ],
+      assetsRecordedInFull: false,
+    });
+    expect(
+      view.assets
+        .map(({ asset, owners }) => [asset.kind, asset.value.amount, owners[0]?.share])
+        .sort(),
+    ).toEqual([
+      ['cash', 845000, '0.500000'],
+      ['investment', 4200000, '1.000000'],
+    ]);
+    expect(view.assets.every(({ owners }) => owners[0]?.personId === people.alice)).toBe(true);
+    expect((await links(people.alice)).map(({ reference }) => reference)).toEqual([
+      'account-investment',
+      'account-joint',
+      'income.salary',
+    ]);
+    expect((await events(alice)).at(-1)).toEqual({
+      code: 'finances_imported',
+      details: { caseId, positions: 2, incomes: 1 },
+    });
+  });
+
+  it('updates the linked lines of a later file, without a second asset or income', async () => {
+    const { alice, people } = await family();
+    viewOf(await files.importFeudo(alice, firstImport));
+    const preview = await previewOf(alice, later);
+    expect(preview.positions.map(({ status }) => status)).toEqual(['update', 'update']);
+    expect(preview.incomes[0]).toMatchObject({ status: 'update', target: 0 });
+    const view = viewOf(
+      await files.importFeudo(
+        alice,
+        confirmation({
+          figures: later,
+          positions: preview.positions.map(({ reference, target, share }) => ({
+            reference,
+            target: target ?? 'new',
+            share: share ?? '0.5',
+            liquid: null,
+          })),
+          incomes: [salary('9500', '9200')],
+        }),
+      ),
+    );
+    expect(view.assets.map(({ asset }) => asset.value.amount).sort()).toEqual([4200100, 845100]);
+    expect(
+      view.people
+        .find(({ id }) => id === people.alice)
+        ?.finances?.incomes?.map(({ monthly }) => monthly.amount),
+    ).toEqual([950000]);
+    expect(await links(people.alice)).toHaveLength(3);
+  });
+
+  it('leaves a line edited by hand, and offers a removed one as new', async () => {
+    const { alice, people } = await family();
+    const saved = viewOf(await files.importFeudo(alice, firstImport));
+    const [investment, joint] = ['investment', 'cash'].map((kind) =>
+      saved.assets.find(({ asset }) => asset.kind === kind),
+    );
+    if (investment === undefined || joint === undefined) throw new Error('not imported');
+    viewOf(
+      await files.updateAsset(alice, {
+        assetId: investment.id,
+        asset: { ...investment.asset, value: { amount: 1, currency: 'BRL' } },
+      }),
+    );
+    viewOf(await files.removeAsset(alice, joint.id));
+    const preview = await previewOf(alice, later);
+    expect(preview.positions.map(({ status, target }) => [status, target])).toEqual([
+      ['edited', 'skip'],
+      ['new', 'new'],
+    ]);
+    expect((await links(people.alice)).map(({ reference }) => reference)).toEqual([
+      'account-investment',
+      'income.salary',
+    ]);
+  });
+
+  it('links a joint account to an asset the person already co-owns', async () => {
+    const { alice, bruno, people } = await family();
+    const added = viewOf(
+      await files.addAsset(alice, {
+        personId: people.alice,
+        share: '0.5',
+        asset: storedAssetSchema.parse({
+          kind: 'cash',
+          value: { amount: 800000, currency: 'BRL' },
+          valuedAt: '2026-10-01',
+        }),
+      }),
+    );
+    const assetId = added.assets[0]?.id ?? '';
+    viewOf(await files.setOwner(alice, { assetId, personId: people.bruno, share: '0.5' }));
+    viewOf(await files.confirmOwner(bruno, { assetId, personId: people.bruno }));
+    const preview = await previewOf(bruno);
+    expect(preview.positions[1]).toMatchObject({ status: 'new', target: null });
+    const view = viewOf(
+      await files.importFeudo(
+        bruno,
+        confirmation({ positions: [line('account-joint', assetId, '0.5')] }),
+      ),
+    );
+    expect(view.assets.map(({ asset }) => asset.value.amount)).toEqual([845000]);
+  });
+
+  it("refuses an asset the person does not hold, and writes nothing of another's", async () => {
+    const { alice, bruno, people } = await family();
+    const saved = viewOf(await files.importFeudo(alice, firstImport));
+    const assetId = saved.assets[0]?.id ?? '';
+    expect(
+      refusal(
+        await files.importFeudo(
+          bruno,
+          confirmation({ positions: [line('account-investment', assetId)] }),
+        ),
+      ),
+    ).toBe('case_invalid');
+    expect(await links(people.bruno)).toEqual([]);
+  });
+
+  it('shows and writes a link only to its own account, even to who sees the finances', async () => {
+    const { alice, bruno, people, caseId } = await family();
+    viewOf(await files.importFeudo(alice, firstImport));
+    viewOf(
+      await files.replaceShares(alice, {
+        personId: people.alice,
+        profile: [bruno],
+        finances: [bruno],
+        checklist: [],
+      }),
+    );
+    const as = (accountId: string, statement: ReturnType<typeof sql>) =>
+      withIdentity(
+        testDatabase.apiDb,
+        { accountId },
+        async (tx) => (await tx.execute<Record<string, unknown>>(statement)).rows.length,
+      );
+    const all = sql`SELECT person_id FROM cases.feudo_link WHERE case_id = ${caseId}`;
+    expect(await as(alice, all)).toBe(3);
+    expect(await as(bruno, all)).toBe(0);
+    expect(
+      await as(
+        bruno,
+        sql`DELETE FROM cases.feudo_link WHERE person_id = ${people.alice} RETURNING person_id`,
+      ),
+    ).toBe(0);
+    expect(
+      await as(
+        bruno,
+        sql`UPDATE cases.feudo_link SET adjusted = true WHERE person_id = ${people.alice} RETURNING person_id`,
+      ),
+    ).toBe(0);
+    await expect(
+      as(
+        bruno,
+        sql`INSERT INTO cases.feudo_link (case_id, person_id, line, reference, imported)
+            VALUES (${caseId}, ${people.alice}, 'income', 'income.other', '{}'::jsonb)`,
+      ),
+    ).rejects.toThrow();
+    expect(await links(people.alice)).toHaveLength(3);
   });
 });

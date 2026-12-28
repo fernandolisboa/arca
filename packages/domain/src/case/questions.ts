@@ -389,7 +389,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** An amount in minor units as a decimal string in the currency's units, such as `1234.5`. */
-function moneyAnswer(value: unknown): unknown {
+export function moneyAnswer(value: unknown): unknown {
   if (!isRecord(value) || typeof value['amount'] !== 'number') return value;
   const parsed = currencyCodeSchema.safeParse(value['currency']);
   if (!parsed.success) return value;
@@ -397,7 +397,7 @@ function moneyAnswer(value: unknown): unknown {
 }
 
 /** The decimal amount back in minor units; null, which the schemas refuse, when it is not one. */
-function storedMoney(value: unknown): unknown {
+export function storedMoney(value: unknown): unknown {
   if (!isRecord(value)) return null;
   const amount = decimalSchema.safeParse(value['amount']);
   const currency = currencyCodeSchema.safeParse(value['currency']);

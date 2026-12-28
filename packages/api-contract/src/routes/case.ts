@@ -15,6 +15,9 @@ import {
   routeIdSchema,
   slugSchema,
   displayNameSchema,
+  feudoConfirmationSchema,
+  feudoFiguresSchema,
+  feudoPreviewSchema,
   isNewReference,
   maxCaseMembers,
   maxCasePeople,
@@ -47,6 +50,15 @@ import type { RouteDefinition } from './index.js';
  */
 
 export { isNewReference, markStates, maxCaseMembers, maxCasePeople, shareScopes, startsInPlan };
+export {
+  type FeudoConfirmation,
+  type FeudoLineStatus,
+  type FeudoPreview,
+  type FeudoSummary,
+  feudoFigures,
+  maxFeudoFileBytes,
+  readFeudoSummary,
+} from '@arca/domain';
 
 export const CaseProfile = z.strictObject({
   facts: storedProfileFactsSchema,
@@ -402,6 +414,25 @@ export const withdrawAnswerProposal = write(
   AnswerProposalReference,
 );
 
+export const PreviewFeudoImportRequest = feudoFiguresSchema;
+export const FeudoImportPreview = z.object({ preview: feudoPreviewSchema });
+export type FeudoImportPreview = z.infer<typeof FeudoImportPreview>;
+export const previewFeudoImport = {
+  method: 'post',
+  path: '/case/imports/feudo/preview',
+  operationId: 'previewFeudoImport',
+  summary:
+    "Matches the lines of a Feudo summary, without institution or account names, against the viewer's own assets and incomes, saving nothing; 404 not_found outside a case",
+  body: PreviewFeudoImportRequest,
+  response: { description: 'What each line would do', schema: FeudoImportPreview },
+} as const satisfies RouteDefinition<typeof FeudoImportPreview>;
+export const importFeudoSummary = write(
+  '/case/imports/feudo',
+  'importFeudoSummary',
+  "Saves the confirmed lines of a Feudo summary on the viewer's own person, as assets and incomes, and links each to its line; never sets that the assets are recorded in full; 409 case_invalid when a line names what the file or the case no longer holds, 409 case_limit as for assets and past 20 incomes",
+  feudoConfirmationSchema,
+);
+
 /**
  * The case read back as sentences (spec 0007, R5): each a kind with typed values and the case's
  * person IDs, worded by the client, and the question that sets it, asked of the first person in
@@ -740,6 +771,8 @@ export const caseRoutes = {
   removeCaseAssetOwner,
   getCaseQuestions,
   answerCaseQuestions,
+  previewFeudoImport,
+  importFeudoSummary,
   acceptAnswerProposal,
   declineAnswerProposal,
   withdrawAnswerProposal,
