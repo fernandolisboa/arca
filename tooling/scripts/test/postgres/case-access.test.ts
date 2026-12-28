@@ -31,6 +31,7 @@ const tables = [
   'dependence',
   'family_brief',
   'family_report',
+  'feudo_link',
   'member',
   'person',
   'person_finances',
@@ -333,6 +334,16 @@ describe('the case schema access matrix (spec 0007, R1)', () => {
         'cache_write_tokens',
         'dropped',
       ],
+      'feudo_link INSERT': [
+        'case_id',
+        'person_id',
+        'line',
+        'reference',
+        'asset_id',
+        'imported',
+        'adjusted',
+      ],
+      'feudo_link UPDATE': ['asset_id', 'imported', 'adjusted', 'updated_at'],
       'person INSERT': ['id', 'case_id', 'keeper_account_id', 'display_name', 'case_member'],
       'person UPDATE': ['display_name', 'case_member'],
       'person_finances INSERT': ['person_id', 'incomes', 'assets_recorded_in_full'],
@@ -2195,6 +2206,83 @@ describe('checklist marks (spec #519)', () => {
     expect(
       await countAsAdmin('FROM cases.checklist_mark WHERE person_id = $1', [people.child]),
     ).toBe(0);
+  });
+});
+
+describe('Feudo import links (ADR-0048)', () => {
+  const link = (
+    caseId: string,
+    person: string,
+    line: 'position' | 'income',
+    asset: string | null = null,
+  ): [string, unknown[]] => [
+    `INSERT INTO cases.feudo_link (case_id, person_id, line, reference, asset_id, imported)
+     VALUES ($1, $2, $3, $4, $5, '{}')`,
+    [caseId, person, line, `${line}-reference`, asset],
+  ];
+  const links = (client: pg.Client) =>
+    ids(client, `SELECT person_id || ':' || line AS id FROM cases.feudo_link`);
+
+  it('shows and lets each account write only its own person’s links, a kept person’s included', async () => {
+    const { caseId, alice, bruno, people, assets } = await seedFamily();
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await client.query(...link(caseId, people.alice, 'position', assets.joint));
+        await client.query(...link(caseId, people.alice, 'income'));
+        // Alice keeps the child, and still may not link anything to them: an import is your own.
+        for (const person of [people.child, people.bruno]) {
+          expect(await refused(client, ...link(caseId, person, 'income'))).toBe(
+            insufficientPrivilege,
+          );
+        }
+        expect(await refused(client, ...link(caseId, people.alice, 'position'))).toBe(
+          checkViolation,
+        );
+        expect(
+          await refused(client, 'UPDATE cases.feudo_link SET person_id = $1', [people.child]),
+        ).toBe(insufficientPrivilege);
+      },
+      { commit: true },
+    );
+    await as('app_api', bruno, async (client) => {
+      expect(await links(client)).toEqual([]);
+      expect((await client.query(`UPDATE cases.feudo_link SET adjusted = true`)).rowCount).toBe(0);
+      expect((await client.query('DELETE FROM cases.feudo_link')).rowCount).toBe(0);
+      expect(await refused(client, ...link(caseId, people.bruno, 'position', assets.own))).toBe(
+        foreignKeyViolation,
+      );
+    });
+    expect(await as('app_api', alice, links)).toEqual(
+      sorted(`${people.alice}:position`, `${people.alice}:income`),
+    );
+    expect(await as('app_api', undefined, links)).toEqual([]);
+  });
+
+  it('goes with the asset it names, and with its person', async () => {
+    const { caseId, alice, people, assets } = await seedFamily();
+    await as(
+      'app_api',
+      alice,
+      async (client) => {
+        await client.query(...link(caseId, people.alice, 'position', assets.own));
+        await client.query(...link(caseId, people.alice, 'income'));
+      },
+      { commit: true },
+    );
+    const mine = () => countAsAdmin('FROM cases.feudo_link WHERE person_id = $1', [people.alice]);
+    await withClient(adminTarget(database), (client) =>
+      client.query('DELETE FROM cases.asset WHERE id = $1', [assets.own]),
+    );
+    expect(await mine()).toBe(1);
+    await as(
+      'app_api',
+      alice,
+      (client) => client.query('DELETE FROM cases.member WHERE account_id = $1', [alice]),
+      { commit: true },
+    );
+    expect(await mine()).toBe(0);
   });
 });
 

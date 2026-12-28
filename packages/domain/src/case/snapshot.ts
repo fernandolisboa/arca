@@ -94,6 +94,8 @@ const languageSchema = z.strictObject({
   level: z.enum(languageLevels),
 });
 
+/** How many incomes a person holds at most. */
+export const maxIncomes = 20;
 export const incomeSchema = z.strictObject({
   kind: z.enum(incomeKinds),
   monthly: nonNegativeMoneySchema,
@@ -270,7 +272,7 @@ export const personFieldsSchema = z.strictObject({
   /** ISCED 2011 level, 0 to 8: the highest completed, which no qualification exceeds. */
   educationLevel: educationLevelSchema.optional(),
   languages: z.array(languageSchema).max(20).optional(),
-  incomes: z.array(incomeSchema).max(20).optional(),
+  incomes: z.array(incomeSchema).max(maxIncomes).optional(),
   immigrationHistory: z.array(immigrationEventSchema).max(50).optional(),
   jobOffers: z.array(jobOfferSchema).max(10).optional(),
   /** Work periods, past and current, in any order. */

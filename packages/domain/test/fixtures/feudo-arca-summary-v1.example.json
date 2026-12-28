@@ -1,0 +1,54 @@
+{
+  "format": "feudo-arca-summary",
+  "version": 1,
+  "generatedAt": "2026-12-10T12:00:00.000Z",
+  "positions": [
+    {
+      "reference": "example-account-investment",
+      "kind": "investment",
+      "productType": "CDB",
+      "institution": "Banco Exemplo",
+      "name": "CDB liquidez diária",
+      "balanceMinor": 4200000,
+      "currency": "BRL",
+      "readOn": "2026-12-10",
+      "joint": false
+    },
+    {
+      "reference": "example-account-joint",
+      "kind": "cash",
+      "productType": null,
+      "institution": "Banco Exemplo",
+      "name": "Conta conjunta",
+      "balanceMinor": 845000,
+      "currency": "BRL",
+      "readOn": "2026-12-09",
+      "joint": true
+    },
+    {
+      "reference": "example-account-usd",
+      "kind": "cash",
+      "productType": null,
+      "institution": "Conta Global Exemplo",
+      "name": "Conta em dólar",
+      "balanceMinor": 125000,
+      "currency": "USD",
+      "readOn": "2026-12-10",
+      "joint": false
+    }
+  ],
+  "incomes": [
+    {
+      "category": "income.salary",
+      "monthlyAverageMinor": 920000,
+      "currency": "BRL",
+      "months": ["2026-09", "2026-10", "2026-11"]
+    },
+    {
+      "category": "income.yields",
+      "monthlyAverageMinor": 13334,
+      "currency": "BRL",
+      "months": ["2026-09", "2026-10", "2026-11"]
+    }
+  ]
+}

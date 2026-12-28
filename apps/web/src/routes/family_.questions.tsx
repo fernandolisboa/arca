@@ -163,7 +163,10 @@ function Answering({
   const person = questions.people.find((entry) => entry.personId === personId) ?? first;
   const [step, setStep] = useState<QuestionStep>(() => {
     const asked = questionFlow.find(({ id }) => id === search.question);
-    if (linked !== undefined && asked !== undefined) return asked.step;
+    // A link that names no person asks for the viewer's own question.
+    if (asked !== undefined && (linked !== undefined || search.person === undefined)) {
+      return asked.step;
+    }
     return person === undefined ? 'basics' : openStep(person);
   });
   const [saved, setSaved] = useState(false);
@@ -332,6 +335,14 @@ function Answering({
       {!person.kept && (
         <p className="rounded-control border border-line bg-soft px-4 py-3">
           {t('questions.forOther', { name: names.get(person.personId) ?? '' })}
+        </p>
+      )}
+      {current.id === 'finances' && person.personId === view.me && (
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-control border border-line bg-soft px-4 py-3">
+          {t('feudoImport.offer')}
+          <Link to="/family/import" className={textLinkClass}>
+            {t('feudoImport.open')}
+          </Link>
         </p>
       )}
       <StepForm

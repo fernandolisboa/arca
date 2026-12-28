@@ -380,6 +380,14 @@ export const registry: Registry = {
       label: 'dataExport.tables.caseFinances',
     },
     {
+      table: 'cases.feudo_link',
+      strategy: 'delete',
+      owner: keptPerson(['person_id', 'case_id'], ['id', 'case_id']),
+      pool: 'app_jobs',
+      export: ['line', 'reference', 'imported', 'adjusted', 'updated_at'],
+      label: 'dataExport.tables.caseFeudoLinks',
+    },
+    {
       table: 'cases.dependence',
       strategy: 'delete',
       owner: keptPerson(['person_id', 'case_id'], ['id', 'case_id']),

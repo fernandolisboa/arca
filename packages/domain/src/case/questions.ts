@@ -397,7 +397,7 @@ function moneyAnswer(value: unknown): unknown {
 }
 
 /** The decimal amount back in minor units; null, which the schemas refuse, when it is not one. */
-function storedMoney(value: unknown): unknown {
+export function storedMoney(value: unknown): unknown {
   if (!isRecord(value)) return null;
   const amount = decimalSchema.safeParse(value['amount']);
   const currency = currencyCodeSchema.safeParse(value['currency']);

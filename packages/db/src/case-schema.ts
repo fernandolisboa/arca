@@ -1161,3 +1161,59 @@ export const answerProposal = cases.table(
     ...erasedByJobs('answer_proposal', table.authorAccountId),
   ],
 );
+
+/** Whether the person is the identity's own: theirs by account, not merely kept by it. */
+const isOwnPerson = (personId: unknown): SQL =>
+  sql`EXISTS (SELECT 1 FROM ${person} WHERE ${person.id} = ${personId} AND ${isIdentity(person.accountId)})`;
+
+/**
+ * Which Feudo position or income category a saved line of the person's finances came from, and what
+ * was saved then (ADR-0048). The reference is Feudo's opaque account ID or category, never an
+ * institution or account name. Only the person's own account reads or writes it; an asset's link
+ * goes with the owner row it names.
+ */
+export const feudoLink = cases.table(
+  'feudo_link',
+  {
+    caseId: uuid('case_id').notNull(),
+    personId: uuid('person_id').notNull(),
+    line: text('line').notNull(),
+    reference: text('reference').notNull(),
+    /** The asset a position was saved on; null for an income, which has no row of its own. */
+    assetId: uuid('asset_id'),
+    imported: jsonb('imported').notNull(),
+    /** The person saved another income amount than the file's. */
+    adjusted: boolean('adjusted').notNull().default(false),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({ name: 'feudo_link_pkey', columns: [table.personId, table.line, table.reference] }),
+    personRow([table.personId, table.caseId], 'feudo_link_person_fkey'),
+    foreignKey({
+      name: 'feudo_link_owner_fkey',
+      columns: [table.assetId, table.personId],
+      foreignColumns: [assetOwner.assetId, assetOwner.personId],
+    }).onDelete('cascade'),
+    unique('feudo_link_asset_key').on(table.assetId, table.personId),
+    check('feudo_link_line', sql`${table.line} IN ('position', 'income')`),
+    check(
+      'feudo_link_position_asset',
+      sql`(${table.line} = 'position') = (${table.assetId} IS NOT NULL)`,
+    ),
+    check('feudo_link_reference_shape', sql`${table.reference} ~ '^[A-Za-z0-9._-]{1,64}$'`),
+    jsonShape('feudo_link_imported_shape', table.imported, 'object', 512),
+    pgPolicy('feudo_link_select_own', {
+      for: 'select',
+      to: 'app_api',
+      using: isOwnPerson(table.personId),
+    }),
+    ...(['insert', 'update', 'delete'] as const).map((command) =>
+      pgPolicy(`feudo_link_${command}_own`, {
+        for: command,
+        to: 'app_api',
+        ...(command === 'insert' ? {} : { using: isOwnPerson(table.personId) }),
+        ...(command === 'delete' ? {} : { withCheck: isOwnPerson(table.personId) }),
+      }),
+    ),
+  ],
+);

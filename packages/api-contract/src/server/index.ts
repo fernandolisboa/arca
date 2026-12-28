@@ -106,6 +106,8 @@ export const openApiRoutes = {
   removeCaseAssetOwner: toOpenApiRoute(routes.removeCaseAssetOwner),
   getCaseQuestions: toOpenApiRoute(routes.getCaseQuestions),
   answerCaseQuestions: toOpenApiRoute(routes.answerCaseQuestions),
+  previewFeudoImport: toOpenApiRoute(routes.previewFeudoImport),
+  importFeudoSummary: toOpenApiRoute(routes.importFeudoSummary),
   acceptAnswerProposal: toOpenApiRoute(routes.acceptAnswerProposal),
   declineAnswerProposal: toOpenApiRoute(routes.declineAnswerProposal),
   withdrawAnswerProposal: toOpenApiRoute(routes.withdrawAnswerProposal),

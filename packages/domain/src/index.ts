@@ -108,6 +108,7 @@ export {
   custodies,
   immigrationEventKinds,
   incomeKinds,
+  incomeSchema,
   isicSections,
   languageLevels,
   parentKinds,
@@ -128,6 +129,32 @@ export {
   workCapacities,
   workRelations,
 } from './case/snapshot.js';
+export {
+  type FeudoFigures,
+  type FeudoIncomeCategory,
+  type FeudoSummary,
+  feudoFigures,
+  feudoFiguresSchema,
+  feudoIncomeCategories,
+  feudoSummarySchema,
+  feudoSummaryVersion,
+  maxFeudoFileBytes,
+  readFeudoSummary,
+} from './case/feudo-summary.js';
+export {
+  type FeudoConfirmation,
+  type FeudoImportPlan,
+  type FeudoLineStatus,
+  type FeudoLink,
+  type FeudoPreview,
+  type ImportingPerson,
+  feudoConfirmationSchema,
+  feudoPreviewSchema,
+  importedBalanceSchema,
+  importedIncomeSchema,
+  planFeudoImport,
+  previewFeudoImport,
+} from './case/feudo-import.js';
 export {
   type ShareScope,
   type StoredAsset,

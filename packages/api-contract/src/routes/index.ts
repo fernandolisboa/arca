@@ -855,6 +855,11 @@ export const auditEventDetails = {
   member_left: caseEvent,
   /** A member replaced the family plan (ADR-0040): the count of moves only. */
   plan_written: caseEvent.extend({ moves: z.int().min(0).max(maxPlanMoves) }),
+  /** A member saved lines of a Feudo summary on their own person (ADR-0048): counts only. */
+  finances_imported: caseEvent.extend({
+    positions: z.int().min(0).max(100),
+    incomes: z.int().min(0).max(20),
+  }),
   person_added: casePersonEvent,
   person_removed: casePersonEvent,
   /** `accountId`: the new keeper. */
@@ -1880,6 +1885,7 @@ export const webPathSegments = [
   'documents',
   'enroll',
   'family',
+  'import',
   'intake',
   'invite',
   'invites',

@@ -1,0 +1,474 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a5142d16-7437-412d-8758-041f1130bde7",
+  "prevIds": [
+    "fc44d57f-372b-48de-849a-f646d643cb53"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "cases",
+        "feudo_link"
+      ],
+      "writes": [
+        "s|tbl|cases.feudo_link",
+        "n|tbl|cases.feudo_link",
+        "e|tbl|cases.feudo_link",
+        "n|rel|cases.feudo_link",
+        "n|type|cases.feudo_link",
+        "n|rel|cases.feudo_link_pkey",
+        "n|rel|cases.feudo_link_asset_key"
+      ],
+      "reads": [
+        "n|sch|cases"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "feudo_link"
+      ],
+      "writes": [
+        "s|fk|cases.feudo_link.feudo_link_person_fkey",
+        "n|fk|cases.feudo_link.feudo_link_person_fkey",
+        "e|fk|cases.feudo_link.feudo_link_person_fkey",
+        "n|con|cases.feudo_link.feudo_link_person_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.feudo_link",
+        "n|sch|cases",
+        "n|tbl|cases.person",
+        "n|sch|cases",
+        "n|col|cases.feudo_link.person_id",
+        "n|col|cases.feudo_link.case_id",
+        "n|col|cases.person.id",
+        "n|col|cases.person.case_id",
+        "e|uniqueness|cases.person.case_id.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "cases",
+        "feudo_link"
+      ],
+      "writes": [
+        "s|fk|cases.feudo_link.feudo_link_owner_fkey",
+        "n|fk|cases.feudo_link.feudo_link_owner_fkey",
+        "e|fk|cases.feudo_link.feudo_link_owner_fkey",
+        "n|con|cases.feudo_link.feudo_link_owner_fkey"
+      ],
+      "reads": [
+        "n|tbl|cases.feudo_link",
+        "n|sch|cases",
+        "n|tbl|cases.asset_owner",
+        "n|sch|cases",
+        "n|col|cases.feudo_link.asset_id",
+        "n|col|cases.feudo_link.person_id",
+        "n|col|cases.asset_owner.asset_id",
+        "n|col|cases.asset_owner.person_id",
+        "e|uniqueness|cases.asset_owner.asset_id.person_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "feudo_link"
+      ],
+      "writes": [
+        "s|pol|cases.feudo_link.feudo_link_select_own",
+        "n|pol|cases.feudo_link.feudo_link_select_own",
+        "e|pol|cases.feudo_link.feudo_link_select_own"
+      ],
+      "reads": [
+        "n|tbl|cases.feudo_link",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.feudo_link"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "feudo_link"
+      ],
+      "writes": [
+        "s|pol|cases.feudo_link.feudo_link_insert_own",
+        "n|pol|cases.feudo_link.feudo_link_insert_own",
+        "e|pol|cases.feudo_link.feudo_link_insert_own"
+      ],
+      "reads": [
+        "n|tbl|cases.feudo_link",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.feudo_link"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "feudo_link"
+      ],
+      "writes": [
+        "s|pol|cases.feudo_link.feudo_link_update_own",
+        "n|pol|cases.feudo_link.feudo_link_update_own",
+        "e|pol|cases.feudo_link.feudo_link_update_own"
+      ],
+      "reads": [
+        "n|tbl|cases.feudo_link",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.feudo_link"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "cases",
+        "feudo_link"
+      ],
+      "writes": [
+        "s|pol|cases.feudo_link.feudo_link_delete_own",
+        "n|pol|cases.feudo_link.feudo_link_delete_own",
+        "e|pol|cases.feudo_link.feudo_link_delete_own"
+      ],
+      "reads": [
+        "n|tbl|cases.feudo_link",
+        "n|sch|cases",
+        "n|role|app_api",
+        "e|rls|cases.feudo_link"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "name": "feudo_link",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "case_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "person_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "line",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "reference",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "asset_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "imported",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "adjusted",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_person_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "person_id",
+          "case_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "person",
+        "columnsTo": [
+          "id",
+          "case_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_owner_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "asset_id",
+          "person_id"
+        ],
+        "schemaTo": "cases",
+        "tableTo": "asset_owner",
+        "columnsTo": [
+          "asset_id",
+          "person_id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_pkey",
+        "columns": [
+          "person_id",
+          "line",
+          "reference"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_asset_key",
+        "nameExplicit": true,
+        "columns": [
+          "asset_id",
+          "person_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_line",
+        "value": "\"line\" IN ('position', 'income')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_position_asset",
+        "value": "(\"line\" = 'position') = (\"asset_id\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_reference_shape",
+        "value": "\"reference\" ~ '^[A-Za-z0-9._-]{1,64}$'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_imported_shape",
+        "value": "jsonb_typeof(\"imported\") = 'object' AND octet_length(\"imported\"::text) <= 512",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_select_own",
+        "as": "PERMISSIVE",
+        "for": "SELECT",
+        "roles": [
+          "app_api"
+        ],
+        "using": "EXISTS (SELECT 1 FROM \"cases\".\"person\" WHERE \"cases\".\"person\".\"id\" = \"cases\".\"feudo_link\".\"person_id\" AND \"cases\".\"person\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_insert_own",
+        "as": "PERMISSIVE",
+        "for": "INSERT",
+        "roles": [
+          "app_api"
+        ],
+        "using": null,
+        "withCheck": "EXISTS (SELECT 1 FROM \"cases\".\"person\" WHERE \"cases\".\"person\".\"id\" = \"cases\".\"feudo_link\".\"person_id\" AND \"cases\".\"person\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_update_own",
+        "as": "PERMISSIVE",
+        "for": "UPDATE",
+        "roles": [
+          "app_api"
+        ],
+        "using": "EXISTS (SELECT 1 FROM \"cases\".\"person\" WHERE \"cases\".\"person\".\"id\" = \"cases\".\"feudo_link\".\"person_id\" AND \"cases\".\"person\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid)",
+        "withCheck": "EXISTS (SELECT 1 FROM \"cases\".\"person\" WHERE \"cases\".\"person\".\"id\" = \"cases\".\"feudo_link\".\"person_id\" AND \"cases\".\"person\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid)",
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "cases",
+        "table": "feudo_link",
+        "name": "feudo_link_delete_own",
+        "as": "PERMISSIVE",
+        "for": "DELETE",
+        "roles": [
+          "app_api"
+        ],
+        "using": "EXISTS (SELECT 1 FROM \"cases\".\"person\" WHERE \"cases\".\"person\".\"id\" = \"cases\".\"feudo_link\".\"person_id\" AND \"cases\".\"person\".\"account_id\" = nullif(current_setting('app.account_id', true), '')::uuid)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

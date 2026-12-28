@@ -29,6 +29,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SharedReportRouteImport } from './routes/shared-report'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as FamilyDocumentsRouteImport } from './routes/family_.documents'
+import { Route as FamilyImportRouteImport } from './routes/family_.import'
 import { Route as FamilyIntakeRouteImport } from './routes/family_.intake'
 import { Route as FamilyPlanRouteImport } from './routes/family_.plan'
 import { Route as FamilyQuestionsRouteImport } from './routes/family_.questions'
@@ -131,6 +132,11 @@ const FamilyDocumentsRoute = FamilyDocumentsRouteImport.update({
   path: '/family/documents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FamilyImportRoute = FamilyImportRouteImport.update({
+  id: '/family_/import',
+  path: '/family/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FamilyIntakeRoute = FamilyIntakeRouteImport.update({
   id: '/family_/intake',
   path: '/family/intake',
@@ -172,6 +178,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
   '/family/documents': typeof FamilyDocumentsRoute
+  '/family/import': typeof FamilyImportRoute
   '/family/intake': typeof FamilyIntakeRoute
   '/family/plan': typeof FamilyPlanRoute
   '/family/questions': typeof FamilyQuestionsRoute
@@ -197,6 +204,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
   '/family/documents': typeof FamilyDocumentsRoute
+  '/family/import': typeof FamilyImportRoute
   '/family/intake': typeof FamilyIntakeRoute
   '/family/plan': typeof FamilyPlanRoute
   '/family/questions': typeof FamilyQuestionsRoute
@@ -223,6 +231,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/vault': typeof VaultLazyRoute
   '/family_/documents': typeof FamilyDocumentsRoute
+  '/family_/import': typeof FamilyImportRoute
   '/family_/intake': typeof FamilyIntakeRoute
   '/family_/plan': typeof FamilyPlanRoute
   '/family_/questions': typeof FamilyQuestionsRoute
@@ -250,6 +259,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/vault'
     | '/family/documents'
+    | '/family/import'
     | '/family/intake'
     | '/family/plan'
     | '/family/questions'
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/vault'
     | '/family/documents'
+    | '/family/import'
     | '/family/intake'
     | '/family/plan'
     | '/family/questions'
@@ -300,6 +311,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/vault'
     | '/family_/documents'
+    | '/family_/import'
     | '/family_/intake'
     | '/family_/plan'
     | '/family_/questions'
@@ -326,6 +338,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   VaultLazyRoute: typeof VaultLazyRoute
   FamilyDocumentsRoute: typeof FamilyDocumentsRoute
+  FamilyImportRoute: typeof FamilyImportRoute
   FamilyIntakeRoute: typeof FamilyIntakeRoute
   FamilyPlanRoute: typeof FamilyPlanRoute
   FamilyQuestionsRoute: typeof FamilyQuestionsRoute
@@ -467,6 +480,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FamilyDocumentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/family_/import': {
+      id: '/family_/import'
+      path: '/family/import'
+      fullPath: '/family/import'
+      preLoaderRoute: typeof FamilyImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/family_/intake': {
       id: '/family_/intake'
       path: '/family/intake'
@@ -518,6 +538,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   VaultLazyRoute: VaultLazyRoute,
   FamilyDocumentsRoute: FamilyDocumentsRoute,
+  FamilyImportRoute: FamilyImportRoute,
   FamilyIntakeRoute: FamilyIntakeRoute,
   FamilyPlanRoute: FamilyPlanRoute,
   FamilyQuestionsRoute: FamilyQuestionsRoute,

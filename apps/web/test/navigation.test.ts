@@ -16,6 +16,7 @@ describe('locate', () => {
     ['/family/', 'family', 'people'],
     ['/family/intake', 'family', 'brief'],
     ['/family/questions', 'family', 'questionnaire'],
+    ['/family/import', 'family', 'questionnaire'],
     ['/compare', 'destinations', 'compare'],
     ['/family/results', 'destinations', 'routes'],
     ['/family/plan', 'plan', 'familyPlan'],

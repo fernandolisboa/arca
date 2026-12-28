@@ -35,7 +35,12 @@ export const menuAreas = [
     pages: [
       { id: 'people', path: '/family', icon: 'family' },
       { id: 'brief', path: '/family/intake', icon: 'brief' },
-      { id: 'questionnaire', path: '/family/questions', icon: 'questionnaire' },
+      {
+        id: 'questionnaire',
+        path: '/family/questions',
+        icon: 'questionnaire',
+        also: ['/family/import'],
+      },
     ],
   },
   {
