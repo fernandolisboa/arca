@@ -1271,12 +1271,12 @@ export function createCaseFiles({
         const person = rows === undefined ? undefined : personOf(rows, accountId);
         if (rows === undefined || person === undefined) return null;
         const matched = await financesToMatch(tx, rows, person.id);
-        const counted = await readEffective(tx, accountId, rows.caseId);
-        const incomes = counted && questionState(counted, person.id).finances?.incomes;
         return {
           preview: previewFeudoImport(figures, matched),
           revision: importRevision(matched),
-          incomesAnsweredByOther: JSON.stringify(incomes) !== JSON.stringify(matched.incomes),
+          incomesProposedByOther: rows.proposals.some(
+            ({ personId, questionId }) => personId === person.id && questionId === 'incomes',
+          ),
         };
       }),
 

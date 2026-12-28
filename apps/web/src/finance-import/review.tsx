@@ -115,7 +115,7 @@ function Line({
 export function Review({
   summary,
   preview,
-  incomesAnsweredByOther,
+  incomesProposedByOther,
   choices,
   countries,
   onChange,
@@ -124,7 +124,7 @@ export function Review({
 }: {
   readonly summary: FeudoSummary;
   readonly preview: FeudoPreview;
-  readonly incomesAnsweredByOther: boolean;
+  readonly incomesProposedByOther: boolean;
   readonly choices: Choices;
   readonly countries: readonly string[];
   readonly onChange: (choices: Choices) => void;
@@ -302,9 +302,9 @@ export function Review({
           );
         })}
       </Section>
-      {incomesAnsweredByOther && (
+      {incomesProposedByOther && (
         <p className="rounded-control border border-line bg-warn-bg px-4 py-3">
-          {t('feudoImport.answeredByOther')}{' '}
+          {t('feudoImport.proposedByOther')}{' '}
           <Link to="/family/questions" search={incomesQuestion} className={textLinkClass}>
             {t('feudoImport.saved.questions')}
           </Link>
@@ -349,7 +349,7 @@ export function Review({
                   { value: leaveOut, label: t('feudoImport.skip') },
                 ]}
                 onChange={(target) => {
-                  setIncome(line.category, retargetIncome(choice, target, preview));
+                  setIncome(line.category, retargetIncome(choice, target, preview, line));
                 }}
               />
               {isChosen(choice.target) && (

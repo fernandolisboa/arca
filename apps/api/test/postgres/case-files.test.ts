@@ -2097,6 +2097,7 @@ describe('importing a Feudo summary (ADR-0048)', () => {
     expect(view.assets).toEqual([]);
     expect(view.people.find(({ id }) => id === people.alice)?.finances).toBeNull();
     expect(await links(people.alice)).toEqual([]);
+    expect(preview.incomesProposedByOther).toBe(false);
     expect(await files.previewFeudo(await account(), figures)).toBeNull();
   });
 
@@ -2126,7 +2127,7 @@ describe('importing a Feudo summary (ADR-0048)', () => {
     // The routes and the read-back case see the imported amount.
     expect(
       (await files.playback(alice))?.sentences.filter(({ kind }) => kind === 'income'),
-    ).toMatchObject([{ kind: 'income' }]);
+    ).toMatchObject([{ kind: 'income', monthly: { amount: '9200', currency: 'BRL' } }]);
     expect((await events(alice)).at(-1)).toEqual({
       code: 'finances_imported',
       details: { caseId, positions: 2, incomes: 1 },
@@ -2204,7 +2205,7 @@ describe('importing a Feudo summary (ADR-0048)', () => {
     );
     const preview = await previewOf(alice);
     expect(preview.currentIncomes).toEqual([]);
-    expect(preview.incomesAnsweredByOther).toBe(true);
+    expect(preview.incomesProposedByOther).toBe(true);
     const view = viewOf(await save(alice, { incomes: [salary('9200')] }));
     expect(
       view.people.find(({ id }) => id === people.alice)?.finances?.incomes?.map(({ kind }) => kind),
@@ -2212,6 +2213,15 @@ describe('importing a Feudo summary (ADR-0048)', () => {
     expect(
       await admin(`SELECT status FROM cases.answer_proposal WHERE person_id = $1`, [people.alice]),
     ).toEqual([{ status: 'superseded' }]);
+
+    // A suggestion beside the person's own answer is told of too.
+    viewOf(
+      await files.answerQuestions(bruno, {
+        personId: people.alice,
+        answers: [{ questionId: 'incomes', answer: [proposed] }],
+      }),
+    );
+    expect((await previewOf(alice)).incomesProposedByOther).toBe(true);
   });
 
   it('leaves a line edited by hand, and offers a removed one as new', async () => {

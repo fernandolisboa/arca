@@ -241,7 +241,7 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
       <Review
         summary={opened.summary}
         preview={opened.preview}
-        incomesAnsweredByOther={opened.incomesAnsweredByOther}
+        incomesProposedByOther={opened.incomesProposedByOther}
         choices={choices}
         countries={countries}
         onChange={setChoices}

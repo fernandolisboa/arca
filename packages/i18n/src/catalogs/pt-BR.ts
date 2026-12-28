@@ -1253,8 +1253,8 @@ export const ptBR = {
     stale: 'O Feudo não lê este banco desde {date}. A média das rendas pode estar baixa.',
     jointIncomes:
       'O arquivo tem conta conjunta. Nas rendas, o que caiu nela conta inteiro, mesmo o que a outra pessoa depositou. Ajuste o valor se for o caso.',
-    answeredByOther:
-      'Outra pessoa respondeu suas rendas no questionário. Se você salvar uma renda aqui, a resposta dela deixa de contar.',
+    proposedByOther:
+      'Outra pessoa respondeu sobre suas rendas no questionário. Se você salvar uma renda aqui, essa resposta deixa de valer.',
     action: 'O que fazer',
     choose: 'Escolha',
     addAsset: 'Adicionar como bem novo',

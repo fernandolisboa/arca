@@ -36949,14 +36949,14 @@
                     "revision": {
                       "type": "string"
                     },
-                    "incomesAnsweredByOther": {
+                    "incomesProposedByOther": {
                       "type": "boolean"
                     }
                   },
                   "required": [
                     "preview",
                     "revision",
-                    "incomesAnsweredByOther"
+                    "incomesProposedByOther"
                   ]
                 }
               }

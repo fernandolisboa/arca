@@ -4,8 +4,9 @@ import { distinct } from './snapshot.js';
 
 /*
  * The summary file Feudo writes for Arca (Feudo's ADR-0015, format `feudo-arca-summary` v1),
- * validated here as untrusted input. One difference from Feudo's own schema: `institution` and
- * `name` may be null, which its connection sends when a person did not authorize names.
+ * validated here as untrusted input. Two differences from Feudo's own schema: `institution` and
+ * `name` may be null, which its connection sends when a person did not authorize names, and a
+ * `reference` is held to an ID's characters.
  */
 
 export const feudoSummaryFormat = 'feudo-arca-summary';
@@ -29,7 +30,7 @@ export const maxFeudoFileBytes = 256 * 1024;
 const position = z.strictObject({
   /**
    * Feudo's opaque account ID: it tells a later file's line apart. It is sent and stored, so it is
-   * held to an ID's characters and no name or note fits in it.
+   * held to an ID's characters, which keeps free text out.
    */
   reference: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
   kind: z.enum(['cash', 'investment']),

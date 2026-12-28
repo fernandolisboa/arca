@@ -163,7 +163,10 @@ function Answering({
   const person = questions.people.find((entry) => entry.personId === personId) ?? first;
   const [step, setStep] = useState<QuestionStep>(() => {
     const asked = questionFlow.find(({ id }) => id === search.question);
-    if (linked !== undefined && asked !== undefined) return asked.step;
+    // A link that names no person asks for the viewer's own question.
+    if (asked !== undefined && (linked !== undefined || search.person === undefined)) {
+      return asked.step;
+    }
     return person === undefined ? 'basics' : openStep(person);
   });
   const [saved, setSaved] = useState(false);

@@ -77,17 +77,22 @@ export function retargetPosition(
   return { target, share: joint ? '' : '100', liquid: 'unknown' };
 }
 
-/** An income set to replace one of the case takes its kind and country, as the case has them. */
+/**
+ * An income set to replace one of the case takes its kind and country, as the case has them; one
+ * that stops replacing it goes back to the file line's.
+ */
 export function retargetIncome(
   choice: IncomeChoice,
   target: string,
   preview: FeudoPreview,
+  line: FeudoPreview['incomes'][number],
 ): IncomeChoice {
-  const replaced =
-    isChosen(target) && target !== addNew ? preview.currentIncomes[Number(target)] : undefined;
-  return replaced === undefined
+  const existing = (value: string) =>
+    isChosen(value) && value !== addNew ? preview.currentIncomes[Number(value)] : undefined;
+  const taken = existing(target) ?? (existing(choice.target) === undefined ? undefined : line);
+  return taken === undefined
     ? { ...choice, target }
-    : { ...choice, target, kind: replaced.kind, sourceCountry: replaced.sourceCountry };
+    : { ...choice, target, kind: taken.kind ?? '', sourceCountry: taken.sourceCountry };
 }
 
 export function tally(choices: Choices) {

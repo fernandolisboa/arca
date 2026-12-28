@@ -86,13 +86,24 @@ describe('the choices of an import', () => {
 
   it('keeps the kind and country of the income a line replaces', () => {
     const choice = { target: '', kind: 'passive', monthly: '10', sourceCountry: 'PT' };
-    expect(retargetIncome(choice, '0', preview)).toEqual({
-      target: '0',
-      kind: 'active',
+    const line = {
+      category: 'income.other',
+      status: 'new',
+      monthly: { amount: '10', currency: 'BRL' },
+      average: { amount: '10', currency: 'BRL' },
+      target: 'new',
+      kind: null,
+      sourceCountry: 'PT',
+    } as const;
+    const replacing = retargetIncome(choice, '0', preview, line);
+    expect(replacing).toEqual({ target: '0', kind: 'active', monthly: '10', sourceCountry: 'BR' });
+    expect(retargetIncome(replacing, 'new', preview, line)).toEqual({
+      target: 'new',
+      kind: '',
       monthly: '10',
-      sourceCountry: 'BR',
+      sourceCountry: 'PT',
     });
-    expect(retargetIncome(choice, 'new', preview)).toEqual({ ...choice, target: 'new' });
+    expect(retargetIncome(choice, 'new', preview, line)).toEqual({ ...choice, target: 'new' });
   });
 
   it('sends only the lines marked to save, with their figures alone', () => {
