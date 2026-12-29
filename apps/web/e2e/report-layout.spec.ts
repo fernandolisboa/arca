@@ -227,8 +227,10 @@ test('lists the reports with their actions on one line', async ({ page }) => {
   await signedIn(page);
   await answerReports(page);
   await page.goto(`${databaseServer.origin}/reports`);
-  for (const width of widths) {
+  // 1280 px is the narrowest desktop: the list beside the panel is still a table there.
+  for (const width of [...widths, 1280]) {
     await page.setViewportSize({ width, height: 900 });
+    if (width >= 1280) await expect(page.getByRole('table').first()).toBeVisible();
     const share = page
       .getByRole('button', { name: /^Compartilhar o relatório / })
       .filter({ visible: true });

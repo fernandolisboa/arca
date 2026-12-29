@@ -91,7 +91,7 @@ function ReportsBoard({
   const mineId = useId();
   const sharedId = useId();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
         <section aria-labelledby={mineId} className="flex flex-col gap-4">
           <h3 id={mineId} className="font-display text-lead">
@@ -233,7 +233,7 @@ function ReportList({
   );
   return (
     <div className="@container">
-      <div className={`${cardClass} hidden @2xl:block`}>
+      <div className={`${cardClass} hidden @xl:block`}>
         <table className="w-full border-collapse text-small">
           <caption className="sr-only">{t('reports.listCaption')}</caption>
           <thead>
@@ -265,7 +265,7 @@ function ReportList({
           </tbody>
         </table>
       </div>
-      <ul className="flex flex-col gap-3 @2xl:hidden">
+      <ul className="flex flex-col gap-3 @xl:hidden">
         {reports.map((report) => (
           <li key={report.reportId} className={`${cardClass} flex flex-col gap-2 p-4`}>
             {open(report)}
@@ -301,7 +301,7 @@ function SharedList({
   );
   return (
     <div className="@container">
-      <div className={`${cardClass} hidden overflow-x-auto @lg:block`}>
+      <div className={`${cardClass} hidden overflow-x-auto @xl:block`}>
         <table className="w-full border-collapse text-small">
           <caption className="sr-only">{t('reports.sharedCaption')}</caption>
           <thead>
@@ -332,7 +332,7 @@ function SharedList({
           </tbody>
         </table>
       </div>
-      <ul className="flex flex-col gap-3 @lg:hidden">
+      <ul className="flex flex-col gap-3 @xl:hidden">
         {reports.map((report) => (
           <li key={report.reportId} className={`${cardClass} flex flex-col gap-2 p-4`}>
             {open(report)}
