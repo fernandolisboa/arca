@@ -2,7 +2,7 @@ import { cardClass, Icon, Mark, SeaScene } from '@arca/ui';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DestinationsCard, FamilyCard, PlanCard, RulesCard, VaultCard } from './area-cards.js';
-import { useGreeting } from './greeting.js';
+import { useGreeting, type Greeting } from './greeting.js';
 import type { HomeProps } from './home-props.js';
 import { BriefCall, heroTitle, kicker, NextStep, PeopleProgress, useStageNote } from './parts.js';
 import { homeShortcuts, type HomeSummary, type ShortcutArea, type StageMark } from './summary.js';
@@ -13,9 +13,11 @@ const shortcutRow = homeShortcuts.filter((area) => area !== besideCrossing);
 /** The words beside the sea scene from 1024 px, under it on a phone (spec 0006, Home). */
 export function LogbookHero({
   titleId,
+  night,
   children,
 }: {
   readonly titleId: string;
+  readonly night: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -27,7 +29,7 @@ export function LogbookHero({
         {children}
       </div>
       <div className="h-44 sm:h-64 lg:h-auto lg:min-h-80">
-        <SeaScene />
+        <SeaScene night={night} />
       </div>
     </section>
   );
@@ -35,12 +37,11 @@ export function LogbookHero({
 
 export function HeroGreeting({
   id,
-  name,
+  greeting: { date, greeting },
 }: {
   readonly id: string;
-  readonly name: string | undefined;
+  readonly greeting: Greeting;
 }) {
-  const { date, greeting } = useGreeting(name);
   return (
     <>
       <p className={`${kicker} first-letter:uppercase`}>{date}</p>
@@ -56,7 +57,7 @@ export function Shortcuts({ children }: { readonly children: ReactNode }) {
   return (
     <section
       aria-label={t('home.shortcuts')}
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-6"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] items-start gap-6"
     >
       {children}
     </section>
@@ -67,16 +68,17 @@ export function Shortcuts({ children }: { readonly children: ReactNode }) {
 export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: HomeProps) {
   const titleId = useId();
   const briefSaved = briefUpdatedAt !== undefined;
+  const greeting = useGreeting(name);
   const cards: Record<ShortcutArea, ReactNode> = {
     family: <FamilyCard key="family" view={view} briefUpdatedAt={briefUpdatedAt} />,
-    destinations: <DestinationsCard key="destinations" />,
+    destinations: <DestinationsCard key="destinations" view={view} beside />,
     plan: <PlanCard key="plan" briefSaved={briefSaved} />,
     vault: <VaultCard key="vault" />,
   };
   return (
     <>
-      <LogbookHero titleId={titleId}>
-        <HeroGreeting id={titleId} name={name} />
+      <LogbookHero titleId={titleId} night={greeting.night}>
+        <HeroGreeting id={titleId} greeting={greeting} />
         {summary !== undefined && (
           <div className="mt-2">
             {summary.briefCallLeads ? <BriefCall /> : <NextStep summary={summary} quiet={false} />}

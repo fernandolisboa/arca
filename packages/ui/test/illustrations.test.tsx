@@ -73,6 +73,26 @@ describe('MapScene', () => {
   });
 });
 
+describe('night sky', () => {
+  const scenes = (night: boolean) => [
+    renderToStaticMarkup(<SeaScene night={night} />),
+    renderToStaticMarkup(<MapScene stops={stopsOf(['done', 'current', 'later'])} night={night} />),
+    renderToStaticMarkup(<Spot name="ark" night={night} />),
+  ];
+
+  it('shows the moon and stars at night only, and they never move', () => {
+    for (const markup of scenes(true)) {
+      expect(markup).toContain('data-sky="night"');
+      expect(/<g data-sky="night">.*?<\/g><\/g>/.exec(markup)?.[0]).not.toContain('animate');
+    }
+    for (const markup of scenes(false)) expect(markup).not.toContain('data-sky');
+  });
+
+  it('takes the sun away', () => {
+    expect(renderToStaticMarkup(<SeaScene night />)).not.toContain('r="38" class="fill-il-light"');
+  });
+});
+
 describe('Spot', () => {
   it('gives each drawing its own clip, so two on a page do not share an id', () => {
     const html = renderToStaticMarkup(
