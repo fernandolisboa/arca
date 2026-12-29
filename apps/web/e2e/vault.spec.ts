@@ -16,17 +16,16 @@ import {
   seedPasskey,
   sharingStateOf,
 } from './postgres/accounts.js';
-import { reportViolations, watchProblems } from './problems.js';
+import { reportViolations, watchProblems, withoutCutConnections } from './problems.js';
 import { databaseServer } from './servers.js';
 import { expectAccessible } from './accessible.js';
 import { addFile, keepSecret, opened, scrypt, setUp } from './vault-steps.js';
 
 test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see README)');
-test.beforeAll(async () => {
-  await resetRateLimits();
-});
 
 test.beforeEach(async ({ page }) => {
+  // Together these journeys sign in more often than one address may in an hour.
+  await resetRateLimits();
   await reportViolations(page);
   await withoutAutofill(page);
 });
@@ -111,12 +110,58 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
   await expect(question).toBeHidden();
   await expect(secret).toBeVisible();
 
+  // The secret leaves the screen with the account, not when the API confirms there is no session.
+  const answerSession = Promise.withResolvers<undefined>();
+  await page.route('**/v1/session', async (route) => {
+    await answerSession.promise;
+    await route.fallback();
+  });
   await leave.click();
   await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
+  await expect(secret).toHaveCount(0);
+  answerSession.resolve(undefined);
   await expect(
     page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true }),
   ).toBeVisible();
   await expect(secret).toHaveCount(0);
+});
+
+test('keeps the secret on screen when the vault status fails right after it', async ({ page }) => {
+  const problems = watchProblems(page);
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  const create = page.getByRole('button', { name: 'Criar meu cofre' });
+  await expect(create).toBeVisible();
+
+  const vaultStatus = (url: URL) => url.pathname === '/v1/vault';
+  let failures = 0;
+  await page.route(vaultStatus, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    failures += 1;
+    return route.abort('connectionreset');
+  });
+  await create.click();
+  await expect.poll(() => failures, scrypt).toBeGreaterThan(0);
+  const secret = page.getByRole('group', { name: 'Segredo de recuperação do cofre' });
+  await expect(secret).toBeVisible();
+  const shown = await secret.innerText();
+
+  // Coming back to the tab asks again, and fails again.
+  const before = failures;
+  const comeBack = () => page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await comeBack();
+  await expect.poll(() => failures).toBeGreaterThan(before);
+  await expect(page.getByText(/^Não conseguimos ver o seu cofre agora\./)).toHaveCount(0);
+  expect(await secret.innerText()).toBe(shown);
+
+  await page.unroute(vaultStatus);
+  const answered = page.waitForResponse((response) => vaultStatus(new URL(response.url())));
+  await comeBack();
+  await answered;
+  await keepSecret(page);
+  expect(withoutCutConnections(problems)).toEqual([]);
 });
 
 test('signing out from the menu closes the open vault', async ({ page }) => {
@@ -602,10 +647,7 @@ test('finishes a rotation the server stored when its answer never arrived', asyn
   await page.getByRole('button', { name: 'Abrir o cofre' }).click();
   await expect(opened(page)).toBeVisible();
   expect(secret).not.toBe('');
-  // Only the cut connection itself, which the browser logs without its URL.
-  expect(
-    problems.filter((problem) => !problem.startsWith('Failed to load resource: net::')),
-  ).toEqual([]);
+  expect(withoutCutConnections(problems)).toEqual([]);
 });
 
 test('without PRF, the recovery secret opens the vault and the device keeps it wrapped', async ({

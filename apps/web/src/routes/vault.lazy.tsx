@@ -114,6 +114,21 @@ function Vault() {
       <SessionProblemPage title={t('vault.title')} session={session} signIn={t('vault.signIn')} />
     );
   }
+  // Shown only once, so no answer about the vault's status may take its place.
+  if (accountId !== undefined && secret !== undefined) {
+    return (
+      <Section lead={t('vault.kit.lead')}>
+        <RecoveryCodeSheet
+          part="vault"
+          code={secret}
+          onSaved={() => {
+            setSecret(undefined);
+            return Promise.resolve();
+          }}
+        />
+      </Section>
+    );
+  }
   if (status.isError) {
     return (
       <Section>
@@ -126,20 +141,6 @@ function Vault() {
     return (
       <Section wide={unlocked !== undefined}>
         <LoadingBlocks />
-      </Section>
-    );
-  }
-  if (secret !== undefined) {
-    return (
-      <Section lead={t('vault.kit.lead')}>
-        <RecoveryCodeSheet
-          part="vault"
-          code={secret}
-          onSaved={() => {
-            setSecret(undefined);
-            return Promise.resolve();
-          }}
-        />
       </Section>
     );
   }

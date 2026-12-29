@@ -31,6 +31,12 @@ export function watchProblems(page: Page): string[] {
   return problems;
 }
 
+/** Leaves out the connections a test cut itself, which the browser logs without their URL. */
+export const withoutCutConnections = (problems: readonly string[]): string[] =>
+  problems.filter(
+    (problem) => !problem.startsWith('Failed to load resource: net::ERR_CONNECTION_RESET'),
+  );
+
 /** Logs every CSP violation as a console error, so `watchProblems` sees it. */
 export async function reportViolations(page: Page): Promise<void> {
   await page.addInitScript(() => {
