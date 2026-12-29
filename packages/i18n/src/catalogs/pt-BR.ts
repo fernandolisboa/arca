@@ -1716,6 +1716,8 @@ export const ptBR = {
     retry: 'Tentar de novo',
     noVersion:
       'Os critérios dos países ainda aguardam ativação. Até lá, só contam os critérios que você criar.',
+    noActiveData:
+      'No momento, não há dados ativos dos países. Por enquanto, só contam os critérios que você criar.',
     pendingNewer:
       'Há dados mais novos dos países aguardando ativação. Até lá, a comparação usa os dados atuais.',
     jumpToWeights: 'Ajustar os pesos',
@@ -1728,7 +1730,11 @@ export const ptBR = {
     tableCaption:
       'Países em ordem de nota, com a nota de cada critério e o peso que você deu a ele.',
     countryColumn: 'País',
-    actionsColumn: 'Rotas e ações',
+    routesColumn: 'Rotas e fontes',
+    tableRegion: 'Tabela de comparação',
+    scrollBack: 'Critérios anteriores',
+    scrollForward: 'Mais critérios',
+    rowDetails: 'Detalhes de {country}',
     totalColumn: 'Nota final',
     fromData: 'Dado público',
     fromStars: 'Suas estrelas',
@@ -1750,7 +1756,10 @@ export const ptBR = {
     routes: 'Ver as rotas',
     hide: 'Ocultar',
     hideLabel: 'Ocultar {country}',
-    details: 'Ver as notas',
+    details: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}',
+    detailsLabel: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}: {country}',
+    suggestionsAndOwn: 'Sugestões e critérios próprios',
+    oldSource: 'Fonte desatualizada',
     zeroLeftOut: 'Critérios com peso 0 não aparecem aqui.',
     noData: 'sem dado',
     notRated: 'sem nota',
@@ -1775,7 +1784,7 @@ export const ptBR = {
     measuredLead: 'A nota vem de dados públicos de cada país.',
     personalTitle: 'Critérios pessoais e próprios',
     personalLead:
-      'Onde há dado público, o Arca já sugere uma nota de 1 a 5 estrelas, com a fonte. Confirme ou mude em “Ver as notas” ou “Ver as fontes”.',
+      'Onde há dado público, o Arca já sugere uma nota de 1 a 5 estrelas, com a fonte. Confirme ou mude nas notas ou nos detalhes de cada país.',
     rename: 'Renomear',
     renameLabel: 'Renomear {name}',
     newName: 'Novo nome',
@@ -1846,7 +1855,7 @@ export const ptBR = {
       stars: 'Sugestão do Arca: {n, plural, one {# estrela} other {# estrelas}}',
       scored: '{score} (sugerida)',
       confirm: 'Usar esta nota',
-      confirmFor: 'Usar a nota sugerida para {criterion} em {country}',
+      confirmFor: 'Usar esta nota para {criterion} em {country}',
       reason: {
         climate: 'temperatura média anual do país: {value} °C',
         language:
@@ -1873,6 +1882,7 @@ export const ptBR = {
     regions: {
       show: '{n, plural, one {Ver a região} other {Ver as # regiões}}',
       hide: 'Esconder as regiões',
+      count: '{n, plural, one {# região} other {# regiões}}',
       showLabel:
         '{n, plural, one {Ver a região de {country}} other {Ver as # regiões de {country}}}',
       hideLabel: 'Esconder as regiões de {country}',
