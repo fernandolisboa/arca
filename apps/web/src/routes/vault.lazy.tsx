@@ -115,7 +115,7 @@ function Vault() {
     );
   }
   // Shown only once, so no answer about the vault's status may take its place.
-  if (secret !== undefined) {
+  if (accountId !== undefined && secret !== undefined) {
     return (
       <Section lead={t('vault.kit.lead')}>
         <RecoveryCodeSheet

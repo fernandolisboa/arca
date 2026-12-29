@@ -16,7 +16,7 @@ import {
   seedPasskey,
   sharingStateOf,
 } from './postgres/accounts.js';
-import { reportViolations, watchProblems } from './problems.js';
+import { reportViolations, watchProblems, withoutCutConnections } from './problems.js';
 import { databaseServer } from './servers.js';
 import { expectAccessible } from './accessible.js';
 import { addFile, keepSecret, opened, scrypt, setUp } from './vault-steps.js';
@@ -153,10 +153,7 @@ test('keeps the secret on screen when the vault status fails right after it', as
   await comeBack();
   await answered;
   await keepSecret(page);
-  // Only the cut connections themselves, which the browser logs without their URL.
-  expect(
-    problems.filter((problem) => !problem.startsWith('Failed to load resource: net::')),
-  ).toEqual([]);
+  expect(withoutCutConnections(problems)).toEqual([]);
 });
 
 test('signing out from the menu closes the open vault', async ({ page }) => {
@@ -642,10 +639,7 @@ test('finishes a rotation the server stored when its answer never arrived', asyn
   await page.getByRole('button', { name: 'Abrir o cofre' }).click();
   await expect(opened(page)).toBeVisible();
   expect(secret).not.toBe('');
-  // Only the cut connection itself, which the browser logs without its URL.
-  expect(
-    problems.filter((problem) => !problem.startsWith('Failed to load resource: net::')),
-  ).toEqual([]);
+  expect(withoutCutConnections(problems)).toEqual([]);
 });
 
 test('without PRF, the recovery secret opens the vault and the device keeps it wrapped', async ({
