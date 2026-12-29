@@ -14,7 +14,9 @@ export const recognition = {
   noHolders:
     'Ninguém da família tem esta profissão nas respostas. Responda no questionário sobre trabalho, oferta de emprego, registro profissional ou formação, e o Arca mostra aqui para quem é.',
   step: 'Etapa {number}',
-  source: 'Fonte: {host} · conferida em {date}',
+  steps: '{count, plural, one {# etapa} other {# etapas}}',
+  index: 'Caminhos por país',
+  indexEntry: '{track} · {country}',
   track: {
     physician: 'Medicina',
   },

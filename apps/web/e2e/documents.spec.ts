@@ -190,7 +190,15 @@ async function fixtureRoute(page: Page, people: { ana: string; child: string }) 
     };
   };
   await page.route('**/v1/case/evaluations', (request) => request.fulfill({ json: evaluations }));
-  await page.route('**/v1/case/documents?*', (request) => request.fulfill({ json: read() }));
+  // The list answers for whoever is asked about, as the server's would.
+  await page.route('**/v1/case/documents?*', (request) =>
+    request.fulfill({
+      json: {
+        ...read(),
+        principalId: new URL(request.request().url()).searchParams.get('principalId'),
+      },
+    }),
+  );
   await page.route('**/v1/case/documents/marks', async (request) => {
     const response = await request.fetch();
     if (response.ok()) {
@@ -300,6 +308,57 @@ test('opens a route’s document checklist from the results and reads two people
   expect(problems).toEqual([]);
 });
 
+test('opens a route’s checklist from Documentos in two steps (#641)', async ({ page }) => {
+  const problems = watchProblems(page);
+  await signedIn(page);
+  await family(page);
+  const view = (await (await page.request.get(`${databaseServer.origin}/v1/case`)).json()) as {
+    case: CaseView;
+  };
+  const id = (name: string) =>
+    view.case.people.find(({ displayName }) => displayName === name)?.id ?? '';
+  await fixtureRoute(page, { ana: id('Ana'), child: id('Criança') });
+  await page.goto(`${databaseServer.origin}/family/documents`);
+
+  await page.getByRole('button', { name: 'Buscar uma rota' }).click();
+  const picker = page.getByRole('dialog', { name: 'Escolher uma rota' });
+  await picker.getByRole('searchbox', { name: 'Buscar por país ou rota' }).fill('portugal');
+  await picker.getByRole('button', { name: `Portugal · ${route.title}` }).click();
+
+  await expect(page.getByRole('heading', { level: 3, name: route.title })).toBeVisible();
+  const principal = page.getByLabel('Requerente principal');
+  await expect(principal).toHaveValue(id('Ana'));
+  // Another person can apply, and the choice keeps the focus while their list loads.
+  await principal.focus();
+  await principal.selectOption({ label: 'Criança' });
+  await expect(page).toHaveURL(new RegExp(`person=${id('Criança')}`));
+  await expect(principal).toBeFocused();
+  expect(await horizontalOverflow(page)).toBe(0);
+
+  expect(problems).toEqual([]);
+
+  // What was half done for one person's family list does not follow to the next. From here the
+  // mark's request is cut off on purpose.
+  await page.route('**/v1/case/documents/marks', (request) => request.abort('failed'));
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    await page.getByRole('tab', { name: 'Família toda' }).click();
+  }
+  const together = page.getByRole('region', { name: 'Família toda', exact: true });
+  await together.getByRole('button', { name: 'Já tenho' }).click();
+  await expect(together.getByText(/Não conseguimos falar com o Arca/)).toBeVisible();
+  await principal.selectOption({ label: 'Ana' });
+  await expect(page).toHaveURL(new RegExp(`person=${id('Ana')}`));
+  await expect(together.getByText(/Não conseguimos falar com o Arca/)).toHaveCount(0);
+
+  // A case edit invalidates neither read, so going back asks for both again.
+  const reread = Promise.all(
+    ['**/v1/case/plan', '**/v1/case/evaluations'].map((url) => page.waitForRequest(url)),
+  );
+  await page.getByRole('link', { name: 'Voltar para Documentos' }).click();
+  await expect(page.getByRole('button', { name: 'Buscar uma rota' })).toBeVisible();
+  await reread;
+});
+
 test('marks an item, links a vault document and finds it under the route’s country in the vault (spec #519)', async ({
   page,
 }, testInfo) => {
@@ -392,7 +451,7 @@ test('shows an illustrated empty state, still and complete with reduced motion, 
   await family(page);
   await page.goto(`${databaseServer.origin}/family/documents`);
 
-  const empty = page.getByRole('region', { name: 'Escolha uma rota primeiro' });
+  const empty = page.getByRole('region', { name: 'Escolha uma rota' });
   await expect(empty).toBeVisible();
   // The page header names the area the route belongs to, from the navigation map.
   const header = page
@@ -400,7 +459,7 @@ test('shows an illustrated empty state, still and complete with reduced motion, 
     .locator('header')
     .first();
   await expect(header.getByText('Plano', { exact: true })).toBeVisible();
-  await expect(empty.getByRole('link', { name: 'Ver as rotas da família' })).toBeVisible();
+  await expect(empty.getByRole('button', { name: 'Buscar uma rota' })).toBeVisible();
   // The drawing is decoration: hidden from screen readers, never a tab stop.
   const drawing = empty.locator('svg[data-spot="documents"]');
   await expect(drawing).toHaveAttribute('aria-hidden', 'true');

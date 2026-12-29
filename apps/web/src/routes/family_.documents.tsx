@@ -9,7 +9,6 @@ import {
 } from '@arca/api-contract/client';
 import {
   Button,
-  EmptyState,
   ProgressBar,
   StatusChip,
   Tabs,
@@ -18,17 +17,18 @@ import {
   tabPanelProps,
 } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, createContext, use, useId, useMemo, useState } from 'react';
 import { caseQuery, routeDocumentsKey, routeDocumentsQuery } from '../api.js';
 import { markFailure, setChecklistMark } from '../checklist-marks.js';
+import { RoutePicker } from '../checklist/route-picker.js';
 import { CountryFlag, FlagLead } from '../country-flag.js';
 import { type OpenedDocument, documentsQuery } from '../documents.js';
 import { SelectField } from '../forms/select-field.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { GroupedSources } from '../grouped-sources.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page, PageLoading } from '../page.js';
+import { LoadingBlocks, Page, PageLoading } from '../page.js';
 import { passkeys } from '../platform.js';
 import { useMediaQuery } from '../use-media-query.js';
 import { type UnlockedVault, useUnlockedVault } from '../vault-session.js';
@@ -57,6 +57,7 @@ function Documents() {
   const { t } = words;
   const { route = '', person = '' } = Route.useSearch();
   const session = useSession();
+  const navigate = useNavigate();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const checklist = useQuery({
@@ -65,7 +66,7 @@ function Documents() {
   });
   const title = t('checklist.title');
   const back = (
-    <Link to="/family/results" className={`${textLinkClass} self-start`}>
+    <Link to="/family/documents" className={`${textLinkClass} self-start`}>
       {t('checklist.back')}
     </Link>
   );
@@ -84,28 +85,14 @@ function Documents() {
     return (
       <Page narrow title={title}>
         <p>{t('checklist.noCase')}</p>
-        {back}
-      </Page>
-    );
-  }
-  if (route === '') {
-    return (
-      <Page title={title}>
-        <EmptyState
-          spot="documents"
-          title={t('checklist.noRouteTitle')}
-          body={t('checklist.noRoute')}
-          action={
-            <Link to="/family/results" className={buttonClass()}>
-              {t('checklist.toRoutes')}
-            </Link>
-          }
-        />
+        <Link to="/family" className={`${textLinkClass} self-start`}>
+          {t('family.title')}
+        </Link>
       </Page>
     );
   }
   const status = checklist.error instanceof ApiError ? checklist.error.status : undefined;
-  if (person === '' || status === 404 || status === 400) {
+  if (route !== '' && (person === '' || status === 404 || status === 400)) {
     return (
       <Page narrow title={title}>
         <p>{t('checklist.missing')}</p>
@@ -120,7 +107,7 @@ function Documents() {
         <Button
           onClick={() => {
             void familyCase.refetch();
-            void checklist.refetch();
+            if (route !== '') void checklist.refetch();
           }}
         >
           {t('checklist.retry')}
@@ -130,20 +117,47 @@ function Documents() {
     );
   }
   const view = familyCase.data?.case;
-  if (view === undefined || checklist.data === undefined) {
-    return <PageLoading title={title} />;
-  }
+  if (view === undefined) return <PageLoading title={title} />;
   const names = new Map(view.people.map((each) => [each.id, each.displayName]));
   const name = (id: string) => names.get(id) ?? t('results.someone');
+  if (route === '') {
+    return (
+      <Page title={title}>
+        <RoutePicker name={name} words={words} />
+      </Page>
+    );
+  }
   return (
-    <Page title={title} lead={t('checklist.lead', { name: name(checklist.data.principalId) })}>
-      <Marking
-        routeId={route}
-        country={checklist.data.route?.country}
-        accountId={session.data.accountId}
-      >
-        <Checklist checklist={checklist.data} name={name} words={words} />
-      </Marking>
+    <Page
+      title={title}
+      {...(checklist.data === undefined
+        ? {}
+        : { lead: t('checklist.lead', { name: name(checklist.data.principalId) }) })}
+    >
+      {/* Stays while another person's list loads, so the focus stays on the choice. */}
+      <div className="w-full max-w-xs">
+        <SelectField
+          label={t('results.principalApplicant')}
+          value={person}
+          onChange={(principalId) => {
+            void navigate({ to: '/family/documents', search: { route, person: principalId } });
+          }}
+          options={view.people
+            .filter((each) => each.caseMember || each.id === person)
+            .map((each) => ({ value: each.id, label: each.displayName }))}
+        />
+      </div>
+      {checklist.data === undefined ? (
+        <LoadingBlocks />
+      ) : (
+        <Marking
+          routeId={route}
+          country={checklist.data.route?.country}
+          accountId={session.data.accountId}
+        >
+          <Checklist checklist={checklist.data} name={name} words={words} />
+        </Marking>
+      )}
       {back}
     </Page>
   );
@@ -401,8 +415,16 @@ function Lists({
   const wide = useMediaQuery(sideBySideQuery);
   const tabsId = useId();
   const [chosen, setChosen] = useState<string>();
+  // Keyed by holder too: the family's list keeps its id while the principal changes, and a
+  // half-made choice or a pending save must not follow to the next person.
   const column = (list: List) => (
-    <PersonList list={list} name={name} words={words} showOriginal={showOriginal} />
+    <PersonList
+      key={`${list.id}:${list.holder}`}
+      list={list}
+      name={name}
+      words={words}
+      showOriginal={showOriginal}
+    />
   );
   if (wide) {
     return (

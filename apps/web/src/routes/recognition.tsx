@@ -1,14 +1,16 @@
 import type { RecognitionTrack } from '@arca/api-contract/client';
-import { Button, cardClass } from '@arca/ui';
+import { Button, SectionIndex } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { caseQuery, recognitionTracksQuery } from '../api.js';
 import { FlagLead } from '../country-flag.js';
-import { Page, PageLoading } from '../page.js';
-import { SourceList } from '../source-list.js';
+import { useKnowledgeWords } from '../knowledge/words.js';
+import { Page, PageColumns, PageLoading } from '../page.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
+import { indexEntries } from '../indexed-sections.js';
+import { SourcedSection } from '../sourced-section.js';
 
 export const Route = createFileRoute('/recognition')({
   component: Recognition,
@@ -37,7 +39,7 @@ function Recognition() {
     );
   }
   if (!tracks.isSuccess) {
-    return <PageLoading title={title} lead={t('recognition.lead')} />;
+    return <PageLoading title={title} lead={t('recognition.lead')} side="start" />;
   }
   const names = new Map(
     (familyCase.data?.case?.people ?? []).map((person) => [person.id, person.displayName]),
@@ -53,16 +55,39 @@ function Recognition() {
       {tracks.data.tracks.length === 0 ? (
         <p className="text-muted">{t('recognition.empty')}</p>
       ) : (
-        tracks.data.tracks.map((track) => (
-          <Track
-            key={track.id}
-            track={track}
-            holders={familyCase.isSuccess ? (holdersOf.get(track.id) ?? []) : undefined}
-          />
-        ))
+        <PageColumns sideAt="start" side={<TrackIndex tracks={tracks.data.tracks} />}>
+          {tracks.data.tracks.map((track) => (
+            <Track
+              key={track.id}
+              track={track}
+              holders={familyCase.isSuccess ? (holdersOf.get(track.id) ?? []) : undefined}
+            />
+          ))}
+        </PageColumns>
       )}
     </Page>
   );
+}
+
+const destinationId = (track: string, country: string) => `recognition-${track}-${country}`;
+
+/** Every destination of every track; the track goes in front only when there is more than one. */
+function TrackIndex({ tracks }: { readonly tracks: readonly RecognitionTrack[] }) {
+  const words = useKnowledgeWords();
+  const { t } = words;
+  const entries = indexEntries(
+    tracks.flatMap((track) =>
+      track.destinations.map(({ country, steps }) => ({
+        id: destinationId(track.id, country),
+        group: t(`recognition.track.${track.id}` as never),
+        section: words.country(country),
+        count: steps.length,
+        countLabel: t('recognition.steps', { count: steps.length }),
+      })),
+    ),
+    (track, country) => t('recognition.indexEntry', { track, country }),
+  );
+  return <SectionIndex label={t('recognition.index')} entries={entries} />;
 }
 
 function Track({
@@ -73,14 +98,11 @@ function Track({
   /** The names of the people it concerns, or nothing until the case has loaded. */
   readonly holders: readonly string[] | undefined;
 }) {
-  const { t, i18n } = useTranslation();
-  const country = new Intl.DisplayNames([i18n.language], { type: 'region', fallback: 'code' });
-  const list = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
+  const words = useKnowledgeWords();
+  const { t } = words;
   const headingId = `recognition-${track.id}`;
-  // The placeholders go back in, so the source line puts the link and the date in their place.
-  const source = t('recognition.source', { host: '{host}', date: '{date}' });
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-4">
+    <section aria-labelledby={headingId} className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h3 id={headingId} className="font-display text-lead">
           {t(`recognition.track.${track.id}` as never)}
@@ -88,40 +110,32 @@ function Track({
         {holders !== undefined && (
           <p className="text-small text-muted">
             {holders.length > 0
-              ? t('recognition.holders', { names: list.format(holders) })
+              ? t('recognition.holders', { names: words.list(holders) })
               : t('recognition.noHolders')}
           </p>
         )}
       </div>
-      <div className="grid items-start gap-5 lg:grid-cols-2 2xl:grid-cols-3">
-        {track.destinations.map((destination) => {
-          const destinationId = `${headingId}-${destination.country}`;
-          return (
-            <section
-              key={destination.country}
-              aria-labelledby={destinationId}
-              className={`${cardClass} flex flex-col gap-4 p-5`}
-            >
-              <h4 id={destinationId} className="font-display text-lead">
-                <FlagLead code={destination.country} />
-                {country.of(destination.country) ?? destination.country}
-              </h4>
-              <ol className="flex flex-col gap-4">
-                {destination.steps.map((step, index) => (
-                  <li key={step.id} className="flex flex-col gap-1">
-                    <p className="text-caption text-muted">
-                      {t('recognition.step', { number: index + 1 })}
-                    </p>
-                    <p className="font-medium">{t(`recognition.item.${step.id}.title` as never)}</p>
-                    <p className="text-small">{t(`recognition.item.${step.id}.body` as never)}</p>
-                    <SourceList sources={step.sources} message={source} />
-                  </li>
-                ))}
-              </ol>
-            </section>
-          );
-        })}
-      </div>
+      {track.destinations.map(({ country, steps }) => (
+        <SourcedSection
+          key={country}
+          id={destinationId(track.id, country)}
+          heading={
+            <span>
+              <FlagLead code={country} />
+              {words.country(country)}
+            </span>
+          }
+          countLabel={t('recognition.steps', { count: steps.length })}
+          items={steps.map((step, index) => ({
+            id: step.id,
+            overline: t('recognition.step', { number: index + 1 }),
+            title: t(`recognition.item.${step.id}.title` as never),
+            body: t(`recognition.item.${step.id}.body` as never),
+            sources: step.sources,
+          }))}
+          words={words}
+        />
+      ))}
     </section>
   );
 }
