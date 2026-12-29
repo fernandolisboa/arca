@@ -148,6 +148,13 @@ const spilling = (report: Locator) =>
       .map((box) => box.textContent.slice(0, 80)),
   );
 
+const axeViolations = async (page: Page) =>
+  (
+    await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze()
+  ).violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)]);
+
 async function expectSoundReport(page: Page) {
   const report = page.getByRole('article', { name: 'Relatório da família' });
   await expect(report).toBeVisible();
@@ -184,10 +191,13 @@ async function expectSoundReport(page: Page) {
   ).toEqual([page1, page2]);
   await expect(sources.getByText('conferida em 20/11/2026')).toBeVisible();
   await expect(sources.getByText('conferida em 25/11/2026')).toBeVisible();
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-    .analyze();
-  expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)])).toEqual([]);
+  // The ticket's screens hold in both modes of the default theme.
+  for (const mode of ['dark', 'light']) {
+    await page.locator('html').evaluate((html, value) => {
+      html.dataset['mode'] = value;
+    }, mode);
+    expect(await axeViolations(page), mode).toEqual([]);
+  }
 }
 
 test('keeps a report’s values inside its cards and groups its sources', async ({ page }) => {
@@ -220,6 +230,7 @@ test('lists the reports with their actions on one line', async ({ page }) => {
     await expect(share).toHaveCount(1);
     expect((await share.boundingBox())?.y, String(width)).toBe((await remove.boundingBox())?.y);
     expect(await horizontalOverflow(page), String(width)).toBe(0);
+    expect(await axeViolations(page), String(width)).toEqual([]);
     // The share dialog opened from the list wraps its own text.
     await share.click();
     const dialog = page.getByRole('dialog', { name: 'Compartilhar o relatório' });
