@@ -9,6 +9,20 @@ test.beforeAll(async () => {
   await resetRateLimits();
 });
 
+/**
+ * Query tells its observers on a zero timeout, which a busy machine runs after React's next
+ * render: a form must not start over from answers its screen has yet to receive.
+ */
+function lateZeroTimeouts(): void {
+  const original = window.setTimeout.bind(window);
+  window.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) =>
+    original(
+      handler,
+      delay === undefined || delay === 0 ? 100 : delay,
+      ...rest,
+    )) as typeof setTimeout;
+}
+
 // ADR-0045: a member gives an initial answer for another adult, who sees who answered it, then
 // suggests a change, which the other accepts.
 test('answers a question for another member, who sees it as theirs to confirm', async ({
@@ -21,6 +35,7 @@ test('answers a question for another member, who sees it as theirs to confirm', 
   const brunoPage = await brunoContext.newPage();
   const bruno = await signedIn(brunoPage);
   await linkAccounts(ana, bruno);
+  await brunoContext.addInitScript(lateZeroTimeouts);
 
   await page.goto(`${databaseServer.origin}/family`);
   await page.getByLabel('Seu nome').fill('Ana');

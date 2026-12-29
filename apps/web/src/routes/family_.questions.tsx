@@ -151,12 +151,15 @@ const personClass =
 
 function Answering({
   view,
-  questions,
+  questions: loaded,
 }: {
   readonly view: CaseView;
   readonly questions: CaseQuestions;
 }) {
   const { t } = useTranslation();
+  // Read here as well, so the render that starts a step over (`revision`) already has the answers
+  // behind it: the page above learns of them on a later tick.
+  const questions = useQuery({ ...caseQuestionsQuery, refetchOnMount: false }).data ?? loaded;
   const names = new Map(view.people.map((person) => [person.id, person.displayName]));
   const search = Route.useSearch();
   const linked = questions.people.find(({ personId }) => personId === search.person);
