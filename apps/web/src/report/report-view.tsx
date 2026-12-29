@@ -181,12 +181,12 @@ function Dossier({ scope, header }: LayoutProps) {
           aria-label={t('reports.contents')}
           className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 print:hidden"
         >
-          <ul className="flex gap-1 overflow-x-auto lg:flex-col">
+          <ul className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-1">
             {contents.map(([id, label]) => (
               <li key={id}>
                 <a
                   href={`#${id}`}
-                  className="flex min-h-touch items-center rounded-control px-3 text-small whitespace-nowrap text-muted hover:bg-soft hover:text-ink lg:whitespace-normal"
+                  className="flex min-h-touch items-center rounded-control border border-line px-3 text-small text-muted hover:bg-soft hover:text-ink lg:border-0"
                 >
                   {label}
                 </a>

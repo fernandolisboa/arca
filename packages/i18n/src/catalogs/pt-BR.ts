@@ -1408,6 +1408,12 @@ export const ptBR = {
         '{liquid, select, yes {, fácil de transformar em dinheiro} other {, difícil de transformar em dinheiro}}',
     },
   },
+  /** The list of official sources under a rule, shared by the screens that show one. */
+  sources: {
+    label: 'Fontes',
+    page: 'página {n}',
+    verified: 'conferida em {date}',
+  },
   /** The results screen (spec 0007, R6). */
   results: {
     title: 'Rotas para a família',

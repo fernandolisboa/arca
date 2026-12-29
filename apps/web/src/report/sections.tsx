@@ -1,13 +1,13 @@
 import type { FlaggedRouteUpdate, ReportDocument } from '@arca/api-contract/client';
 import { Disclosure, StatusChip, cardClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import { stagesOf } from '../plan/moves.js';
 import { totalsText } from '../results/amount.js';
-import { Sources } from '../results/route-detail.js';
+import { GroupedSources } from '../grouped-sources.js';
 import { statusTones } from '../results/status-tone.js';
 import {
   type ReportArgument,
@@ -17,6 +17,7 @@ import {
   concernsOn,
   eligibleMoves,
   checklistTitle,
+  durationText,
   flaggedRoutes,
   moveOutline,
   moveRules,
@@ -197,7 +198,10 @@ export function TotalText({
   readonly totals: Strategy['totals'];
   readonly words: KnowledgeWords;
 }) {
-  return <>{totalsText(totals, words) ?? words.t('reports.noCosts')}</>;
+  // A line breaks only between words, so never inside an amount, whatever the parent allows.
+  return (
+    <span className="break-normal">{totalsText(totals, words) ?? words.t('reports.noCosts')}</span>
+  );
 }
 
 export function RouteName({
@@ -285,21 +289,18 @@ export function MoveCard({
           })}
         </p>
       )}
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-small">
-        <dt className="text-muted">{t('reports.fees')}</dt>
-        <dd className="tabular-nums">
-          <TotalText totals={result.totals} words={words} />
-        </dd>
+      <dl className="flex flex-col gap-2 text-small">
+        <div>
+          <dt className="text-muted">{t('reports.fees')}</dt>
+          <dd className="font-medium tabular-nums">
+            <TotalText totals={result.totals} words={words} />
+          </dd>
+        </div>
         {result.durations.map((duration) => (
-          <Fragment key={duration.id}>
-            <dt className="text-muted">{duration.title}</dt>
-            <dd className="tabular-nums">
-              {t('reports.durationRange', {
-                min: words.duration(duration.min),
-                max: words.duration(duration.max),
-              })}
-            </dd>
-          </Fragment>
+          <div key={duration.id}>
+            <dt className="text-muted break-words">{duration.title}</dt>
+            <dd className="font-medium tabular-nums">{durationText(duration, words)}</dd>
+          </div>
         ))}
       </dl>
       {result.stale && <p className="text-small text-warn-ink">{t('reports.stale')}</p>}
@@ -335,6 +336,7 @@ export function MoveCard({
       <Disclosure
         title={t('reports.rulesTitle')}
         level={5}
+        region={false}
         defaultOpen={false}
         className="report-print-open rounded-card border border-line px-3 print:border-0 print:px-0"
       >
@@ -342,7 +344,7 @@ export function MoveCard({
           {moveRules(move, words).map((item) => (
             <div key={item.key} className="flex flex-col gap-0.5">
               <p>{item.line}</p>
-              <Sources sources={item.sources} words={words} />
+              <GroupedSources sources={item.sources} words={words} />
             </div>
           ))}
         </div>
@@ -370,8 +372,7 @@ export function Arguments({
     attention: 'text-warn-ink',
   } as const;
   return (
-    <section
-      aria-label={title}
+    <div
       className={`${cardClass} flex flex-col gap-3 p-4 break-inside-avoid ${kind === 'attention' ? 'bg-warn-bg' : ''}`}
     >
       <h4 className="font-medium">{title}</h4>
@@ -389,7 +390,7 @@ export function Arguments({
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -411,7 +412,7 @@ export function ArgumentBody({
             <span className="font-medium text-accent">
               {words.t('reports.basis', { title: basis.title })}
             </span>
-            <Sources sources={basis.sources} words={words} />
+            <GroupedSources sources={basis.sources} words={words} />
           </div>
         ))
       )}
@@ -534,6 +535,7 @@ export function StrategyDetails({
     <Disclosure
       title={t('reports.alternativeDetails')}
       level={5}
+      region={false}
       defaultOpen={false}
       className="report-print-open rounded-card border border-line px-3 print:border-0 print:px-0"
     >
@@ -583,10 +585,10 @@ export function StrategyFigures({
   const { eligible, of } = eligibleMoves(strategy);
   const { going, maybe } = peopleMoved(strategy, document);
   return (
-    <dl className="grid grid-cols-3 gap-2 border-y border-line py-2 text-caption text-muted">
-      <div className="flex min-w-0 flex-col">
+    <dl className="flex flex-wrap gap-x-6 gap-y-2 border-y border-line py-2 text-caption text-muted">
+      <div className="flex flex-col">
         <dt>{t('reports.fees')}</dt>
-        <dd className="text-small font-medium text-ink tabular-nums break-words">
+        <dd className="text-small font-medium text-ink tabular-nums">
           <TotalText totals={strategy.totals} words={words} />
         </dd>
       </div>
@@ -764,7 +766,7 @@ export function SetAside({ scope }: { readonly scope: ReportScope }) {
                   {result.failed.map((item) => (
                     <li key={item.id} className="flex flex-col">
                       <span>{item.title}</span>
-                      <Sources sources={item.sources} words={words} />
+                      <GroupedSources sources={item.sources} words={words} />
                     </li>
                   ))}
                 </ul>

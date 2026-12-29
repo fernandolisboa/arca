@@ -11,6 +11,16 @@ export type Strategy = ReportDocument['strategies'][number];
 export type ReportMove = Strategy['moves'][number];
 export type ReportArgument = Strategy['pros'][number];
 
+/** A duration's range as the report reads it; equal ends are said once. */
+export function durationText(
+  { min, max }: { readonly min: string; readonly max: string },
+  words: DocumentWords,
+): string {
+  const from = words.duration(min);
+  const to = words.duration(max);
+  return from === to ? from : words.t('reports.durationRange', { min: from, max: to });
+}
+
 /** The strategy the report recommends, which the checked reply always keeps. */
 export function recommendedOf(document: ReportDocument): Strategy | undefined {
   return document.strategies.find(({ recommended }) => recommended) ?? document.strategies[0];

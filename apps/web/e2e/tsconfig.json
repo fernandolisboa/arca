@@ -5,7 +5,7 @@
     "types": ["node"],
     "noEmit": true,
     "composite": false,
-    "rootDir": "${configDir}",
+    "rootDir": "${configDir}/..",
     "tsBuildInfoFile": null
   },
   "include": ["."]
