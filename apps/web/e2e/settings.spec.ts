@@ -91,29 +91,40 @@ test('opens the category the address names, and the first one for an unknown nam
   await expect(page.getByRole('heading', { level: 3, name: 'Aparência' })).toBeVisible();
 });
 
-test('applies a choice at once and clears it back to the default', async ({ page }) => {
+test('keeps never choosing apart from choosing the default, and clears back', async ({ page }) => {
   await openSettings(page);
   const colors = page.getByRole('group', { name: 'Cores' });
-  await expect(colors.getByRole('radio', { name: 'Padrão (Caderno)' })).toBeChecked();
+  // The default says so on its own option and is checked while nothing is stored.
+  const byDefault = colors.getByRole('radio', { name: 'Caderno Padrão' });
+  await expect(byDefault).toBeChecked();
+  await expect(colors.getByRole('radio')).toHaveCount(4);
+  expect(await stored(page)).toBeNull();
+
+  // Picking the default while nothing is stored is already a choice.
+  await byDefault.click();
+  expect(await stored(page)).toEqual({ v: 1, axes: { theme: 'notebook' } });
 
   await colors.getByRole('radio', { name: 'Painel' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'panel');
   expect(await stored(page)).toEqual({ v: 1, axes: { theme: 'panel' } });
 
-  // Picking the default value explicitly is a choice of its own, kept in storage.
-  await colors.getByRole('radio', { name: 'Caderno', exact: true }).check();
+  // So is going back to it.
+  await byDefault.check();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook');
   expect(await stored(page)).toEqual({ v: 1, axes: { theme: 'notebook' } });
 
-  await colors.getByRole('radio', { name: 'Padrão (Caderno)' }).check();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook');
+  await page.getByRole('button', { name: 'Voltar estas opções ao padrão' }).click();
+  await expect(byDefault).toBeChecked();
   expect(await stored(page)).toBeNull();
 });
 
 test('works by keyboard and clears one category at a time', async ({ page }) => {
   await openSettings(page);
   const corners = page.getByRole('group', { name: 'Cantos' });
-  await corners.getByRole('radio', { name: 'Padrão (Retos)' }).focus();
-  await page.keyboard.press('ArrowDown');
+  await corners.getByRole('radio', { name: 'Retos Padrão' }).focus();
+  await page.keyboard.press('Space');
+  expect(await stored(page)).toEqual({ v: 1, axes: { corners: 'square' } });
+  await page.keyboard.press('ArrowUp');
   await expect(corners.getByRole('radio', { name: 'Suaves', exact: true })).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-corners', 'soft');
 

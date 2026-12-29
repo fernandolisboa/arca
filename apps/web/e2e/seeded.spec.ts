@@ -86,19 +86,32 @@ test('the seed admin activates a version, reads and closes its reports, then rej
     .getByRole('navigation', { name: 'Categorias' })
     .getByRole('link', { name: 'Base de conhecimento' })
     .click();
-  await page.getByRole('link', { name: 'Abrir a tela de ativação' }).click();
+  await page.getByRole('link', { name: 'Abrir as regras' }).click();
   // A wide screen opens on the countries down the side; the picked one's lists sit side by side.
   const countries = page.getByRole('navigation', { name: 'Países' });
-  const usa = countries.getByRole('button', { name: /^Estados Unidos:/ });
+  const usa = countries.getByRole('button', { name: 'Estados Unidos', exact: true });
   await usa.click();
   await expect(usa).toHaveAttribute('aria-pressed', 'true');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    // No tab sits past the right edge, where a phone would cut it.
+    for (const tab of await page.getByRole('tab').all()) {
+      const box = await tab.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? width)).toBeLessThanOrEqual(width);
+    }
+    await expectNoAxeViolations(page);
+  }
   const proposed = page.getByRole('region', { name: 'Propostas', exact: true });
   await proposed
-    .getByRole('button', { name: new RegExp(`^EB-5 immigrant investor .* versão ${version}\\b`) })
+    .getByRole('button', {
+      name: new RegExp(`^EB-5, investidor imigrante .* versão ${version}\\b`),
+    })
     .click();
   await expect(
-    page.getByRole('heading', { level: 3, name: new RegExp(`EB-5 .* versão ${version}\\b`) }),
+    page.getByRole('heading', { level: 3, name: new RegExp(`EB-5.* versão ${version}\\b`) }),
   ).toBeVisible();
+  // The stored title stays in sight under the translated one.
+  await expect(page.getByText('EB-5 immigrant investor (permanent residence)')).toBeVisible();
   // The review is a wizard: Next and Back move one step, the step list jumps to any of them.
   await expect(page.getByRole('region', { name: 'O que mudou' })).toBeVisible();
   await page.getByRole('button', { name: 'Próximo: Configurações da versão' }).click();
@@ -127,7 +140,9 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   await page.reload();
   await usa.click();
   await proposed
-    .getByRole('button', { name: new RegExp(`^EB-5 immigrant investor .* versão ${version}\\b`) })
+    .getByRole('button', {
+      name: new RegExp(`^EB-5, investidor imigrante .* versão ${version}\\b`),
+    })
     .click();
   const summaryToggle = summary.getByRole('button', { name: 'Resumo feito pelo Arca' });
   await expect(summaryToggle).toHaveAttribute('aria-expanded', 'false');
@@ -194,10 +209,10 @@ test('the seed admin activates a version, reads and closes its reports, then rej
 
   await memberReportsARequirement(browser);
   await page.reload();
-  await countries.getByRole('button', { name: /^Estados Unidos:/ }).click();
+  await countries.getByRole('button', { name: 'Estados Unidos', exact: true }).click();
   await page.getByRole('tab', { name: /^Pedidos e avisos/ }).click();
   const reports = page.getByRole('region', { name: 'Avisos de regra errada' });
-  await expect(reports).toContainText(new RegExp(`EB-5 .* \\(versão ${version}\\), requisito`));
+  await expect(reports).toContainText(new RegExp(`EB-5.* \\(versão ${version}\\), requisito`));
   await expect(reports).toContainText(/valor errado: \d+ avisos?/);
   await expect(reports).not.toContainText('Uma observação sintética');
   for (const close of await reports
@@ -209,7 +224,9 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   await page.getByRole('tab', { name: 'Regras' }).click();
   await page
     .getByRole('region', { name: 'Ativas', exact: true })
-    .getByRole('button', { name: new RegExp(`^EB-5 immigrant investor .* versão ${version}\\b`) })
+    .getByRole('button', {
+      name: new RegExp(`^EB-5, investidor imigrante .* versão ${version}\\b`),
+    })
     .click();
 
   await reviewStep(page, 'Decisão');
@@ -256,12 +273,12 @@ test('the seed admin reviews, activates and rejects a comparison version (ADR-00
   await page.goto(`${databaseServer.origin}/knowledge`);
   await page
     .getByRole('navigation', { name: 'Países' })
-    .getByRole('button', { name: /^Comparar destinos:/ })
+    .getByRole('button', { name: 'Comparar destinos', exact: true })
     .click();
   const proposed = page.getByRole('region', { name: 'Propostas', exact: true });
-  await proposed.getByRole('button', { name: /^Destination comparison · versão 1\b/ }).click();
+  await proposed.getByRole('button', { name: /^Comparar destinos · versão 1\b/ }).click();
   await expect(
-    page.getByRole('heading', { level: 3, name: 'Destination comparison · versão 1' }),
+    page.getByRole('heading', { level: 3, name: 'Comparar destinos · versão 1' }),
   ).toBeVisible();
   await expect(page.getByRole('region', { name: 'Critérios' })).toContainText('cost-of-living');
   const indicators = page.getByRole('region', { name: 'Indicadores dos países' });
@@ -396,11 +413,13 @@ test('the seed admin points out an error on a version and closes the request (AD
   await page.goto(`${databaseServer.origin}/knowledge`);
   await page
     .getByRole('navigation', { name: 'Países' })
-    .getByRole('button', { name: /^Estados Unidos:/ })
+    .getByRole('button', { name: 'Estados Unidos', exact: true })
     .click();
   const proposed = page.getByRole('region', { name: 'Propostas', exact: true });
   await proposed
-    .getByRole('button', { name: new RegExp(`^EB-5 immigrant investor .* versão ${version}\\b`) })
+    .getByRole('button', {
+      name: new RegExp(`^EB-5, investidor imigrante .* versão ${version}\\b`),
+    })
     .click();
   await page.getByRole('button', { name: 'Apontar erro' }).first().click();
   const form = page.getByRole('form', { name: 'Apontar erro na regra' });

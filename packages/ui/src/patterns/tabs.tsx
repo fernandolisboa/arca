@@ -17,6 +17,8 @@ export interface TabsProps<V extends string> {
   readonly idBase: string;
   /** Where the bar sits, such as a sticky position; the tabs' own look stays here. */
   readonly className?: string;
+  /** On a phone, the chips break into lines where they would otherwise scroll out of sight. */
+  readonly wrap?: boolean;
 }
 
 const tabId = (idBase: string, value: string) => `${idBase}-tab-${value}`;
@@ -52,6 +54,10 @@ export function nextTabIndex(key: string, index: number, count: number): number 
 export const phoneBottomBarClass =
   'max-md:sticky max-md:bottom-[var(--shell-bottom,0px)] max-md:z-10';
 
+/** Chips on one line that scrolls, fading out at the edge that holds more. */
+const scrollingChips =
+  'overflow-x-auto max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]';
+
 /**
  * The ARIA tabs pattern for a screen that renders only the selected panel: arrow keys, Home and
  * End select, and only the selected tab is a Tab stop. Chips below 768 px, an underlined row above.
@@ -63,6 +69,7 @@ export function Tabs<V extends string>({
   onChange,
   idBase,
   className = '',
+  wrap = false,
 }: TabsProps<V>) {
   const buttonsRef = useRef(new Map<string, HTMLButtonElement>());
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -82,7 +89,7 @@ export function Tabs<V extends string>({
       role="tablist"
       aria-label={label}
       onKeyDown={move}
-      className={`flex gap-1.5 overflow-x-auto [scrollbar-width:none] max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] md:gap-6 md:border-b md:border-line ${className}`}
+      className={`flex gap-1.5 [scrollbar-width:none] md:gap-6 md:border-b md:border-line ${wrap ? 'max-md:flex-wrap md:overflow-x-auto' : scrollingChips} ${className}`}
     >
       {tabs.map((tab) => {
         const selected = tab.value === value;

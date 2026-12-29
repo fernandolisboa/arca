@@ -58,6 +58,9 @@ export const ptBR = {
   /** The Settings page (spec 0006, R9). Option labels follow the axis identifiers. */
   settings: {
     title: 'Configurações',
+    lead: 'Aparência, navegação, acessibilidade e a sua conta.',
+    /** The names the list of the account's other screens is known by. */
+    accountPages: 'Mais da sua conta',
     /** The page's categories, in its side menu on wide screens and on top on phones. */
     sections: {
       label: 'Categorias',
@@ -243,8 +246,9 @@ export const ptBR = {
     },
     appearance: {
       title: 'Aparência',
-      intro: 'As mudanças valem na hora e ficam salvas neste aparelho.',
-      useDefault: 'Padrão ({value})',
+      intro:
+        'As mudanças valem na hora e ficam salvas neste aparelho. Enquanto você não escolher, vale a opção marcada como Padrão.',
+      defaultTag: 'Padrão',
       clearSection: 'Voltar estas opções ao padrão',
       cleared: 'Estas opções voltaram ao padrão.',
       looks: {
@@ -1470,7 +1474,7 @@ export const ptBR = {
     pickRoute: 'Escolha uma rota na tabela para ver os detalhes.',
     unnamed: 'Ainda sem versão ativa, e por isso fora da lista: {routes}.',
     unnamedCountry: '{country} ({n, plural, one {# rota} other {# rotas}})',
-    unnamedAdmin: 'Ver na tela de ativação',
+    unnamedAdmin: 'Ver nas regras',
     principalTabs: 'Quem pede como requerente principal',
     principal: '{name} como requerente principal',
     familyTitle: 'Quem vai junto',
@@ -1939,7 +1943,11 @@ export const ptBR = {
   },
   /** The activation screen (spec 0007, R7), shown to admins only. */
   knowledge: {
-    title: 'Tela de ativação',
+    title: 'Regras',
+    /** A route with no title in Portuguese yet says which language it is showing. */
+    englishTitle: '{title} (título em inglês)',
+    /** Before the English title as the version stores it, under the translated heading. */
+    storedTitle: 'Título como está na regra:',
     /** An owner-list admin's correction requests on a version (ADR-0029). */
     corrections: {
       open: 'Apontar erro',
@@ -2060,7 +2068,7 @@ export const ptBR = {
     retry: 'Tentar de novo',
     settings: {
       intro: 'Você aprova as versões de rota que o Arca usa nas avaliações.',
-      open: 'Abrir a tela de ativação',
+      open: 'Abrir as regras',
     },
     /** The versions split into lists, each grouped by country. */
     lists: {
@@ -2068,7 +2076,7 @@ export const ptBR = {
       proposed: 'Propostas',
       active: 'Ativas',
       previous: 'Anteriores',
-      sections: 'Partes da tela de ativação',
+      sections: 'Partes das regras',
       rules: 'Regras',
       lead: {
         proposed: 'Esperam sua decisão. Abra uma para ativar ou recusar.',
@@ -2086,7 +2094,7 @@ export const ptBR = {
         '{state, select, rejected {Recusada} proposed {Substituída, sem decisão} other {Substituída}}',
       countries: 'Países',
       tally:
-        '{country}: {proposed, plural, one {# proposta} other {# propostas}}, {active, plural, one {# ativa} other {# ativas}}, {previous, plural, one {# anterior} other {# anteriores}}, {waiting, plural, =0 {nenhum pedido esperando} one {# pedido esperando} other {# pedidos esperando}}',
+        '{proposed, plural, one {# proposta} other {# propostas}}, {active, plural, one {# ativa} other {# ativas}}, {previous, plural, one {# anterior} other {# anteriores}}, {waiting, plural, =0 {nenhum pedido esperando} one {# pedido esperando} other {# pedidos esperando}}',
       requestsTitle: 'Pedidos e avisos',
       requestCount: '{n, plural, =0 {Nada por enquanto} one {# item} other {# itens}}',
       /** What a folded card says about the versions under it. */

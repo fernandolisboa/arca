@@ -59,9 +59,12 @@ export function ReportsSection({
   const [failed, setFailed] = useState<string>();
   const baseId = useId();
   const title = t('knowledge.reports.title');
-  const titleOf = (routeId: string, versionNumber: number) =>
-    versions.find((version) => version.routeId === routeId && version.number === versionNumber)
-      ?.title ?? routeId;
+  const titleOf = (routeId: string, versionNumber: number) => {
+    const found = versions.find(
+      (version) => version.routeId === routeId && version.number === versionNumber,
+    );
+    return found === undefined ? routeId : words.routeTitle(found);
+  };
   const listed = reports.data?.reports.filter(
     ({ routeId }) => country === undefined || countryOfRoute(versions, routeId) === country,
   );

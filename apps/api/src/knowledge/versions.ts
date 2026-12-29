@@ -12,7 +12,7 @@ import {
   supersededVersions,
   versionView,
 } from '@arca/domain';
-import type { RuleData } from '@arca/knowledge';
+import type { RuleData, RuleTexts } from '@arca/knowledge';
 import { type DisplayCatalog, createDisplayCatalog } from '@arca/knowledge/display';
 
 export interface KnowledgeVersions {
@@ -22,7 +22,9 @@ export interface KnowledgeVersions {
   readonly view: (
     routeId: string,
     number: number,
-  ) => Promise<(VersionView & { readonly casesHash: string }) | undefined>;
+  ) => Promise<
+    (VersionView & { readonly casesHash: string; readonly localTitle?: string }) | undefined
+  >;
   /** A route's version identities, which never carry a version's content. */
   readonly identities: (routeId: string) => Promise<readonly VersionIdentity[]>;
   /** The hosts of a country's newest official-domain list, by its lower-case code; none without one. */
@@ -41,6 +43,8 @@ export interface KnowledgeVersionSettings {
   readonly today: () => CalendarDate;
   /** The rules in the database (ADR-0031). */
   readonly rules: () => Promise<RuleData>;
+  /** The route titles in the screen's language (ADR-0037); none ships without them. */
+  readonly texts?: RuleTexts;
 }
 
 const displays = new WeakMap<RuleData, DisplayCatalog>();
@@ -63,7 +67,12 @@ export function createKnowledgeVersions({
   states,
   today,
   rules,
+  texts,
 }: KnowledgeVersionSettings): KnowledgeVersions {
+  const localized = (routeId: string, title: string) => {
+    const localTitle = texts?.(routeId, title);
+    return localTitle === undefined ? {} : { localTitle };
+  };
   const displayed = async () => displayOf(await rules());
   return {
     list: async () => {
@@ -85,6 +94,7 @@ export function createKnowledgeVersions({
           routeId: identity.routeId,
           number: identity.number,
           title: version.title,
+          ...localized(identity.routeId, version.title),
           country: version.country,
           effectiveFrom: identity.effectiveFrom,
           hash: identity.hash,
@@ -118,7 +128,9 @@ export function createKnowledgeVersions({
         today: today(),
         hostOf: catalog.hostOf,
       });
-      return view === undefined ? undefined : { ...view, casesHash };
+      return view === undefined
+        ? undefined
+        : { ...view, ...localized(routeId, view.title), casesHash };
     },
 
     comparisons: async () => {

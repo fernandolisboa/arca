@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, recoveryKitQuery, vaultStatusQuery } from '../api.js';
 import { newRecoveryCode } from '../enrollment.js';
-import { Page, LoadingBlocks } from '../page.js';
+import { formColumnClass, Page, LoadingBlocks } from '../page.js';
 import { RecoveryCodeSheet } from '../recovery-code.js';
 import { passkeys } from '../platform.js';
 import { commonFailure, reach, type CommonFailure } from '../requests.js';
@@ -95,8 +95,8 @@ function RecoveryKit() {
 function Section({ children }: { readonly children?: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <Page narrow title={t('recoveryKit.title')} lead={t('recoveryKit.lead')}>
-      {children}
+    <Page title={t('recoveryKit.title')} lead={t('recoveryKit.lead')} spot="chest">
+      <div className={formColumnClass}>{children}</div>
     </Page>
   );
 }

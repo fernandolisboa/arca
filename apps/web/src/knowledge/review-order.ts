@@ -7,7 +7,7 @@ export interface CountryGroup<V> {
 }
 
 /** Proposed versions grouped by country, countries and versions each in name order. */
-export function reviewOrder<V extends Pick<KnowledgeVersion, 'country' | 'title'>>(
+export function reviewOrder<V extends Pick<KnowledgeVersion, 'country' | 'title' | 'localTitle'>>(
   versions: readonly V[],
   name: (country: string) => string,
 ): readonly CountryGroup<V>[] {
@@ -18,7 +18,9 @@ export function reviewOrder<V extends Pick<KnowledgeVersion, 'country' | 'title'
   return [...groups]
     .map(([country, listed]) => ({
       country,
-      versions: listed.toSorted((left, right) => left.title.localeCompare(right.title)),
+      versions: listed.toSorted((left, right) =>
+        (left.localTitle ?? left.title).localeCompare(right.localTitle ?? right.title),
+      ),
     }))
     .toSorted((left, right) => name(left.country).localeCompare(name(right.country)));
 }
@@ -27,6 +29,7 @@ export function reviewOrder<V extends Pick<KnowledgeVersion, 'country' | 'title'
 export interface RouteGroup<V> {
   readonly routeId: string;
   readonly title: string;
+  readonly localTitle?: string | undefined;
   readonly versions: readonly V[];
 }
 
@@ -34,7 +37,7 @@ export interface RouteGroup<V> {
  * A country's versions by route (one visa or way in), in the order the routes first appear, each
  * named by its first version's title.
  */
-export function byRoute<V extends Pick<KnowledgeVersion, 'routeId' | 'title'>>(
+export function byRoute<V extends Pick<KnowledgeVersion, 'routeId' | 'title' | 'localTitle'>>(
   versions: readonly V[],
 ): readonly RouteGroup<V>[] {
   const routes = new Map<string, V[]>();
@@ -43,7 +46,9 @@ export function byRoute<V extends Pick<KnowledgeVersion, 'routeId' | 'title'>>(
   }
   return [...routes].flatMap(([routeId, listed]) => {
     const [first] = listed;
-    return first === undefined ? [] : [{ routeId, title: first.title, versions: listed }];
+    return first === undefined
+      ? []
+      : [{ routeId, title: first.title, localTitle: first.localTitle, versions: listed }];
   });
 }
 

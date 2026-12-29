@@ -52,6 +52,7 @@ export function Fold({
   count,
   summary,
   level = 4,
+  region = true,
   className,
   children,
 }: {
@@ -64,6 +65,8 @@ export function Fold({
   readonly count?: number | undefined;
   readonly summary: string;
   readonly level?: 4 | 5;
+  /** False where the same title repeats on one screen, so no two landmarks share a name. */
+  readonly region?: boolean;
   readonly className: string;
   readonly children: ReactNode;
 }) {
@@ -74,6 +77,7 @@ export function Fold({
       title={title}
       lead={lead}
       level={level}
+      region={region}
       open={open}
       onOpenChange={(next) => {
         folds.set(id, next);

@@ -113,7 +113,10 @@ export function AccountDeletionSection() {
           : t('settings.accountDeletion.failure', { reason: state.failure })
         : '';
   return (
-    <section aria-labelledby="account-deletion-title" className="flex flex-col items-start gap-3">
+    <section
+      aria-labelledby="account-deletion-title"
+      className="mt-6 flex flex-col items-start gap-3 border-t border-line pt-6"
+    >
       <h4 id="account-deletion-title" className="text-lead font-medium">
         {t('settings.accountDeletion.title')}
       </h4>
@@ -136,6 +139,7 @@ export function AccountDeletionSection() {
       ) : (
         !requested && (
           <Button
+            variant="quiet-danger"
             disabled={state === 'waiting'}
             aria-busy={state === 'waiting'}
             onClick={() => {

@@ -1,4 +1,4 @@
-import { PageHeader } from '@arca/ui';
+import { PageHeader, type SpotName } from '@arca/ui';
 import { useLocation } from '@tanstack/react-router';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,21 +9,21 @@ import { pageIntroId } from './tour/tours.js';
  * A page with its header, across the shell's full width so a wide screen lays panels side by
  * side. The header names the area the route belongs to and shows its drawing (spec 0006, Page
  * header), in every state of the page. `narrow` keeps a centered column for short forms; a page
- * outside the areas, such as signing in, then gets a plain title, and `compactHeader` asks for
- * one inside an area, for the vault's set-up and unlock steps.
+ * outside the areas, such as signing in, then gets a plain title. `spot` gives a page outside
+ * the areas its drawing.
  */
 export function Page({
   title,
   lead,
   narrow = false,
-  compactHeader = false,
+  spot,
   actions,
   children,
 }: {
   readonly title: string;
   readonly lead?: string;
   readonly narrow?: boolean;
-  readonly compactHeader?: boolean;
+  readonly spot?: SpotName;
   /** Controls for the whole screen, at the top right beside the title. */
   readonly actions?: ReactNode;
   readonly children?: ReactNode;
@@ -31,7 +31,7 @@ export function Page({
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const titleId = useId();
-  const area = compactHeader ? undefined : areaAt(pathname);
+  const area = areaAt(pathname);
   return (
     <section
       aria-labelledby={titleId}
@@ -44,14 +44,17 @@ export function Page({
         title={title}
         lead={lead}
         actions={actions}
-        compact={compactHeader || (narrow && area === undefined)}
+        compact={narrow && area === undefined}
         areaLabel={area === undefined ? undefined : t(`shell.areas.${area.id}`)}
-        spot={area?.spot}
+        spot={area?.spot ?? spot}
       />
       {children}
     </section>
   );
 }
+
+/** A short form under a full page header: kept to a readable measure, aligned with the title. */
+export const formColumnClass = 'flex max-w-md flex-col gap-5';
 
 /**
  * Where a page keeps its side column: at the `start` for an index, or a `list` that already fits

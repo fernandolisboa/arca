@@ -131,7 +131,7 @@ async function chooseHomeStyle(
   await page.goto(`${databaseServer.origin}/settings?section=appearance`);
   await page
     .getByRole('group', { name: 'Estilo do início' })
-    .getByRole('radio', { name: style, exact: true })
+    .getByRole('radio', { name: new RegExp(`^${style}( Padrão)?$`) })
     .check();
   await page.goto(databaseServer.origin);
 }

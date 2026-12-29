@@ -42,6 +42,27 @@ describe('the activation screen reads (spec 0007, R7)', () => {
     expect(listed.filter(({ state }) => state === 'proposed')).toHaveLength(listed.length - 1);
   });
 
+  it('names each route in Portuguese only where a translation ships (ADR-0037)', async () => {
+    const { routeId, number } = singleVersionEntry.identity;
+    const translated = createKnowledgeVersions({
+      states: () => Promise.resolve(new Map()),
+      today: () => parseCalendarDate('2026-11-06'),
+      rules: () => Promise.resolve(bundledRuleData),
+      texts: (route) => (route === routeId ? 'Rota traduzida' : undefined),
+    });
+    const listed = await translated.list();
+    expect(
+      listed.find((version) => version.routeId === routeId && version.number === number),
+    ).toMatchObject({ title: singleVersionEntry.version.title, localTitle: 'Rota traduzida' });
+    expect(listed.filter((version) => version.routeId !== routeId)).not.toContainEqual(
+      expect.objectContaining({ localTitle: expect.any(String) as string }),
+    );
+    expect(VersionView.parse(await translated.view(routeId, number)).localTitle).toBe(
+      'Rota traduzida',
+    );
+    expect((await versions.list())[0]).not.toHaveProperty('localTitle');
+  });
+
   it('marks the EB-5 versions no date from today on selects as superseded', async () => {
     const eb5 = (await versions.list()).filter(({ routeId }) => routeId === 'us-eb5');
     const superseded = eb5

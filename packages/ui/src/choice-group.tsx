@@ -3,6 +3,8 @@ import { useId, type ReactNode } from 'react';
 export interface Choice<V extends string> {
   readonly value: V;
   readonly label: string;
+  /** A short word on the answer itself, such as "Padrão"; part of its accessible name. */
+  readonly tag?: string;
   /** A small live sample beside the label, such as color swatches or the font itself. */
   readonly preview?: ReactNode;
 }
@@ -14,6 +16,8 @@ export interface ChoiceGroupProps<V extends string> {
   /** The checked choice. */
   readonly value: V;
   readonly onChange: (value: V) => void;
+  /** The checked answer picked again, which a radio reports as no change. */
+  readonly onRepick?: (value: V) => void;
   /** Short answers side by side, each as wide as its label, instead of a full-width grid. */
   readonly inline?: boolean;
   /** Keeps the legend and description for screen readers only, where the screen shows them elsewhere. */
@@ -33,6 +37,7 @@ export function ChoiceGroup<V extends string>({
   choices,
   value,
   onChange,
+  onRepick,
   inline = false,
   legendHidden = false,
   before,
@@ -72,9 +77,23 @@ export function ChoiceGroup<V extends string>({
               onChange={() => {
                 onChange(choice.value);
               }}
+              onClick={() => {
+                if (choice.value === value) onRepick?.(value);
+              }}
+              // Space on a checked radio sends no click.
+              onKeyDown={(event) => {
+                if (event.key === ' ' && choice.value === value) onRepick?.(value);
+              }}
               className="size-4 shrink-0 accent-(--arca-primary)"
             />
-            <span className="min-w-0 flex-1">{choice.label}</span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+              {choice.label}
+              {choice.tag !== undefined && (
+                <span className="rounded-chip border border-line px-2 text-caption text-muted">
+                  {choice.tag}
+                </span>
+              )}
+            </span>
             {choice.preview}
           </label>
         ))}

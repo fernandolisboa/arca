@@ -174,14 +174,20 @@ export function CountryRows({
             {named ? (
               <>
                 <span className="sr-only">
-                  {t('knowledge.versionTitle', { title: version.title, number: version.number })}
+                  {t('knowledge.versionTitle', {
+                    title: words.routeTitle(version),
+                    number: version.number,
+                  })}
                 </span>
                 <span aria-hidden="true">
                   {t('knowledge.review.versionNumber', { number: version.number })}
                 </span>
               </>
             ) : (
-              t('knowledge.versionTitle', { title: version.title, number: version.number })
+              t('knowledge.versionTitle', {
+                title: words.routeTitle(version),
+                number: version.number,
+              })
             )}
           </span>
           <span className="text-small text-muted">
@@ -199,8 +205,10 @@ export function CountryRows({
       <Fold
         id={`${foldId}:${route.routeId}`}
         fallback
-        title={route.title}
+        title={words.routeTitle(route)}
         level={5}
+        // The same route shows under each list it has versions in.
+        region={false}
         summary={spanSummary(route.versions, tab, words)}
         className="bg-soft px-4 text-small [&_ol]:bg-surface"
       >
@@ -238,7 +246,10 @@ export function ComparisonRows({
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="font-medium">
-            {t('knowledge.versionTitle', { title: version.title, number: version.number })}
+            {t('knowledge.versionTitle', {
+              title: t('knowledge.review.comparisons'),
+              number: version.number,
+            })}
           </span>
           <span className="text-small text-muted">{t('knowledge.comparison.meta')}</span>
           {tab === 'previous' && <PreviousChip version={version} words={words} />}
