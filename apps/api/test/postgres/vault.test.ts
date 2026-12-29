@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { accounts, credentialStore } from '../../src/auth/auth.js';
 import { createDevices, type Devices } from '../../src/auth/devices.js';
-import { createVault, type Vault } from '../../src/vault/vault.js';
+import { createVault, type Vault, type VaultSettings } from '../../src/vault/vault.js';
 import { accountFixtures, type Account } from './accounts.js';
 import { quietNotifier } from '../notifications.js';
 import { authTestDatabase, silentLogger, type AuthTestDatabase } from './auth-database.js';
@@ -27,7 +27,7 @@ beforeAll(async () => {
   const { authDb, apiDb, auditDb } = testDatabase;
   const audit = auditLog(auditDb);
   const credentials = credentialStore(authDb);
-  const settings = {
+  const settings: VaultSettings = {
     db: apiDb,
     activeCredentials: async (accountId) =>
       (await credentials.activeOf(accountId)).map(({ credentialId }) => credentialId),
