@@ -80,6 +80,23 @@ describe('Disclosure', () => {
     expect(html).not.toContain('hidden=""');
   });
 
+  it('is no landmark where its title repeats on the screen, and keeps its heading', () => {
+    const html = renderToStaticMarkup(
+      <Disclosure
+        title={words.title}
+        level={4}
+        region={false}
+        defaultOpen={false}
+        className="surface"
+      >
+        <p>{words.body}</p>
+      </Disclosure>,
+    );
+    expect(html).not.toContain('<section');
+    expect(html).not.toContain('aria-labelledby');
+    expect(html).toContain('<h4');
+  });
+
   it('puts a lead before the title inside the toggle, outside the name of the region', () => {
     const html = renderToStaticMarkup(
       <Disclosure

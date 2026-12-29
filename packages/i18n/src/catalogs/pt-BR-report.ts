@@ -15,7 +15,6 @@ export const reports = {
   sharedCaption: 'Relatórios que outras pessoas do caso compartilharam com você',
   sharedEmpty: 'Ninguém compartilhou um relatório com você ainda.',
   byOn: 'Escrito por {author} em {date}',
-  readers: 'Quem lê',
   onlyYou: 'Só você',
   sharedWith: 'Compartilhado com {names}',
   share: {

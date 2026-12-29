@@ -1400,6 +1400,11 @@ export const ptBR = {
     },
   },
   /** The results screen (spec 0007, R6). */
+  sources: {
+    label: 'Fontes',
+    page: 'página {n}',
+    verified: 'conferida em {date}',
+  },
   results: {
     title: 'Rotas para a família',
     lead: 'O Arca compara as regras de cada rota com o que está anotado no caso, usando as regras em vigor em {date}.',

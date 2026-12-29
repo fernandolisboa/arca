@@ -14,6 +14,11 @@ interface DisclosureBase {
   readonly aside?: ReactNode;
   /** Shown under the body whether open or closed, such as a note that a model wrote it. */
   readonly footer?: ReactNode;
+  /**
+   * False where the same title repeats on one screen, such as once per card: the block is then
+   * no landmark, so no two regions share a name. Its heading still lists it.
+   */
+  readonly region?: boolean;
   /** The surface classes of the whole region. */
   readonly className: string;
   readonly children: ReactNode;
@@ -51,6 +56,7 @@ export function Disclosure({
   open: controlled,
   onOpenChange,
   footer,
+  region = true,
   className,
   children,
 }: DisclosureProps) {
@@ -59,8 +65,9 @@ export function Disclosure({
   const titleId = useId();
   const bodyId = useId();
   const Heading = level === 4 ? 'h4' : 'h5';
+  const Block = region ? 'section' : 'div';
   return (
-    <section aria-labelledby={titleId} className={className}>
+    <Block aria-labelledby={region ? titleId : undefined} className={className}>
       <div className="flex flex-wrap items-center gap-x-3">
         <Heading className="min-w-0 flex-1 font-medium">
           <button
@@ -93,6 +100,6 @@ export function Disclosure({
         {children}
       </div>
       {footer}
-    </section>
+    </Block>
   );
 }

@@ -93,6 +93,26 @@ describe('the family report as a PDF definition', () => {
     );
   });
 
+  it('says a duration with equal ends once', () => {
+    const [alternative, recommended] = reportDocument.strategies;
+    const same = parse({
+      ...reportDocument,
+      strategies: [alternative, recommended].map((strategy) => ({
+        ...strategy,
+        moves: strategy?.moves.map((move) => ({
+          ...move,
+          result: {
+            ...move.result,
+            durations: move.result.durations.map((item) => ({ ...item, min: 'P2Y', max: 'P2Y' })),
+          },
+        })),
+      })),
+    });
+    const shown = texts(reportPdf(same, words).content);
+    expect(shown).toContain('2 anos');
+    expect(shown).not.toContain('2 anos a 2 anos');
+  });
+
   it('writes sources out with their verification dates, linking only to the stored URLs', () => {
     const shown = texts(definition.content);
     expect(shown).toContain(

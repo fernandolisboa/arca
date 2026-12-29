@@ -6,6 +6,7 @@ import { reportRouteSearch, reportsListSearch } from '../src/report/links.js';
 import {
   checklistLinks,
   concernsOn,
+  durationText,
   eligibleMoves,
   flaggedRoutes,
   peopleMoved,
@@ -150,5 +151,17 @@ describe('the report screens’ links', () => {
     [{}, {}],
   ])('reads the list link %o', (search, read) => {
     expect(reportsListSearch(search)).toEqual(read);
+  });
+});
+
+describe('a duration on the report', () => {
+  const words = {
+    duration: (value: string) => `[${value}]`,
+    t: (_key: string, { min, max }: { min: string; max: string }) => `${min} a ${max}`,
+  } as unknown as Parameters<typeof durationText>[1];
+
+  it('says equal ends once and a range with both', () => {
+    expect(durationText({ min: 'P2Y', max: 'P2Y' }, words)).toBe('[P2Y]');
+    expect(durationText({ min: 'P2M', max: 'P4M' }, words)).toBe('[P2M] a [P4M]');
   });
 });
