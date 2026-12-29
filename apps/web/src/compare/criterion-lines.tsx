@@ -1,5 +1,5 @@
 import { staleAfterDays } from '@arca/api-contract/client';
-import { StarRating, formatCalendarDate, buttonClass } from '@arca/ui';
+import { Icon, StarRating, formatCalendarDate, buttonClass } from '@arca/ui';
 import { type Edit, ratingEdit } from './edits.js';
 import {
   measured,
@@ -11,8 +11,9 @@ import {
 } from './words.js';
 
 /**
- * One criterion of a country or region (ADR-0042): its weight, score and what the score comes
- * from. A region's score taken from its country says so, and its stars start from the country's.
+ * One criterion of a country or region (ADR-0042): its name and score, opening to its weight's
+ * stars and what the score comes from. A region's score taken from its country says so, and its
+ * stars start from the country's.
  */
 export function CriterionLine({
   criterion,
@@ -57,51 +58,71 @@ export function CriterionLine({
   const rate = (stars: number | undefined) => {
     change(ratingEdit(criterion.id, place, stars));
   };
-  return (
-    <li className="flex flex-col gap-1 py-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="min-w-0 break-words">
-          <span className="font-medium">{label}</span>{' '}
-          <span className="text-small text-muted">
-            {t('compare.weightOf', { weight: String(weight) })}
-          </span>
-        </p>
-        <span
-          className={`shrink-0 tabular-nums ${muted ? 'text-small text-muted' : 'font-medium'}`}
-        >
-          {value}
+  const hasDetails = !objective || score?.reading !== undefined;
+  const heading = (
+    <>
+      <span className="min-w-0 flex-1 break-words">
+        <span className="font-medium">{label}</span>{' '}
+        <span className="text-small text-muted">
+          {t('compare.weightOf', { weight: String(weight) })}
         </span>
-      </div>
-      {score?.reading !== undefined && (
-        <ReadingLines criterion={criterion} reading={score.reading} words={words} />
-      )}
-      {!objective && (
-        <StarRating
-          legend={t('compare.ratingFor', { criterion: label, country: placeName })}
-          caption={t('compare.rating')}
-          value={rating}
-          onChange={rate}
-          onClear={() => {
-            rate(undefined);
-          }}
-          starLabel={(n) => t('compare.star', { n })}
-          clearLabel={t('compare.clearStars')}
-          suggested={score?.suggested?.stars ?? inheritedStars}
-        />
-      )}
-      {!objective && score?.suggested !== undefined && (
-        <SuggestionLines
-          suggested={score.suggested}
-          regional={regional}
-          rated={rating !== undefined}
-          confirmLabel={t('compare.suggested.confirmFor', {
-            criterion: label,
-            country: placeName,
-          })}
-          onConfirm={rate}
-          words={words}
-        />
-      )}
+      </span>
+      <span className={`shrink-0 tabular-nums ${muted ? 'text-small text-muted' : 'font-medium'}`}>
+        {value}
+      </span>
+    </>
+  );
+  // Nothing to open to: an objective criterion with no data is just its name and "sem dado".
+  if (!hasDetails) {
+    return (
+      <li className="flex min-h-touch items-center gap-3">
+        {heading}
+        <span aria-hidden="true" className="w-4 shrink-0" />
+      </li>
+    );
+  }
+  return (
+    <li>
+      <details className="group/criterion">
+        <summary className="flex min-h-touch cursor-pointer list-none items-center gap-3 rounded-control focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+          {heading}
+          <span className="inline-flex shrink-0 text-muted transition-transform duration-(--arca-duration-base) ease-out group-open/criterion:rotate-90">
+            <Icon name="chevron" size={16} />
+          </span>
+        </summary>
+        <div className="flex flex-col gap-1 pb-3">
+          {score?.reading !== undefined && (
+            <ReadingLines criterion={criterion} reading={score.reading} words={words} />
+          )}
+          {!objective && (
+            <StarRating
+              legend={t('compare.ratingFor', { criterion: label, country: placeName })}
+              caption={t('compare.rating')}
+              value={rating}
+              onChange={rate}
+              onClear={() => {
+                rate(undefined);
+              }}
+              starLabel={(n) => t('compare.star', { n })}
+              clearLabel={t('compare.clearStars')}
+              suggested={score?.suggested?.stars ?? inheritedStars}
+            />
+          )}
+          {!objective && score?.suggested !== undefined && (
+            <SuggestionLines
+              suggested={score.suggested}
+              regional={regional}
+              rated={rating !== undefined}
+              confirmLabel={t('compare.suggested.confirmFor', {
+                criterion: label,
+                country: placeName,
+              })}
+              onConfirm={rate}
+              words={words}
+            />
+          )}
+        </div>
+      </details>
     </li>
   );
 }

@@ -75,7 +75,7 @@ function RegionRow({
   const read = criteria.filter((criterion) => scores.get(criterion.id)?.suggested !== undefined);
   return (
     <Fragment>
-      <tr className="border-b border-line align-top">
+      <tr className="border-b border-line align-middle">
         <PlaceHeader
           rank={region.rank}
           rankLabel={t('compare.regions.place', {
@@ -86,7 +86,8 @@ function RegionRow({
         >
           {name}
         </PlaceHeader>
-        <td className="p-3">
+        <TotalCell total={region.total} coverage={region.coverage} words={words} />
+        <td className="px-3 py-2">
           {read.length > 0 && (
             <button
               type="button"
@@ -102,7 +103,6 @@ function RegionRow({
             </button>
           )}
         </td>
-        <TotalCell total={region.total} coverage={region.coverage} words={words} />
         {criteria.map((criterion) => {
           const score = scores.get(criterion.id);
           const inherited = score?.inherited === true;
@@ -142,7 +142,7 @@ function RegionRow({
       {open && (
         <tr id={detailsId} className="border-b border-line bg-soft">
           <td colSpan={columns} className="p-3">
-            <ul className="sticky left-3 grid max-w-5xl gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="sticky left-3 grid w-[calc(100cqw-1.5rem)] max-w-5xl gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {read.map((criterion) => {
                 const suggested = scores.get(criterion.id)?.suggested;
                 if (suggested === undefined) return null;

@@ -8,6 +8,7 @@ import { FlagLead } from '../country-flag.js';
 import { ComparisonTable } from '../compare/comparison-table.js';
 import { CountryCard } from '../compare/country-card.js';
 import { noFilter, passesFilter } from '../compare/filters.js';
+import { activationNotice } from '../compare/notice.js';
 import { CompareToolbar } from '../compare/toolbar.js';
 import { useComparison, type ComparisonEditor } from '../compare/use-comparison.js';
 import { OwnCriteriaPanel, WeightsPanel, weightsAnchor } from '../compare/weights-panel.js';
@@ -129,6 +130,7 @@ function Comparison({
       words={words}
     />
   );
+  const notice = activationNotice(comparison);
   const rankingBody =
     comparison.countries.length === 0 ? (
       <p className="text-muted">{t('compare.empty')}</p>
@@ -151,14 +153,14 @@ function Comparison({
     ) : ranked.length === 0 ? (
       noneRanked
     ) : (
-      <ol className="flex flex-col gap-4">{ranked.map(card)}</ol>
+      <ol className="flex flex-col gap-2">{ranked.map(card)}</ol>
     );
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      {comparison.version === null && (
+      {notice === 'no-version' && (
         <p className="rounded-card border border-line bg-soft p-4">{t('compare.noVersion')}</p>
       )}
-      {comparison.pendingNewer && (
+      {notice === 'pending-newer' && (
         <p className="rounded-card bg-warn-bg p-4 text-warn-ink">{t('compare.pendingNewer')}</p>
       )}
       {failure !== undefined && (
@@ -189,7 +191,7 @@ function Comparison({
             {t('compare.fewDataTitle')}
           </h3>
           <p className="max-w-prose text-small text-muted">{t('compare.fewDataLead')}</p>
-          <ul className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-2">
             {fewData.map((country, index) => card(country, ranked.length + index))}
           </ul>
         </section>

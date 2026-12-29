@@ -65,20 +65,26 @@ export function WeightsPanel({
       </div>
       {group(t('compare.measuredTitle'), t('compare.measuredLead'), objective)}
       {group(t('compare.personalTitle'), t('compare.personalLead'), personal)}
-      <div className="border-t border-line pt-5">
-        <SuggestionsPanel
-          criteria={criteria}
-          preferences={preferences}
-          change={change}
-          words={words}
-        />
-      </div>
-      <AddCriterion
-        count={preferences.ownCriteria.length}
-        separated
-        change={change}
-        words={words}
-      />
+      {/* On a phone the list is long enough; the suggestions and the new criterion wait here. */}
+      <details className="border-t border-line pt-3">
+        <summary className={`${buttonClass('quiet')} cursor-pointer`}>
+          {t('compare.moreOnPhone')}
+        </summary>
+        <div className="mt-4 flex flex-col gap-6">
+          <SuggestionsPanel
+            criteria={criteria}
+            preferences={preferences}
+            change={change}
+            words={words}
+          />
+          <AddCriterion
+            count={preferences.ownCriteria.length}
+            separated
+            change={change}
+            words={words}
+          />
+        </div>
+      </details>
     </section>
   );
 }
