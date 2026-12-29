@@ -241,7 +241,6 @@ export {
   orderedDecisiveQuestions,
   questionForFact,
   routeResult,
-  routeStatusOrder,
 } from './case/results.js';
 export { askedLater, unionQuestionsFromAge } from './case/asked-later.js';
 export { relationshipSteps } from './case/paths.js';

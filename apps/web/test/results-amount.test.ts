@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type UnitsMoney, amountForm, shownTotals } from '../src/results/amount.js';
+import { type UnitsMoney, amountForm, durationText, shownTotals } from '../src/results/amount.js';
 
 const money = (amount: string, currency: string): UnitsMoney => ({ amount, currency });
 const eur = (amount: string) => money(amount, 'EUR');
@@ -43,5 +43,17 @@ describe('shownTotals', () => {
       certain: [{ kind: 'exact', amount: eur('220') }],
       extra: [{ kind: 'unknown' }],
     });
+  });
+});
+
+describe('durationText', () => {
+  const words = {
+    duration: (value: string) => `[${value}]`,
+    t: (_key: string, { min, max }: { min: string; max: string }) => `${min} a ${max}`,
+  } as unknown as Parameters<typeof durationText>[1];
+
+  it('says equal ends once and a range with both', () => {
+    expect(durationText({ min: 'P2Y', max: 'P2Y' }, words)).toBe('[P2Y]');
+    expect(durationText({ min: 'P2M', max: 'P4M' }, words)).toBe('[P2M] a [P4M]');
   });
 });

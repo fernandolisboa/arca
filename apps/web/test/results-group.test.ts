@@ -4,6 +4,7 @@ import {
   anchorCountry,
   resultRows,
   resultsAnchor,
+  rowGroups,
   rowMatches,
   selectedRoute,
 } from '../src/results/group.js';
@@ -35,6 +36,7 @@ const result = (
 });
 
 const names: Record<string, string> = {
+  AR: 'Argentina',
   IS: 'Islândia',
   PT: 'Portugal',
   US: 'Estados Unidos',
@@ -44,7 +46,7 @@ const name = (code: string) => names[code] ?? code;
 const route = (title: string, country: string) => ({ title, original: null, country });
 
 describe('resultRows (spec 0007, R6)', () => {
-  it('puts the routes someone may take first, then by country and title', () => {
+  it('puts what fits first, then what an answer may settle, then what does not fit', () => {
     const { rows } = resultRows(
       [
         result('us-eb5', 'a', route('EB-5', 'US'), 'not_eligible'),
@@ -52,16 +54,32 @@ describe('resultRows (spec 0007, R6)', () => {
         result('pt-d7', 'a', route('Visto D7', 'PT')),
         result('us-eb5', 'b', route('EB-5', 'US'), 'eligible'),
         result('pt-d7', 'b', route('Visto D7', 'PT'), 'not_eligible'),
+        result('zz-closed', 'a', route('Encerrada', 'ZZ'), 'unavailable'),
+        result('us-h2a', 'a', route('H-2A', 'US'), 'not_eligible'),
+        result('is-work', 'a', route('Trabalho', 'IS')),
+        result('ar-mercosur', 'a', route('Mercosul', 'AR'), 'needs_assessment'),
       ],
       name,
       'pt-BR',
     );
-    expect(rows.map(({ routeId, best }) => [routeId, best])).toEqual([
-      ['us-eb5', 'eligible'],
-      ['pt-d7', 'missing_information'],
-      ['pt-d8', 'missing_information'],
+    expect(
+      rowGroups(rows).map((group) => [group.standing, group.rows.map((row) => row.routeId)]),
+    ).toEqual([
+      // By country name inside a group, whatever the status.
+      ['fits', ['ar-mercosur', 'us-eb5']],
+      ['open', ['is-work', 'pt-d7', 'pt-d8']],
+      ['out', ['us-h2a', 'zz-closed']],
     ]);
-    expect(rows[0]?.results.map(({ principalId }) => principalId)).toEqual(['a', 'b']);
+    expect(rows.map(({ routeId }) => routeId)).toEqual(
+      rowGroups(rows).flatMap((group) => group.rows.map(({ routeId }) => routeId)),
+    );
+    expect(rows[1]?.results.map(({ principalId }) => principalId)).toEqual(['a', 'b']);
+  });
+
+  it('leaves out a group with no routes', () => {
+    const { rows } = resultRows([result('pt-d7', 'a', route('Visto D7', 'PT'))], name, 'pt-BR');
+    expect(rowGroups(rows).map(({ standing }) => standing)).toEqual(['open']);
+    expect(rowGroups([])).toEqual([]);
   });
 
   it('counts a route with no active version under its country and never gives it a row', () => {

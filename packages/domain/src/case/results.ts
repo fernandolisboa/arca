@@ -263,7 +263,7 @@ const routeStatusRank: Readonly<Record<RouteStatus, number>> = {
 };
 
 /** From the best a person can have in a country to the worst; the comparison shows the first. */
-export const routeStatusOrder: readonly RouteStatus[] = (
+const routeStatusOrder: readonly RouteStatus[] = (
   Object.keys(routeStatusRank) as RouteStatus[]
 ).sort((left, right) => routeStatusRank[left] - routeStatusRank[right]);
 

@@ -329,7 +329,7 @@ function saveFailureReason(
 function detailRow(move: FamilyPlan['moves'][number]): RouteRow {
   const route = move.result.route;
   if (route === null) throw new Error('A move without an active version has no detail');
-  return { routeId: move.result.routeId, route, results: [move.result], best: move.result.status };
+  return { routeId: move.result.routeId, route, results: [move.result] };
 }
 
 function Summary({

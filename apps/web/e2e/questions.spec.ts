@@ -313,6 +313,11 @@ test.describe('with a browser in English', () => {
   });
 });
 
+const routesOf = (page: Page, isMobile: boolean) =>
+  page.getByRole(isMobile ? 'region' : 'table', {
+    name: 'Rotas da família, com a situação de cada pessoa como requerente principal',
+  });
+
 test('lists every route for the family by its status, with nothing hidden behind it', async ({
   page,
   isMobile,
@@ -325,11 +330,18 @@ test('lists every route for the family by its status, with nothing hidden behind
   await expect(
     page.getByRole('heading', { level: 4, name: /^Perguntas que mudam o resultado/ }),
   ).toBeVisible();
-  const caption = 'Rotas da família, com a situação de cada pessoa como requerente principal';
   // Another test may leave every version but one waiting for activation; those only get a count.
-  const list = page.getByRole(isMobile ? 'list' : 'table', { name: caption });
+  const list = routesOf(page, isMobile);
   const waiting = page.getByText(/^Ainda sem versão ativa/);
   await expect(list.or(waiting).first()).toBeVisible();
+  if ((await list.count()) > 0) {
+    // The questions stay short, so the first route is close to the top.
+    const usual = page.viewportSize();
+    if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+    const first = list.locator(isMobile ? 'li' : 'tbody th[scope="row"]').first();
+    expect((await first.boundingBox())?.y).toBeLessThan(isMobile ? 2 * 844 : 1.5 * 900);
+    if (usual !== null) await page.setViewportSize(usual);
+  }
   if ((await list.count()) > 0 && isMobile) {
     // A card per route; the chosen one opens its detail under it.
     const card = list.getByRole('listitem').first();
@@ -337,7 +349,7 @@ test('lists every route for the family by its status, with nothing hidden behind
     await expect(card.getByText(/como requerente principal/).first()).toBeVisible();
   } else if ((await list.count()) > 0) {
     // Each route shows a status for each member, Ana and her child, and the first opens beside.
-    const rows = await list.locator('tbody tr').count();
+    const rows = await list.locator('tbody th[scope="row"]').count();
     expect(rows).toBeGreaterThan(0);
     await expect(list.getByRole('button', { name: /como requerente principal/ })).toHaveCount(
       rows * 2,
@@ -354,7 +366,47 @@ test('lists every route for the family by its status, with nothing hidden behind
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
   expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)])).toEqual([]);
+  await page.getByRole('link', { name: 'Voltar para Comparar destinos' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Comparar destinos' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('"Responder" opens that question for its person, and leads back to the routes', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  await signedIn(page);
+  await family(page);
+  // The questionnaire is read once before, so the link below finds it in the cache.
+  await page.goto(`${databaseServer.origin}/family/questions`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Questionário' })).toBeVisible();
   await page.getByRole('link', { name: 'Voltar para a área da família' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Área da família' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ver as rotas para a família' }).click();
+  const questions = page.getByRole('region', { name: 'Perguntas que mudam o resultado' });
+  await expect(questions.getByRole('link', { name: /^Responder/ })).toHaveCount(4);
+  await questions.getByRole('button', { name: /^Mais \d+ perguntas?$/ }).click();
+
+  const asked = 'Todos os pais de Criança estão anotados?';
+  await questions.getByRole('link', { name: `Responder ${asked}` }).click();
+  const relatives = step(page, 'Família');
+  const parents = group(relatives, asked);
+  await expect(parents.getByRole('radio').first()).toBeFocused();
+  await expect(parents.getByRole('radio').first()).toBeInViewport();
+  await expect(
+    page.getByRole('navigation', { name: 'Respostas de' }).locator('[aria-current="true"]'),
+  ).toContainText('Criança');
+
+  // Only on arrival: coming back from the summary leaves the person where they were.
+  await page.getByRole('button', { name: 'Ver o resumo do caso' }).click();
+  await page.getByRole('button', { name: 'Voltar às perguntas' }).click();
+  await expect(parents).toBeVisible();
+  await expect(parents.getByRole('radio').first()).not.toBeFocused();
+
+  await parents.getByRole('radio', { name: 'Sim, todos' }).check();
+  await relatives.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('Respostas salvas.')).toBeVisible();
+  await page.getByRole('link', { name: 'Voltar para as rotas' }).last().click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Rotas para a família' })).toBeVisible();
+  await expect(questions).not.toContainText(asked);
   expect(problems).toEqual([]);
 });
