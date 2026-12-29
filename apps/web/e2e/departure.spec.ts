@@ -24,9 +24,13 @@ test("Saída do país's section index jumps to a section", async ({ page }) => {
 
   // Every item shows its official source as a chip with the host, and the day it was read.
   const card = page.getByRole('listitem').filter({ hasText: 'Comunicar a saída definitiva' });
-  const sources = card.getByRole('list', { name: 'Fontes oficiais' });
+  const sources = card.getByRole('list', { name: 'Fontes' });
   await expect(sources.getByRole('link', { name: 'www.gov.br' })).toBeVisible();
   await expect(sources.getByText('conferida em 25/11/2026')).toBeVisible();
+  // Two pages of one host are written once, each a numbered page, so no line repeats (#641).
+  const passport = page.getByRole('listitem').filter({ hasText: 'Passaporte para cada pessoa' });
+  await expect(passport.getByText('www.gov.br', { exact: true })).toHaveCount(1);
+  await expect(passport.getByRole('link', { name: /^página / })).toHaveCount(2);
 
   const target = index.getByRole('link', { name: /^Documentos da família/ });
   await target.click();

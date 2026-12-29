@@ -386,6 +386,8 @@ test.describe('signed in', () => {
       ['/compare', false],
       ['/reports', true],
       ['/departure', true],
+      ['/recognition', true],
+      ['/family/documents', false],
       ['/invites', true],
       ['/devices', true],
     ] as const) {

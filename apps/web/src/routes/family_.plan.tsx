@@ -5,11 +5,12 @@ import {
   type FamilyPlan,
   routes,
 } from '@arca/api-contract/client';
-import { Button, StatusChip, cardClass, buttonClass } from '@arca/ui';
+import { Button, EmptyState, StatusChip, cardClass, buttonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import { api, caseEvaluationsQuery, caseQuery, familyPlanQuery } from '../api.js';
+import { hasChecklist } from '../checklist/picks.js';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
@@ -53,7 +54,7 @@ function FamilyPlanPage() {
   const evaluations = useQuery({ ...caseEvaluationsQuery, enabled: confirmed });
   const title = t('plan.title');
   const back = (
-    <Link to="/family" className={`${textLinkClass} self-start`}>
+    <Link to="/family/results" className={`${textLinkClass} self-start`}>
       {t('plan.back')}
     </Link>
   );
@@ -73,7 +74,9 @@ function FamilyPlanPage() {
     return (
       <Page narrow title={title}>
         <p>{t('plan.noCase')}</p>
-        {back}
+        <Link to="/family" className={`${textLinkClass} self-start`}>
+          {t('family.title')}
+        </Link>
       </Page>
     );
   }
@@ -182,6 +185,11 @@ function PlanBoard({
     saved.mutate(next);
   };
   const stages = stagesOf(plan.moves);
+  const empty = stages.length === 0;
+  const add = () => {
+    saved.reset();
+    setPanel({ kind: 'edit', index: null, initial: fresh() });
+  };
   const selected = panel.kind === 'detail' ? plan.moves[panel.index] : undefined;
   const side =
     panel.kind === 'edit' ? (
@@ -218,17 +226,12 @@ function PlanBoard({
   return (
     <div className={`grid items-start gap-6 ${columnsClass.detail} lg:gap-8`}>
       <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            onClick={() => {
-              saved.reset();
-              setPanel({ kind: 'edit', index: null, initial: fresh() });
-            }}
-          >
-            {t('plan.add')}
-          </Button>
-          <p className="text-small text-muted">{t('plan.shared')}</p>
-        </div>
+        {!empty && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button onClick={add}>{t('plan.add')}</Button>
+            <p className="text-small text-muted">{t('plan.shared')}</p>
+          </div>
+        )}
         {!wide && panel.kind !== 'none' && (
           <div className={`${cardClass} flex flex-col gap-4 p-4`}>
             {side}
@@ -244,10 +247,18 @@ function PlanBoard({
             )}
           </div>
         )}
-        <Summary plan={plan} name={name} words={words} />
-        {stages.length === 0 ? (
-          <p className="text-muted">{t('plan.empty')}</p>
-        ) : (
+        {!empty && <Summary plan={plan} name={name} words={words} />}
+        {/* On a narrow screen the editor opens here, so the invitation to add steps aside. */}
+        {empty && (wide || panel.kind !== 'edit') && (
+          <EmptyState
+            spot="bags"
+            title={t('plan.emptyTitle')}
+            body={t('plan.emptyBody')}
+            action={<Button onClick={add}>{t('plan.add')}</Button>}
+          />
+        )}
+        {empty && <p className="text-small text-muted">{t('plan.shared')}</p>}
+        {!empty && (
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {stages.map(({ stage, moves: inStage }, at) => (
               <section
@@ -448,7 +459,7 @@ function MoveCard({
             {t('plan.details')}
           </button>
         )}
-        {result.status !== 'unavailable' && result.status !== 'pending_activation' && (
+        {hasChecklist(result) && (
           <Link
             to="/family/documents"
             search={{ route: result.routeId, person: result.principalId }}

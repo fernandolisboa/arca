@@ -123,7 +123,6 @@ export type {
   DestinationComparison,
   DepartureChecklist,
   DepartureChecklists,
-  DepartureSource,
   RecognitionSource,
   RecognitionTrack,
   RecognitionTracks,
