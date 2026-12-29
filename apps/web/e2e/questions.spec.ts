@@ -299,12 +299,16 @@ test.describe('with a browser in English', () => {
       page.getByRole('heading', { level: 4, name: /^Perguntas que mudam o resultado/ }),
     ).toBeVisible();
     await expect(page.locator('main')).not.toContainText('casamentos de Criança');
-    // Another test may leave no version active, so nothing would wait for these answers.
-    const open = page.getByRole('link', { name: 'Ver no questionário' });
-    if ((await open.count()) > 0) {
-      await open.click();
-      await expect(marriages).toBeVisible();
-    }
+
+    // The link Rotas gives opens the fold on the question it names.
+    const view = (await (await page.request.get(`${databaseServer.origin}/v1/case`)).json()) as {
+      case: { people: { id: string; displayName: string }[] };
+    };
+    const childId = view.case.people.find(({ displayName }) => displayName === 'Criança')?.id ?? '';
+    await page.goto(
+      `${databaseServer.origin}/family/questions?person=${childId}&question=allSpouses`,
+    );
+    await expect(marriages).toBeVisible();
     expect(problems).toEqual([]);
   });
 });

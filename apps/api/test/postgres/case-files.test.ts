@@ -774,15 +774,16 @@ describe('guided questions (spec 0007, R4)', () => {
         answers: [{ questionId: 'birthDate', answer: '2018' }],
       }),
     );
-    const seen = async () => ({
-      flagged: [...(await answersOf(bruno, people.child)).values()].filter(
+    const seen = async (accountId: string) => ({
+      flagged: [...(await answersOf(accountId, people.child)).values()].filter(
         ({ later }) => later === true,
       ).length,
-      left: CaseEvaluations.parse(await files.evaluations(bruno)).laterQuestions.filter(
+      left: CaseEvaluations.parse(await files.evaluations(accountId)).laterQuestions.filter(
         ({ personId }) => personId === people.child,
       ).length,
     });
-    expect(await seen()).toEqual({ flagged: 0, left: 0 });
+    expect(await seen(alice)).toEqual({ flagged: 3, left: 3 });
+    expect(await seen(bruno)).toEqual({ flagged: 0, left: 0 });
   });
 
   it('adds, changes and drops the assets a person holds, and edits relationship details', async () => {
