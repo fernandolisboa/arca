@@ -1,10 +1,12 @@
 import { Button, EmptyState, buttonClass } from '@arca/ui';
 import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useStandInTitle } from './page-title.js';
 
 /** Shown for a client path with no route; the router's default text is English. */
 export function NotFound() {
   const { t } = useTranslation();
+  useStandInTitle('notFound.title');
   return (
     <EmptyState
       spot="places"
@@ -24,6 +26,7 @@ export function NotFound() {
 export function Failure({ reset }: ErrorComponentProps) {
   const { t } = useTranslation();
   const router = useRouter();
+  useStandInTitle('failure.title');
   return (
     <div role="alert">
       <EmptyState

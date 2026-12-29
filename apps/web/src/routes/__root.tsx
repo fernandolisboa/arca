@@ -9,8 +9,9 @@ import {
 import { Link, Outlet, createRootRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { appearance, useAppearance } from '../appearance/store.js';
+import { useLateScroll } from '../late-scroll.js';
 import { areaCurrent, covers, listedPages, locate, menuAreas } from '../navigation.js';
-import { usePageTitle } from '../page-title.js';
+import { PageTitle } from '../page-title.js';
 import { useSession } from '../session.js';
 import { useSignOut } from '../sign-out.js';
 import { TourGuide } from '../tour/guide.js';
@@ -40,7 +41,7 @@ function Root() {
   const session = useSession();
   const navigate = useNavigate();
   const { state: leaving, leave } = useSignOut(() => navigate({ to: homePath }));
-  usePageTitle();
+  useLateScroll();
   const admin = session.data?.admin === true;
 
   const place = locate(pathname);
@@ -79,7 +80,7 @@ function Root() {
   }
 
   return (
-    <>
+    <PageTitle>
       <AppShell
         title={<h1 className="truncate font-display text-title">{t('app.name')}</h1>}
         homeHref={homePath}
@@ -132,6 +133,6 @@ function Root() {
         <Outlet />
       </AppShell>
       <TourGuide />
-    </>
+    </PageTitle>
   );
 }

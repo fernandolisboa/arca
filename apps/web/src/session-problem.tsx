@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { textLinkClass } from './forms/text-link.js';
 import { Page } from './page.js';
-import type { SessionProblem } from './session.js';
+import type { SessionProblem } from './session-state.js';
 
 interface SessionNoticeProps {
   readonly session: { readonly problem: SessionProblem; readonly retry: () => void };

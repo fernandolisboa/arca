@@ -66,8 +66,8 @@ export const navRowClass = 'flex min-h-touch min-w-touch items-center gap-3 roun
 const shapes = {
   /** A row in a bar, the side column or the menu: icon beside the label. */
   row: navRowClass,
-  /** A dock cell: icon over the label. */
-  cell: 'flex min-h-dock-cell min-w-touch flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-caption',
+  /** A dock cell: icon over the label. A phone has no room to spare, so a longer label takes more of it. */
+  cell: 'flex min-h-dock-cell min-w-touch flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-caption md:px-1',
   /** A page in the area's tab row: the label alone, underlined while it is the page on screen. */
   tab: 'flex min-h-touch min-w-touch items-center justify-center border-b-2 px-3 whitespace-nowrap',
 } as const;
@@ -187,9 +187,11 @@ export function NavList({
   onNavigate,
 }: NavListProps) {
   return (
-    <ul className={`flex gap-1 ${direction === 'row' ? 'flex-row' : 'flex-col'}`}>
+    <ul
+      className={`flex ${shape === 'cell' ? 'md:gap-1' : 'gap-1'} ${direction === 'row' ? 'flex-row' : 'flex-col'}`}
+    >
       {items.map((item) => (
-        <li key={item.id} className={shape === 'cell' ? 'flex min-w-0 flex-1' : undefined}>
+        <li key={item.id} className={shape === 'cell' ? 'flex min-w-0 flex-auto' : undefined}>
           <NavLink
             item={item}
             link={link}
