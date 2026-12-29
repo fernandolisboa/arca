@@ -56,7 +56,7 @@ describe('resultRows (spec 0007, R6)', () => {
         result('pt-d7', 'b', route('Visto D7', 'PT'), 'not_eligible'),
         result('zz-closed', 'a', route('Encerrada', 'ZZ'), 'unavailable'),
         result('us-h2a', 'a', route('H-2A', 'US'), 'not_eligible'),
-        result('is-work', 'a', route('Trabalho', 'IS'), 'pending_activation'),
+        result('is-work', 'a', route('Trabalho', 'IS')),
         result('ar-mercosur', 'a', route('Mercosul', 'AR'), 'needs_assessment'),
       ],
       name,

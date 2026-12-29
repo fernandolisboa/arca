@@ -396,6 +396,12 @@ test('"Responder" opens that question for its person, and leads back to the rout
     page.getByRole('navigation', { name: 'Respostas de' }).locator('[aria-current="true"]'),
   ).toContainText('Criança');
 
+  // Only on arrival: coming back from the summary leaves the person where they were.
+  await page.getByRole('button', { name: 'Ver o resumo do caso' }).click();
+  await page.getByRole('button', { name: 'Voltar às perguntas' }).click();
+  await expect(parents).toBeVisible();
+  await expect(parents.getByRole('radio').first()).not.toBeFocused();
+
   await parents.getByRole('radio', { name: 'Sim, todos' }).check();
   await relatives.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('Respostas salvas.')).toBeVisible();
