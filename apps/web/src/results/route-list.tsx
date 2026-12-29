@@ -108,7 +108,7 @@ export function RouteList({
               </span>
               <span className="font-medium break-words">{row.route.title}</span>
             </p>
-            <div className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(11rem,100%),1fr))] gap-1">
+            <div className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-1">
               {principals.map((principalId) => {
                 const result = row.results.find((each) => each.principalId === principalId);
                 // Holds the member's place, so every row reads in the same columns.
@@ -123,7 +123,7 @@ export function RouteList({
                     onClick={() => {
                       onSelect({ routeId: row.routeId, principalId });
                     }}
-                    className={`flex min-h-touch min-w-0 flex-col items-start gap-1 rounded-control p-2 text-left hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${pressed ? 'ring-2 ring-primary' : ''}`}
+                    className={`flex min-h-touch min-w-0 flex-wrap content-start items-baseline gap-x-3 gap-y-1 rounded-control p-2 text-left hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${pressed ? 'ring-2 ring-primary' : ''}`}
                   >
                     <span className="sr-only">
                       {t('results.openCell', {
@@ -134,12 +134,15 @@ export function RouteList({
                     <span aria-hidden="true" className="max-w-full text-small break-words">
                       {name(principalId)}
                     </span>
-                    <StatusChip
-                      tone={statusTones[result.status]}
-                      label={t('results.status', { status: result.status })}
-                    />
+                    {/* Under the name and the cost, though read before the cost. */}
+                    <span className="order-last basis-full">
+                      <StatusChip
+                        tone={statusTones[result.status]}
+                        label={t('results.status', { status: result.status })}
+                      />
+                    </span>
                     {total !== null && (
-                      <span className="text-small text-muted tabular-nums">{total}</span>
+                      <span className="ml-auto text-small text-muted tabular-nums">{total}</span>
                     )}
                   </button>
                 );

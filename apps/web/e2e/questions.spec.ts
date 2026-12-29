@@ -459,7 +459,6 @@ test('keeps a custody already answered editable for an adult child (#656)', asyn
   await step(page, 'Família').getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('Respostas salvas.')).toBeVisible();
 
-  await page.goto(`${databaseServer.origin}/family/questions`);
   const child = view.case.people.find(({ displayName }) => displayName === 'Criança')?.id ?? '';
   await page.goto(`${databaseServer.origin}/family/questions?person=${child}&question=birthDate`);
   const basics = step(page, 'Dados básicos');
@@ -470,6 +469,9 @@ test('keeps a custody already answered editable for an adult child (#656)', asyn
   await page.goto(relationships);
   await expect(custody.getByRole('radio').first()).toBeChecked();
   await custody.getByRole('radio').nth(1).check();
+  await step(page, 'Família').getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('Respostas salvas.')).toBeVisible();
+  await page.reload();
   await expect(custody.getByRole('radio').nth(1)).toBeChecked();
   expect(problems).toEqual([]);
 });
@@ -493,8 +495,8 @@ test('keeps everyone’s status in view on Rotas with four people in the plan (#
   await expect(first.getByRole('button', { name: /como requerente principal/ })).toHaveCount(4);
   const cut = await list.evaluate((section) => {
     const edge = section.getBoundingClientRect().right;
-    return [...section.querySelectorAll('button')].filter(
-      (button) => button.getBoundingClientRect().right > edge,
+    return [...section.querySelectorAll('button, button *')].filter(
+      (part) => part.getBoundingClientRect().right > edge,
     ).length;
   });
   expect(cut).toBe(0);

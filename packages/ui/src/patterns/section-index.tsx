@@ -19,9 +19,10 @@ export interface SectionIndexProps {
 }
 
 /**
- * The id of the section in view: the one picked, while it crosses a band near the top of the
- * screen (two may sit side by side), else the first in page order that crosses it, or the last once the page is scrolled to its end, since a short last section may
- * never reach that band. Without an observer (a test, an old browser) it stays on the first.
+ * The id of the section in view: the first, in page order, that crosses a band near the top of
+ * the screen. The one the person picked wins while it stays in the band, since two may sit side
+ * by side. A page scrolled to its end marks the last, since a short one may never reach the band.
+ * Without an observer (a test, an old browser) it stays on the first.
  */
 function useSectionInView(ids: readonly string[]): [string | undefined, (id: string) => void] {
   const [current, setCurrent] = useState<string | undefined>(ids[0]);
@@ -35,8 +36,10 @@ function useSectionInView(ids: readonly string[]): [string | undefined, (id: str
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target.id);
-          else visible.delete(entry.target.id);
+          const { id } = entry.target;
+          if (entry.isIntersecting) visible.add(id);
+          // A pick ends once its section has been in the band and left it.
+          else if (visible.delete(id) && id === pickedRef.current) pickedRef.current = undefined;
         }
         const first =
           pickedRef.current !== undefined && visible.has(pickedRef.current)
