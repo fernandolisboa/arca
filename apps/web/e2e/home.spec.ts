@@ -1,4 +1,4 @@
-import type { DestinationComparison } from '@arca/api-contract/client';
+import type { DestinationComparison, SessionResponse } from '@arca/api-contract/client';
 import { createServer, request as forward } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import AxeBuilder from '@axe-core/playwright';
@@ -259,11 +259,12 @@ test.describe('home styles', () => {
     await expect(page.locator('svg[data-scene="sea"]')).toHaveCount(0);
 
     if ((page.viewportSize()?.width ?? 0) >= 1024) {
-      const next = await page.getByRole('list', { name: 'Etapas do caso' }).boundingBox();
-      const family = await page
+      const first = await destinations.boundingBox();
+      const second = await page
         .getByRole('article', { name: 'Família', exact: true })
         .boundingBox();
-      expect(family?.x ?? 0).toBeGreaterThan((next?.x ?? 0) + (next?.width ?? 0));
+      expect(second?.y).toBe(first?.y);
+      expect(second?.x ?? 0).toBeGreaterThan((first?.x ?? 0) + (first?.width ?? 0));
     }
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -315,7 +316,6 @@ function unevenRows(page: Page) {
     .evaluateAll((all) => {
       const rows = new Map<number, number[]>();
       for (const card of all) {
-        // Where the layout puts it, whatever an entrance animation is doing to it.
         const { top, bottom } = card.getBoundingClientRect();
         const row = Math.round(top);
         rows.set(row, [...(rows.get(row) ?? []), bottom]);
@@ -344,6 +344,8 @@ test.describe('cards and sky', () => {
   test('fills every card in each look, and shows the moon with the good night', async ({
     page,
   }) => {
+    // No entrance animation, so a card is measured where the layout puts it.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await signedIn(page);
     await family(page);
     // A saved brief is the state with the most on each card.
@@ -395,6 +397,24 @@ test.describe('cards and sky', () => {
       await expect(destinations.getByRole('listitem').first()).toBeVisible();
       expect(await emptyCards(), `${style}, ranked`).toEqual([]);
       expect(await unevenRows(page), `${style}, ranked`).toEqual([]);
+    }
+
+    // An admin has one card more, Regras, which changes how the rows fall.
+    await page.route('**/v1/session', async (route) => {
+      const response = await route.fetch();
+      const session = (await response.json()) as SessionResponse;
+      await route.fulfill({ response, json: { ...session, admin: true } });
+    });
+    for (const style of ['Mapa da travessia', 'Painel sereno', 'Diário de bordo'] as const) {
+      await chooseHomeStyle(page, style);
+      await expect(page.getByRole('article', { name: /^Regras/ })).toBeVisible();
+      await expect(
+        page
+          .getByRole('article', { name: /^Destinos/ })
+          .getByRole('listitem')
+          .first(),
+      ).toBeVisible();
+      expect(await unevenRows(page), `${style}, admin`).toEqual([]);
     }
   });
 });

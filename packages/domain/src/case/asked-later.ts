@@ -52,7 +52,7 @@ export function askedLater(
   );
 }
 
-/** The age from which a child is under nobody's custody, so a parent link stops asking it. */
+/** The age from which the guided questions stop asking a parent link's custody (ADR-0036). */
 export const custodyQuestionUntilAge = 18;
 
 const custodyAge = parseDuration(`P${String(custodyQuestionUntilAge)}Y`);

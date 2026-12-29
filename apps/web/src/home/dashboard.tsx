@@ -16,6 +16,9 @@ import { inCaseOf, type HomeProps } from './home-props.js';
 import { kicker, linkRow, NextMove, PeopleProgress, useStageNote } from './parts.js';
 import type { HomeSummary } from './summary.js';
 
+/** Rows of equal cards; a last row with fewer of them shares its whole width. */
+const cardRows = 'flex flex-wrap gap-6 *:grow *:basis-full';
+
 /**
  * The Painel sereno home for a confirmed account (ADR-0047): a small vignette, what to do next
  * across the page, then rows of compact blocks. Each block that reads its own data loads and fails
@@ -28,11 +31,13 @@ export function DashboardHome({ name, view, summary, briefUpdatedAt, admin }: Ho
     <>
       <Header name={name} />
       {summary !== undefined && <NextBlock summary={summary} />}
-      {/* Rows of equal cards; a last row with fewer of them shares its whole width. */}
-      <div className="flex flex-wrap gap-6 *:grow *:basis-full md:*:basis-[calc(50%-0.75rem)] lg:*:basis-[calc(100%/3-1rem)]">
+      {/* Cards of a size share a row, so stretching them to one height leaves none hollow. */}
+      <div className={`${cardRows} md:*:basis-[calc(50%-0.75rem)]`}>
         <DestinationsBlock inCase={inCase} />
-        <PlanBlock inCase={inCase} />
         <FamilyBlock view={view} briefUpdatedAt={briefUpdatedAt} />
+      </div>
+      <div className={`${cardRows} md:*:basis-[calc(50%-0.75rem)] lg:*:basis-[calc(100%/3-1rem)]`}>
+        <PlanBlock inCase={inCase} />
         <ReportsBlock inCase={inCase} briefSaved={briefSaved} />
         <VaultBlock />
         {admin && <RulesCard />}

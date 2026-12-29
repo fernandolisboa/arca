@@ -32,6 +32,9 @@ import {
 } from './sections.js';
 import { recommendedOf, strategiesInOrder } from './shape.js';
 
+/** A section's id is where a link lands; its heading, which names it, needs one of its own. */
+const headingId = (id: string) => `${id}-heading`;
+
 /**
  * Each style lays out the same sections over the same stored document, so the content never
  * depends on the style. `controls` are left out of the printed page; `bleed` lets the page stretch
@@ -157,8 +160,12 @@ function Section({
   readonly children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={`flex min-w-0 flex-col gap-4 ${className}`}>
-      <SectionTitle id={id} title={title} {...(lead === undefined ? {} : { lead })} />
+    <section
+      id={id}
+      aria-labelledby={headingId(id)}
+      className={`flex min-w-0 scroll-mt-24 flex-col gap-4 ${className}`}
+    >
+      <SectionTitle id={headingId(id)} title={title} {...(lead === undefined ? {} : { lead })} />
       {children}
     </section>
   );
@@ -265,8 +272,12 @@ function Dashboard({ scope, header }: LayoutProps) {
       {header}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-8">
-          <section aria-labelledby={sectionIds.strategies} className="flex flex-col gap-4">
-            <h3 id={sectionIds.strategies} className="sr-only">
+          <section
+            id={sectionIds.strategies}
+            aria-labelledby={headingId(sectionIds.strategies)}
+            className="flex scroll-mt-24 flex-col gap-4"
+          >
+            <h3 id={headingId(sectionIds.strategies)} className="sr-only">
               {t('reports.strategiesTitle', { n: strategies.length })}
             </h3>
             <div className="print:hidden">
@@ -360,10 +371,14 @@ function Journey({ scope, header, bleed }: LayoutProps) {
           <People scope={scope} />
         </div>
         <section
-          aria-labelledby={sectionIds.understood}
-          className="flex flex-col gap-3 rounded-card bg-surface p-4 text-ink"
+          id={sectionIds.understood}
+          aria-labelledby={headingId(sectionIds.understood)}
+          className="flex scroll-mt-24 flex-col gap-3 rounded-card bg-surface p-4 text-ink"
         >
-          <SectionTitle id={sectionIds.understood} title={t('reports.understoodTitle')} />
+          <SectionTitle
+            id={headingId(sectionIds.understood)}
+            title={t('reports.understoodTitle')}
+          />
           <Understood scope={scope} columns={tightStackClass} />
         </section>
       </div>
@@ -416,11 +431,12 @@ function Journey({ scope, header, bleed }: LayoutProps) {
       </div>
       <OtherRoutes scope={scope} />
       <section
-        aria-labelledby={sectionIds.next}
-        className="flex flex-col gap-4 rounded-card bg-soft p-4 sm:p-6"
+        id={sectionIds.next}
+        aria-labelledby={headingId(sectionIds.next)}
+        className="flex scroll-mt-24 flex-col gap-4 rounded-card bg-soft p-4 sm:p-6"
       >
         <SectionTitle
-          id={sectionIds.next}
+          id={headingId(sectionIds.next)}
           title={t('reports.nextTitle')}
           lead={t('reports.nextLead')}
         />

@@ -77,7 +77,7 @@ export function SectionTitle({
 }) {
   return (
     <header className="flex flex-col gap-1">
-      <h3 id={id} className="scroll-mt-24 font-display text-lead">
+      <h3 id={id} className="font-display text-lead">
         {title}
       </h3>
       {lead !== undefined && <p className="text-small text-muted">{lead}</p>}

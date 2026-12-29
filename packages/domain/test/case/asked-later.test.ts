@@ -176,35 +176,75 @@ describe('custody asked by the child’s age (ADR-0036)', () => {
     expect(moot('1985-04-12', rows)).toEqual([]);
   });
 
+  // The shape of a rule that reads custody: only of a child below the age the questions stop at.
+  const route = entry({
+    dependents: [
+      {
+        id: 'children',
+        title: 'Children under 21, a minor one in the principal’s full custody',
+        path: ['child'],
+        condition: {
+          op: 'all',
+          operands: [
+            {
+              op: 'lt',
+              left: { op: 'fact', key: 'person.ageYears' },
+              right: { op: 'int', value: 21 },
+            },
+            {
+              op: 'any',
+              operands: [
+                {
+                  op: 'gte',
+                  left: { op: 'fact', key: 'person.ageYears' },
+                  right: { op: 'int', value: custodyQuestionUntilAge },
+                },
+                {
+                  op: 'eq',
+                  left: { op: 'fact', key: 'edge.custody' },
+                  right: { op: 'token', value: 'full' },
+                },
+              ],
+            },
+          ],
+        },
+        sources: ['law'],
+      },
+    ],
+  });
+  const catalog: RouteCatalog = { identities: () => [route.identity], activeEntry: () => route };
+  const evaluated = (childBorn: string, custody: 'full' | 'shared' | 'none' | undefined) => {
+    const value = snapshot({
+      members: ['p1', 'p2'],
+      people: [
+        { id: 'p1', birthDate: '1975-04-12' },
+        { id: 'p2', birthDate: childBorn },
+      ],
+      relationships: [
+        {
+          kind: 'parent',
+          parent: 'p1',
+          child: 'p2',
+          ...(custody === undefined ? {} : { custody }),
+        },
+      ],
+    });
+    return routeResult(evaluateRoute(value, catalog, 'qm-sample', 'p1', context()), 'p1');
+  };
+
   // Leaving the question out changes no outcome: the custody of an adult child decides nothing.
-  it.each([
-    ['full', 'full' as const],
-    ['shared', 'shared' as const],
-    ['none', 'none' as const],
-  ])('evaluates an adult child the same with custody unanswered or %s', (_label, custody) => {
-    const route = entry();
-    const catalog: RouteCatalog = {
-      identities: () => [route.identity],
-      activeEntry: () => route,
-    };
-    const family = (answered: typeof custody | undefined) =>
-      snapshot({
-        members: ['p1', 'p2'],
-        people: [
-          { id: 'p1', birthDate: '1955-04-12' },
-          { id: 'p2', birthDate: '1985-04-12' },
-        ],
-        relationships: [
-          {
-            kind: 'parent',
-            parent: 'p1',
-            child: 'p2',
-            ...(answered === undefined ? {} : { custody: answered }),
-          },
-        ],
-      });
-    const evaluated = (value: ReturnType<typeof snapshot>) =>
-      routeResult(evaluateRoute(value, catalog, 'qm-sample', 'p1', context()), 'p1');
-    expect(evaluated(family(custody))).toEqual(evaluated(family(undefined)));
+  it.each(['full', 'shared', 'none'] as const)(
+    'evaluates an adult child the same with custody unanswered or %s',
+    (custody) => {
+      const unanswered = evaluated('2007-01-01', undefined);
+      expect(unanswered.dependents).toEqual(['p2']);
+      expect(evaluated('2007-01-01', custody)).toEqual(unanswered);
+    },
+  );
+
+  it('still turns on custody for a minor', () => {
+    expect(evaluated('2015-01-01', undefined).possibleDependents).toEqual(['p2']);
+    expect(evaluated('2015-01-01', 'full').dependents).toEqual(['p2']);
+    expect(evaluated('2015-01-01', 'none').dependents).toEqual([]);
   });
 });

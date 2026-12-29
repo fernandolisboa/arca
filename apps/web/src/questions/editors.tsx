@@ -1147,6 +1147,8 @@ function PeopleEditor({
   );
 }
 
+const noLinks: readonly string[] = [];
+
 function RelationshipsEditor({
   questionId,
   legend,
@@ -1154,7 +1156,7 @@ function RelationshipsEditor({
   input,
   value,
   stored,
-  withoutCustody = [],
+  withoutCustody = noLinks,
   onChange,
   context,
 }: {

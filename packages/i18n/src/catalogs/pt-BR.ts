@@ -1463,14 +1463,14 @@ export const ptBR = {
     askKeeperOf: 'Peça para quem cuida dos dados de {name} responder:',
     searchLabel: 'Buscar país ou rota',
     noMatch: 'Nenhuma rota combina com a busca.',
-    tableCaption: 'Rotas da família, com a situação de cada pessoa como requerente principal',
+    listLabel: 'Rotas da família, com a situação de cada pessoa como requerente principal',
     /** The heading of each group of routes: where they stand for the family. */
     standing:
       '{standing, select, fits {Alguém da família atende aos requisitos objetivos} open {Falta informação para decidir} other {Não servem para a família hoje}} ({n})',
     openCell: '{route}, {name} como requerente principal:',
     routesTitle: 'Rotas por pessoa',
     detailTitle: 'Detalhes da rota',
-    pickRoute: 'Escolha uma rota na tabela para ver os detalhes.',
+    pickRoute: 'Escolha uma rota na lista para ver os detalhes.',
     unnamed: 'Ainda sem versão ativa, e por isso fora da lista: {routes}.',
     unnamedCountry: '{country} ({n, plural, one {# rota} other {# rotas}})',
     unnamedAdmin: 'Ver nas regras',

@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { axes } from '../theme/ids.js';
 import { ScrollRow } from './scroll-row.js';
 
@@ -19,12 +19,13 @@ export interface SectionIndexProps {
 }
 
 /**
- * The id of the section in view: the first, in page order, that crosses a band near the top of
- * the screen, or the last once the page is scrolled to its end, since a short last section may
+ * The id of the section in view: the one picked, while it crosses a band near the top of the
+ * screen (two may sit side by side), else the first in page order that crosses it, or the last once the page is scrolled to its end, since a short last section may
  * never reach that band. Without an observer (a test, an old browser) it stays on the first.
  */
 function useSectionInView(ids: readonly string[]): [string | undefined, (id: string) => void] {
   const [current, setCurrent] = useState<string | undefined>(ids[0]);
+  const pickedRef = useRef<string>(undefined);
   const key = ids.join('\n');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -37,7 +38,10 @@ function useSectionInView(ids: readonly string[]): [string | undefined, (id: str
           if (entry.isIntersecting) visible.add(entry.target.id);
           else visible.delete(entry.target.id);
         }
-        const first = ordered.find((id) => visible.has(id));
+        const first =
+          pickedRef.current !== undefined && visible.has(pickedRef.current)
+            ? pickedRef.current
+            : ordered.find((id) => visible.has(id));
         if (first !== undefined && !atEnd()) setCurrent(first);
       },
       { rootMargin: '-15% 0px -65% 0px' },
@@ -56,7 +60,11 @@ function useSectionInView(ids: readonly string[]): [string | undefined, (id: str
       window.removeEventListener('scroll', onScroll);
     };
   }, [key]);
-  return [current, setCurrent];
+  const pick = (id: string) => {
+    pickedRef.current = id;
+    setCurrent(id);
+  };
+  return [current, pick];
 }
 
 function atEnd(): boolean {
@@ -79,11 +87,7 @@ function jumpTo(id: string) {
   const section = document.getElementById(id);
   if (section === null) return;
   section.scrollIntoView({ behavior: motionOff() ? 'auto' : 'smooth', block: 'start' });
-  // The id may be on the section or on its heading.
-  const headings = 'h1, h2, h3, h4, h5, h6';
-  const heading = section.matches(headings)
-    ? section
-    : section.querySelector<HTMLElement>(headings);
+  const heading = section.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6');
   if (heading === null) return;
   if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
   heading.focus({ preventScroll: true });
@@ -96,14 +100,14 @@ function jumpTo(id: string) {
  * link is positioned, so its hidden count stays inside the row's scroll instead of widening the page.
  */
 export function SectionIndex({ label, entries }: SectionIndexProps) {
-  const [current, setCurrent] = useSectionInView(entries.map((entry) => entry.id));
+  const [current, pick] = useSectionInView(entries.map((entry) => entry.id));
   const onClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     // A modified click keeps the browser's own behaviour, such as opening a new tab.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();
-    setCurrent(id);
+    pick(id);
     jumpTo(id);
   };
   return (
