@@ -242,7 +242,12 @@ export {
   questionForFact,
   routeResult,
 } from './case/results.js';
-export { askedLater, unionQuestionsFromAge } from './case/asked-later.js';
+export {
+  askedLater,
+  custodyQuestionUntilAge,
+  linksToAdultChildren,
+  unionQuestionsFromAge,
+} from './case/asked-later.js';
 export { relationshipSteps } from './case/paths.js';
 export {
   type DependentFit,

@@ -17,7 +17,7 @@ import {
   selectedRoute,
 } from '../results/group.js';
 import { RouteDetail } from '../results/route-detail.js';
-import { RouteCards, RouteTable } from '../results/route-table.js';
+import { RouteCards, RouteList } from '../results/route-list.js';
 import { useMediaQuery } from '../use-media-query.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
@@ -96,7 +96,7 @@ function Results() {
   );
 }
 
-/** Wide enough for a table beside the detail panel. */
+/** Wide enough for the list beside the detail panel. */
 const wideQuery = '(min-width: 64rem)';
 
 function Evaluated({
@@ -146,7 +146,7 @@ function Evaluated({
     ) : shown.length === 0 ? (
       <p className="text-muted">{t('results.noMatch')}</p>
     ) : wide ? (
-      <RouteTable
+      <RouteList
         rows={shown}
         principals={principals}
         selection={selection}

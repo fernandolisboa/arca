@@ -1464,7 +1464,6 @@ export const ptBR = {
     searchLabel: 'Buscar país ou rota',
     noMatch: 'Nenhuma rota combina com a busca.',
     tableCaption: 'Rotas da família, com a situação de cada pessoa como requerente principal',
-    routeColumn: 'Rota',
     /** The heading of each group of routes: where they stand for the family. */
     standing:
       '{standing, select, fits {Alguém da família atende aos requisitos objetivos} open {Falta informação para decidir} other {Não servem para a família hoje}} ({n})',

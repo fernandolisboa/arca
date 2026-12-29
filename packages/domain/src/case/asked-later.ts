@@ -1,7 +1,7 @@
 import type { CalendarDate } from '../calendar/calendar-date.js';
 import { parseDuration } from '../calendar/duration.js';
 import { type DateValue, elapsedSinceValue } from '../calendar/partial-date.js';
-import type { QuestionId, QuestionState } from './questions.js';
+import type { QuestionId, QuestionState, RelationshipRow } from './questions.js';
 import type { CaseSnapshot } from './snapshot.js';
 
 /**
@@ -50,6 +50,30 @@ export function askedLater(
       relationships.map(({ relationship }) => relationship),
     )
   );
+}
+
+/** The age from which a child is under nobody's custody, so a parent link stops asking it. */
+export const custodyQuestionUntilAge = 18;
+
+const custodyAge = parseDuration(`P${String(custodyQuestionUntilAge)}Y`);
+
+/**
+ * The parent links whose child is an adult on every date the birth date could be, so their custody
+ * is not asked; an unknown birth date still asks. Like the age above, it only chooses questions: an
+ * answer stored before stays, and the engine reads what is stored.
+ */
+export function linksToAdultChildren(
+  relationships: readonly RelationshipRow[],
+  birthDateOf: (personId: string) => DateValue | undefined,
+  at: CalendarDate,
+): string[] {
+  return relationships.flatMap(({ id, relationship: { kind, to } }) => {
+    if (kind !== 'parent') return [];
+    const birthDate = birthDateOf(to);
+    return birthDate !== undefined && elapsedSinceValue(birthDate, custodyAge, at) === true
+      ? [id]
+      : [];
+  });
 }
 
 /** The snapshot's people whose union questions wait apart, by the same rule. */

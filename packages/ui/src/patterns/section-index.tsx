@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { axes } from '../theme/ids.js';
+import { ScrollRow } from './scroll-row.js';
 
 export interface SectionIndexEntry {
   /** The id of the section's element on the page; its heading takes focus after a jump. */
@@ -78,7 +79,11 @@ function jumpTo(id: string) {
   const section = document.getElementById(id);
   if (section === null) return;
   section.scrollIntoView({ behavior: motionOff() ? 'auto' : 'smooth', block: 'start' });
-  const heading = section.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6');
+  // The id may be on the section or on its heading.
+  const headings = 'h1, h2, h3, h4, h5, h6';
+  const heading = section.matches(headings)
+    ? section
+    : section.querySelector<HTMLElement>(headings);
   if (heading === null) return;
   if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
   heading.focus({ preventScroll: true });
@@ -103,7 +108,10 @@ export function SectionIndex({ label, entries }: SectionIndexProps) {
   };
   return (
     <nav aria-label={label}>
-      <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ScrollRow
+        current={current}
+        className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0"
+      >
         {entries.map((entry) => {
           const active = entry.id === current;
           return (
@@ -133,7 +141,7 @@ export function SectionIndex({ label, entries }: SectionIndexProps) {
             </li>
           );
         })}
-      </ul>
+      </ScrollRow>
     </nav>
   );
 }

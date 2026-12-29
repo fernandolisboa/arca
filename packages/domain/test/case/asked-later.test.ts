@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { parseCalendarDate } from '../../src/calendar/calendar-date.js';
 import { dateValueSchema } from '../../src/calendar/partial-date.js';
-import { askedLater, peopleAskedLater, unionQuestionsFromAge } from '../../src/case/asked-later.js';
+import {
+  askedLater,
+  custodyQuestionUntilAge,
+  linksToAdultChildren,
+  peopleAskedLater,
+  unionQuestionsFromAge,
+} from '../../src/case/asked-later.js';
 import { type QuestionId, type RelationshipRow, questionIds } from '../../src/case/questions.js';
 import { orderedDecisiveQuestions, routeResult } from '../../src/case/results.js';
 import { type RouteCatalog, identityKey } from '../../src/rules/catalog.js';
@@ -136,5 +142,69 @@ describe('a family with small children, evaluated (ADR-0036)', () => {
       relationships: [{ kind: 'spouse', people: ['p1', 'p2'] }],
     });
     expect([...peopleAskedLater(couple)]).toEqual(['p3']);
+  });
+});
+
+describe('custody asked by the child’s age (ADR-0036)', () => {
+  const link = row('parent', 'mother', 'child');
+  const moot = (birthDate: string | undefined, rows: readonly RelationshipRow[] = [link]) =>
+    linksToAdultChildren(
+      rows,
+      (personId) =>
+        personId === 'child' && birthDate !== undefined
+          ? dateValueSchema.parse(birthDate)
+          : undefined,
+      today,
+    );
+
+  it.each([
+    ['an 8-year-old', '2018-05-20', []],
+    ['the day before the age', '2008-11-04', []],
+    ['the day the age is reached', '2008-11-03', [link.id]],
+    ['an adult', '1985-04-12', [link.id]],
+    ['an unknown birth date, still asked', undefined, []],
+    ['a birth year that has reached the age on every day', '2007', [link.id]],
+    ['a birth year that may not have reached it', '2008', []],
+    ['a birth month that may not have reached it', '2008-11', []],
+  ])('for %s', (_label, birthDate, expected) => {
+    expect(custodyQuestionUntilAge).toBe(18);
+    expect(moot(birthDate)).toEqual(expected);
+  });
+
+  it('reads the child’s age, never the parent’s, and leaves couples alone', () => {
+    const rows = [row('parent', 'child', 'baby'), row('spouse', 'other', 'child')];
+    expect(moot('1985-04-12', rows)).toEqual([]);
+  });
+
+  // Leaving the question out changes no outcome: the custody of an adult child decides nothing.
+  it.each([
+    ['full', 'full' as const],
+    ['shared', 'shared' as const],
+    ['none', 'none' as const],
+  ])('evaluates an adult child the same with custody unanswered or %s', (_label, custody) => {
+    const route = entry();
+    const catalog: RouteCatalog = {
+      identities: () => [route.identity],
+      activeEntry: () => route,
+    };
+    const family = (answered: typeof custody | undefined) =>
+      snapshot({
+        members: ['p1', 'p2'],
+        people: [
+          { id: 'p1', birthDate: '1955-04-12' },
+          { id: 'p2', birthDate: '1985-04-12' },
+        ],
+        relationships: [
+          {
+            kind: 'parent',
+            parent: 'p1',
+            child: 'p2',
+            ...(answered === undefined ? {} : { custody: answered }),
+          },
+        ],
+      });
+    const evaluated = (value: ReturnType<typeof snapshot>) =>
+      routeResult(evaluateRoute(value, catalog, 'qm-sample', 'p1', context()), 'p1');
+    expect(evaluated(family(custody))).toEqual(evaluated(family(undefined)));
   });
 });

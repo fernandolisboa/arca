@@ -34815,6 +34815,13 @@
                                           "format": "uuid"
                                         }
                                       },
+                                      "withoutCustody": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "format": "uuid"
+                                        }
+                                      },
                                       "answeredBy": {
                                         "type": "string",
                                         "format": "uuid"

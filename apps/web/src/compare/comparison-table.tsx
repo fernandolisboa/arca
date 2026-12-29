@@ -224,7 +224,7 @@ function CountryRow({
         </PlaceHeader>
         <TotalCell total={country.total} coverage={country.coverage} words={words} />
         {/* The status sits with the routes it is about, so a long name may wrap in the row. */}
-        <td className="px-3 py-0.5 whitespace-nowrap">
+        <td className="px-3 pt-2 pb-1 whitespace-nowrap">
           <span className="flex flex-col items-start">
             {country.routeStatus !== null && (
               <StatusChip
@@ -232,10 +232,11 @@ function CountryRow({
                 label={t('results.status', { status: country.routeStatus })}
               />
             )}
+            {/* The link's touch area reaches up into the chip's gap, keeping the row short. */}
             <Link
               to="/family/results"
               hash={resultsAnchor(country.country)}
-              className={textLinkClass}
+              className={`${textLinkClass} ${country.routeStatus === null ? '' : '-mt-2'}`}
             >
               {t('compare.routes')}
             </Link>

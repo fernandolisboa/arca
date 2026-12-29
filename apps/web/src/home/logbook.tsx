@@ -57,7 +57,7 @@ export function Shortcuts({ children }: { readonly children: ReactNode }) {
   return (
     <section
       aria-label={t('home.shortcuts')}
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] items-start gap-6"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-6"
     >
       {children}
     </section>

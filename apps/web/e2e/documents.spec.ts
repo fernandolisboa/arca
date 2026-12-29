@@ -359,6 +359,52 @@ test('opens a route’s checklist from Documentos in two steps (#641)', async ({
   await reread;
 });
 
+test('starts a list over after a history jump between two routes (#653)', async ({ page }) => {
+  await signedIn(page);
+  await family(page);
+  const view = (await (await page.request.get(`${databaseServer.origin}/v1/case`)).json()) as {
+    case: CaseView;
+  };
+  const id = (name: string) =>
+    view.case.people.find(({ displayName }) => displayName === name)?.id ?? '';
+  await fixtureRoute(page, { ana: id('Ana'), child: id('Criança') });
+  // The mark's request is cut off, so a half-done mark stays on screen as a failure message.
+  await page.route('**/v1/case/documents/marks', (request) => request.abort('failed'));
+  const listOf = (route: string) => `/family/documents?route=${route}&person=${id('Ana')}`;
+  // Moves within the app, as a link would, so both routes' lists stay cached.
+  const visit = async (path: string) => {
+    await page.evaluate((to) => {
+      window.history.pushState({}, '', to);
+    }, path);
+    await expect(page).toHaveURL(`${databaseServer.origin}${path}`);
+  };
+  const together = page.getByRole('region', { name: 'Família toda', exact: true });
+  const openTogether = async () => {
+    if ((page.viewportSize()?.width ?? 0) < 768) {
+      await page.getByRole('tab', { name: 'Família toda' }).click();
+    }
+    await expect(together).toContainText('Extrato bancário');
+  };
+
+  await page.goto(`${databaseServer.origin}${listOf('pt-d7')}`);
+  await openTogether();
+  await visit('/family/documents');
+  await expect(page.getByRole('button', { name: 'Buscar uma rota' })).toBeVisible();
+  await visit('/family/documents?from=between');
+  await visit(listOf('pt-d8'));
+  await openTogether();
+  await together.getByRole('button', { name: 'Já tenho' }).click();
+  const failure = together.getByText(/Não conseguimos falar com o Arca/);
+  await expect(failure).toBeVisible();
+
+  await page.evaluate(() => {
+    window.history.go(-3);
+  });
+  await expect(page).toHaveURL(`${databaseServer.origin}${listOf('pt-d7')}`);
+  await openTogether();
+  await expect(failure).toHaveCount(0);
+});
+
 test('marks an item, links a vault document and finds it under the route’s country in the vault (spec #519)', async ({
   page,
 }, testInfo) => {

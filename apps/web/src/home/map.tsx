@@ -32,7 +32,7 @@ export function MapHome({ name, view, summary, briefUpdatedAt, admin }: HomeProp
       {/* Two to a row, so no card stretches far past its words; an admin's last three share one. */}
       <section
         aria-label={t('home.shortcuts')}
-        className={`grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-6 lg:*:col-span-3 ${admin ? 'items-start lg:[&>*:nth-child(n+3)]:col-span-2' : ''}`}
+        className={`grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-6 lg:*:col-span-3 ${admin ? 'lg:[&>*:nth-child(n+3)]:col-span-2' : ''}`}
       >
         {homeShortcuts.map((area) => cards[area])}
         {admin && <RulesCard />}
@@ -65,7 +65,7 @@ function Moves({ summary }: { readonly summary: HomeSummary }) {
       ) : (
         <>
           <NextStep summary={summary} quiet={false} />
-          <PeopleProgress people={summary.people} beside />
+          <PeopleProgress people={summary.people} beside="md" />
         </>
       )}
     </div>

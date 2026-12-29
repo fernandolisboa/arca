@@ -37,6 +37,7 @@ export {
   type SectionIndexEntry,
   type SectionIndexProps,
 } from './patterns/section-index.js';
+export { ScrollRow } from './patterns/scroll-row.js';
 export { Icon, iconNames, type IconName, type IconProps } from './icon.js';
 export { Mark, type MarkProps } from './mark.js';
 export { cardClass } from './patterns/card.js';

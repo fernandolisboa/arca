@@ -10,7 +10,7 @@ import {
   type QuestionStep,
 } from '@arca/api-contract/client';
 import type { Messages } from '@arca/i18n';
-import { Button, Disclosure, buttonClass } from '@arca/ui';
+import { Button, Disclosure, buttonClass, ScrollRow } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from 'react';
@@ -143,6 +143,9 @@ type Notice =
   | 'questions.proposal.withdrawn';
 const backValue: Direction = 'back';
 
+/** The row of people sits on the page on a phone and in a box from 640 px. */
+const peopleFade = 'from-bg sm:from-surface';
+
 const personClass =
   'flex min-h-touch items-center gap-2 rounded-control border border-line px-3 font-medium transition-colors hover:bg-soft aria-[current]:border-primary aria-[current]:bg-primary aria-[current]:text-on-primary sm:border-transparent';
 
@@ -270,7 +273,11 @@ function Answering({
       {questions.people.length > 1 && (
         <nav aria-label={t('questions.person')} className="flex items-center gap-3">
           <h3 className="shrink-0 text-small text-muted max-sm:sr-only">{t('questions.person')}</h3>
-          <ul className="-mx-1 flex min-w-0 gap-1 overflow-x-auto rounded-control px-1 py-1 sm:border sm:border-line sm:bg-surface">
+          <ScrollRow
+            current={person.personId}
+            fadeClass={peopleFade}
+            className="-mx-1 flex min-w-0 gap-1 overflow-x-auto rounded-control px-1 py-1 sm:border sm:border-line sm:bg-surface"
+          >
             {questions.people.map((entry) => {
               const all = entry.steps.flatMap(({ questions: asked }) => asked);
               return (
@@ -298,7 +305,7 @@ function Answering({
                 </li>
               );
             })}
-          </ul>
+          </ScrollRow>
         </nav>
       )}
       <nav aria-label={t('questions.stepsTitle')}>
@@ -505,6 +512,9 @@ function StepForm({
             value={drafts.get(asked.id)}
             stored={asked.answer}
             {...(asked.related === undefined ? {} : { related: asked.related })}
+            {...(asked.withoutCustody === undefined
+              ? {}
+              : { withoutCustody: asked.withoutCustody })}
             canBeUnknown={answerCanBeUnknown(definition)}
             context={context}
             onChange={(value) => {
@@ -566,6 +576,9 @@ function StepForm({
                         value={suggestion.answer}
                         stored={suggestion.answer}
                         {...(asked.related === undefined ? {} : { related: asked.related })}
+                        {...(asked.withoutCustody === undefined
+                          ? {}
+                          : { withoutCustody: asked.withoutCustody })}
                         canBeUnknown={false}
                         context={context}
                         onChange={() => undefined}

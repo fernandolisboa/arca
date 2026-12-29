@@ -1,5 +1,12 @@
 import { type ReportDocument, type ReportStyle, reportStyles } from '@arca/api-contract/client';
-import { type IconName, LayoutToggle, Tabs, cardClass, tabPanelProps } from '@arca/ui';
+import {
+  type IconName,
+  LayoutToggle,
+  SectionIndex,
+  Tabs,
+  cardClass,
+  tabPanelProps,
+} from '@arca/ui';
 import { type ReactNode, useId, useState } from 'react';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import {
@@ -162,13 +169,16 @@ function Dossier({ scope, header }: LayoutProps) {
   const { t } = words;
   const recommended = recommendedOf(document);
   const contents = [
-    [sectionIds.understood, t('reports.understoodTitle')],
-    [sectionIds.strategies, t('reports.strategiesTitle', { n: document.strategies.length })],
-    [sectionIds.recommended, t('reports.recommendedTitle')],
-    [sectionIds.setAside, t('reports.setAsideTitle')],
-    [sectionIds.leads, t('reports.leadsTitle')],
-    [sectionIds.next, t('reports.nextTitle')],
-  ] as const;
+    { id: sectionIds.understood, label: t('reports.understoodTitle') },
+    {
+      id: sectionIds.strategies,
+      label: t('reports.strategiesTitle', { n: document.strategies.length }),
+    },
+    { id: sectionIds.recommended, label: t('reports.recommendedTitle') },
+    { id: sectionIds.setAside, label: t('reports.setAsideTitle') },
+    { id: sectionIds.leads, label: t('reports.leadsTitle') },
+    { id: sectionIds.next, label: t('reports.nextTitle') },
+  ].filter(({ id }) => id !== sectionIds.recommended || recommended !== undefined);
   return (
     <>
       {header}
@@ -177,23 +187,9 @@ function Dossier({ scope, header }: LayoutProps) {
       )}
       <People scope={scope} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav
-          aria-label={t('reports.contents')}
-          className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 print:hidden"
-        >
-          <ul className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-1">
-            {contents.map(([id, label]) => (
-              <li key={id}>
-                <a
-                  href={`#${id}`}
-                  className="flex min-h-touch items-center rounded-control border border-line px-3 text-small text-muted hover:bg-soft hover:text-ink lg:border-0"
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="min-w-0 lg:sticky lg:top-20 print:hidden">
+          <SectionIndex label={t('reports.contents')} entries={contents} />
+        </div>
         <div className="flex min-w-0 flex-col gap-10">
           <Section
             id={sectionIds.understood}

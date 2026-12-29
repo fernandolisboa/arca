@@ -307,6 +307,23 @@ async function emptiestCards(page: Page) {
   );
 }
 
+/** The rows of cards that do not end together: a row is the cards that start at the same height. */
+function unevenRows(page: Page) {
+  return page
+    .getByRole('main')
+    .locator('.shadow-card')
+    .evaluateAll((all) => {
+      const rows = new Map<number, number[]>();
+      for (const card of all) {
+        // Where the layout puts it, whatever an entrance animation is doing to it.
+        const { top, bottom } = card.getBoundingClientRect();
+        const row = Math.round(top);
+        rows.set(row, [...(rows.get(row) ?? []), bottom]);
+      }
+      return [...rows].filter(([, bottoms]) => Math.max(...bottoms) - Math.min(...bottoms) > 1);
+    });
+}
+
 const rankedCountries = ['PY', 'PT', 'ES', 'UY', 'IT'].map((country, index) => ({
   country,
   group: 'ranked',
@@ -367,11 +384,17 @@ test.describe('cards and sky', () => {
       await page.reload();
       await expect(destinations.getByText('Nenhum país tem nota ainda.')).toBeVisible();
       expect(await emptyCards(), `${style}, unranked`).toEqual([]);
+      expect(await unevenRows(page), `${style}, unranked`).toEqual([]);
+      // The destinations' drawing shows once, whichever size the card draws it in.
+      await expect(
+        destinations.locator('svg[data-spot="places"]').filter({ visible: true }),
+      ).toHaveCount(style === 'Painel sereno' ? 0 : 1);
 
       ranked = true;
       await page.reload();
       await expect(destinations.getByRole('listitem').first()).toBeVisible();
       expect(await emptyCards(), `${style}, ranked`).toEqual([]);
+      expect(await unevenRows(page), `${style}, ranked`).toEqual([]);
     }
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { centeredScroll, hiddenTabs } from '../src/shell/area-tabs.js';
+import { centeredScroll, hiddenEdges } from '../src/patterns/scroll-row.js';
 
-describe('hiddenTabs', () => {
+describe('hiddenEdges', () => {
   it.each([
     ['nothing while every tab fits', 0, 390, { start: false, end: false }],
     ['the end before scrolling', 0, 600, { start: false, end: true }],
@@ -10,7 +10,7 @@ describe('hiddenTabs', () => {
     ['the start within a pixel of the end', 209.4, 600, { start: true, end: false }],
     ['nothing at a fraction of a pixel', 0.6, 390.6, { start: false, end: false }],
   ] as const)('reports %s', (_, scrollLeft, scrollWidth, hidden) => {
-    expect(hiddenTabs({ scrollLeft, clientWidth: 390, scrollWidth })).toEqual(hidden);
+    expect(hiddenEdges({ scrollLeft, clientWidth: 390, scrollWidth })).toEqual(hidden);
   });
 });
 
