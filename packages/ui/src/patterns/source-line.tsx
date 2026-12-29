@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon } from '../icon.js';
 
 export interface SourceLineProps {
@@ -199,12 +199,19 @@ export function SourceGroups({ sources, locale, label, message, pageLabel }: Sou
         const pages = runs.flatMap((run) => run.pages);
         const numbered = pages.length > 1;
         return (
-          <li key={host} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <li
+            key={host}
+            className={`flex min-w-0 gap-x-2 gap-y-1 ${runs.length > 1 ? 'flex-col items-start' : 'flex-wrap items-center'}`}
+          >
             {numbered && (
               <span className="text-caption font-medium [overflow-wrap:anywhere]">{host}</span>
             )}
             {runs.map((run) => (
-              <Fragment key={run.dates.join()}>
+              // A run's pages stay with its days, so a wrap never puts a page beside another's.
+              <span
+                key={run.dates.join()}
+                className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+              >
                 {run.pages.map((page) => (
                   <SourceChip
                     key={page.url}
@@ -218,7 +225,7 @@ export function SourceGroups({ sources, locale, label, message, pageLabel }: Sou
                   <CalendarDates dates={run.dates} locale={locale} />
                   {after}
                 </span>
-              </Fragment>
+              </span>
             ))}
           </li>
         );

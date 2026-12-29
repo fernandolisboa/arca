@@ -449,6 +449,11 @@ describe('SourceGroups', () => {
     expect(html).not.toContain('insecure.example');
   });
 
+  it('stacks a host’s pages read on different days, each group with its own date', () => {
+    expect(html).toContain('<li class="flex min-w-0 gap-x-2 gap-y-1 flex-col items-start">');
+    expect(html).toContain('<li class="flex min-w-0 gap-x-2 gap-y-1 flex-wrap items-center">');
+  });
+
   it('writes each verification date as a calendar date', () => {
     expect(html).toContain(
       'conferida em <time dateTime="2026-11-20">20/11/2026</time> e <time dateTime="2026-11-25">25/11/2026</time>',

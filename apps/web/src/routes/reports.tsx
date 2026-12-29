@@ -218,7 +218,7 @@ function ReportList({
     </Link>
   );
   const state = (report: FamilyReportListed) => (
-    <div className="flex flex-col items-start gap-2">
+    <div className="flex min-w-44 flex-col items-start gap-2 [&_button]:whitespace-nowrap">
       <Freshness report={report} words={words} />
       {report.outOfDate && !writing && (
         <RewriteReport style={report.style} words={words} onStarted={onStarted} />
@@ -233,7 +233,7 @@ function ReportList({
   );
   return (
     <div className="@container">
-      <div className={`${cardClass} hidden @lg:block`}>
+      <div className={`${cardClass} hidden @2xl:block`}>
         <table className="w-full border-collapse text-small">
           <caption className="sr-only">{t('reports.listCaption')}</caption>
           <thead>
@@ -265,7 +265,7 @@ function ReportList({
           </tbody>
         </table>
       </div>
-      <ul className="flex flex-col gap-3 @lg:hidden">
+      <ul className="flex flex-col gap-3 @2xl:hidden">
         {reports.map((report) => (
           <li key={report.reportId} className={`${cardClass} flex flex-col gap-2 p-4`}>
             {open(report)}

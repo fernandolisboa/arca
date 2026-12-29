@@ -181,6 +181,7 @@ async function expectSoundReport(page: Page) {
   expect(await index.evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
 
   // Every page stays reachable, each with the day it was read, and no line repeats.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await report.getByRole('button', { name: 'Regras e fontes' }).first().click();
   const sources = report.getByRole('list', { name: 'Fontes' }).filter({ visible: true }).first();
   await expect(sources.getByRole('link')).toHaveCount(2);
@@ -191,12 +192,19 @@ async function expectSoundReport(page: Page) {
   ).toEqual([page1, page2]);
   await expect(sources.getByText('conferida em 20/11/2026')).toBeVisible();
   await expect(sources.getByText('conferida em 25/11/2026')).toBeVisible();
-  // The ticket's screens hold in both modes of the default theme.
-  for (const mode of ['dark', 'light']) {
-    await page.locator('html').evaluate((html, value) => {
-      html.dataset['mode'] = value;
-    }, mode);
-    expect(await axeViolations(page), mode).toEqual([]);
+  // A page read on another day starts below the earlier day, never beside it.
+  const earlier = await sources.getByText('conferida em 20/11/2026').boundingBox();
+  const later = await sources.getByRole('link').nth(1).boundingBox();
+  expect(later?.y).toBeGreaterThanOrEqual((earlier?.y ?? 0) + (earlier?.height ?? 0) - 1);
+  // The ticket's screens hold in every style, in both modes of the default theme.
+  for (const style of ['Painel', 'Jornada', 'Dossiê']) {
+    await report.getByRole('button', { name: style }).click();
+    for (const mode of ['dark', 'light']) {
+      await page.locator('html').evaluate((html, value) => {
+        html.dataset['mode'] = value;
+      }, mode);
+      expect(await axeViolations(page), `${style} ${mode}`).toEqual([]);
+    }
   }
 }
 
@@ -231,6 +239,10 @@ test('lists the reports with their actions on one line', async ({ page }) => {
     expect((await share.boundingBox())?.y, String(width)).toBe((await remove.boundingBox())?.y);
     expect(await horizontalOverflow(page), String(width)).toBe(0);
     expect(await axeViolations(page), String(width)).toEqual([]);
+    const rewrite = page
+      .getByRole('button', { name: 'Escrever de novo' })
+      .filter({ visible: true });
+    expect(await lineBoxes(rewrite, 'Escrever de novo'), String(width)).toEqual([1]);
     // The share dialog opened from the list wraps its own text.
     await share.click();
     const dialog = page.getByRole('dialog', { name: 'Compartilhar o relatório' });
