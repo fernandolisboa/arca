@@ -42,7 +42,6 @@ export const reports = {
     state: 'Situação',
     actions: 'Ações',
   },
-  you: 'Você',
   byYouOn: 'Escrito por você em {date}',
   stateFresh: 'Em dia',
   stateOld: 'Desatualizado',

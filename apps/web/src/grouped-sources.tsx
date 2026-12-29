@@ -1,7 +1,7 @@
 import { type ListedSource, SourceGroups } from '@arca/ui';
 import type { KnowledgeWords } from './knowledge/words.js';
 
-/** An item's official pages grouped by host (rule 1), in the screen's language. */
+/** An item's sources grouped by host (rule 1), in the screen's language. */
 export function GroupedSources({
   sources,
   words,

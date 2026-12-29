@@ -106,6 +106,10 @@ async function answerReports(page: Page) {
       }),
   );
   await page.route(
+    (url) => url.pathname === '/v1/case/report/access',
+    (route) => route.fulfill({ json: { people: [] } }),
+  );
+  await page.route(
     (url) => url.pathname === '/v1/case/reports',
     (route) =>
       route.fulfill({
@@ -201,6 +205,7 @@ test('keeps a report’s values inside its cards and groups its sources', async 
 });
 
 test('lists the reports with their actions on one line', async ({ page }) => {
+  const problems = watchProblems(page);
   await signedIn(page);
   await answerReports(page);
   await page.goto(`${databaseServer.origin}/reports`);
@@ -215,5 +220,26 @@ test('lists the reports with their actions on one line', async ({ page }) => {
     await expect(share).toHaveCount(1);
     expect((await share.boundingBox())?.y, String(width)).toBe((await remove.boundingBox())?.y);
     expect(await horizontalOverflow(page), String(width)).toBe(0);
+    // The share dialog opened from the list wraps its own text.
+    await share.click();
+    const dialog = page.getByRole('dialog', { name: 'Compartilhar o relatório' });
+    await expect(dialog).toBeVisible();
+    expect(
+      await dialog.evaluate((box) =>
+        [...box.querySelectorAll('p')]
+          .map((text) => ({
+            text: text.textContent.slice(0, 40),
+            over: text.scrollWidth - text.clientWidth,
+            past: Math.round(
+              text.getBoundingClientRect().right - box.getBoundingClientRect().right,
+            ),
+            space: getComputedStyle(text).whiteSpace,
+          }))
+          .filter(({ over, past }) => over > 0 || past > 0),
+      ),
+      String(width),
+    ).toEqual([]);
+    await dialog.getByRole('button', { name: 'Pronto' }).click();
   }
+  expect(problems).toEqual([]);
 });

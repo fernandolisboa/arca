@@ -23,14 +23,11 @@ export type {
 export { navTargetIds } from './shell/nav.js';
 export {
   formatCalendarDate,
-  groupSources,
   type ListedSource,
   SourceChip,
   type SourceChipProps,
   SourceGroups,
   type SourceGroupsProps,
-  type SourceHost,
-  type SourcePage,
   SourceLine,
   type SourceLineProps,
 } from './patterns/source-line.js';

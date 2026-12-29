@@ -1399,12 +1399,13 @@ export const ptBR = {
         '{liquid, select, yes {, fácil de transformar em dinheiro} other {, difícil de transformar em dinheiro}}',
     },
   },
-  /** The results screen (spec 0007, R6). */
+  /** The list of official sources under a rule, shared by the screens that show one. */
   sources: {
     label: 'Fontes',
     page: 'página {n}',
     verified: 'conferida em {date}',
   },
+  /** The results screen (spec 0007, R6). */
   results: {
     title: 'Rotas para a família',
     lead: 'O Arca compara as regras de cada rota com o que está anotado no caso, usando as regras em vigor em {date}.',

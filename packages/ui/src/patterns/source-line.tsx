@@ -68,7 +68,7 @@ export function SourceLine({ href, verifiedOn, locale, message }: SourceLineProp
 }
 
 export interface SourceChipProps {
-  /** The source's address. Only `https:` is shown; the chip names its host. */
+  /** The source's address. Only `https:` is shown; the chip names its host unless labelled. */
   readonly href: string;
   /** The source's title: the link's tooltip, and read after the host by screen readers. */
   readonly title?: string;
@@ -120,16 +120,20 @@ export interface SourceHost {
   }[];
 }
 
+interface PageReads {
+  readonly titles: Set<string>;
+  readonly dates: Set<string>;
+}
+
 /** The `https:` sources by host, each distinct address once with every title and date it came with. */
 export function groupSources(sources: readonly ListedSource[]): readonly SourceHost[] {
-  const hosts = new Map<string, Map<string, { titles: Set<string>; dates: Set<string> }>>();
+  const hosts = new Map<string, Map<string, PageReads>>();
   for (const source of sources) {
     const url = secureUrl(source.url);
     if (url === null) continue;
-    const pages =
-      hosts.get(url.hostname) ?? new Map<string, { titles: Set<string>; dates: Set<string> }>();
+    const pages = hosts.get(url.hostname) ?? new Map<string, PageReads>();
     hosts.set(url.hostname, pages);
-    const page = pages.get(url.href) ?? { titles: new Set<string>(), dates: new Set<string>() };
+    const page: PageReads = pages.get(url.href) ?? { titles: new Set(), dates: new Set() };
     pages.set(url.href, page);
     if (source.title !== undefined) page.titles.add(source.title);
     page.dates.add(source.verifiedAt);

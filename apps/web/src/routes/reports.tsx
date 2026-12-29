@@ -226,7 +226,7 @@ function ReportList({
     </div>
   );
   const actions = (report: FamilyReportListed) => (
-    <div className="flex items-center gap-3 whitespace-nowrap">
+    <div className="flex items-center gap-3">
       <ShareReport reportId={report.reportId} title={report.title} words={words} />
       <DeleteReport report={report} words={words} />
     </div>
@@ -402,7 +402,7 @@ function DeleteReport({
     <div
       role="group"
       aria-label={t('reports.deleteConfirm')}
-      className="flex max-w-56 flex-col items-end gap-2 whitespace-normal"
+      className="flex max-w-56 flex-col items-end gap-2"
     >
       <p className="text-small">{t('reports.deleteConfirm')}</p>
       <div className="flex flex-wrap justify-end gap-2">
