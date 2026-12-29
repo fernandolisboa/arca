@@ -37,12 +37,12 @@ export function routePicks(
   const planned = planPicks(moves);
   const picks = [...Map.groupBy(results, ({ routeId }) => routeId)].flatMap(
     ([routeId, routeResults]) => {
-      const open = routeResults.filter(hasChecklist);
-      const best = bestRouteStatus(open.map(({ status }) => status));
-      const chosen =
-        planned.find((pick) => pick.routeId === routeId)?.principalId ??
-        open.find(({ status }) => status === best)?.principalId;
-      const result = open.find(({ principalId }) => principalId === chosen);
+      const withChecklist = routeResults.filter(hasChecklist);
+      const best = bestRouteStatus(withChecklist.map(({ status }) => status));
+      const inPlan = planned.find((pick) => pick.routeId === routeId)?.principalId;
+      const result =
+        withChecklist.find(({ principalId }) => principalId === inPlan) ??
+        withChecklist.find(({ status }) => status === best);
       return (result && pickOf(result)) ?? [];
     },
   );

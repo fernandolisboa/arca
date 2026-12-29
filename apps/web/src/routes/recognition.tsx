@@ -9,7 +9,7 @@ import { useKnowledgeWords } from '../knowledge/words.js';
 import { Page, PageColumns, PageLoading } from '../page.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
-import { SourcedSection } from '../sourced-section.js';
+import { indexEntries, SourcedSection } from '../sourced-section.js';
 
 export const Route = createFileRoute('/recognition')({
   component: Recognition,
@@ -74,19 +74,17 @@ const destinationId = (track: string, country: string) => `recognition-${track}-
 function TrackIndex({ tracks }: { readonly tracks: readonly RecognitionTrack[] }) {
   const words = useKnowledgeWords();
   const { t } = words;
-  const entries = tracks.flatMap((track) =>
-    track.destinations.map(({ country, steps }) => ({
-      id: destinationId(track.id, country),
-      label:
-        tracks.length > 1
-          ? t('recognition.indexEntry', {
-              track: t(`recognition.track.${track.id}` as never),
-              country: words.country(country),
-            })
-          : words.country(country),
-      count: steps.length,
-      countLabel: t('recognition.steps', { count: steps.length }),
-    })),
+  const entries = indexEntries(
+    tracks.flatMap((track) =>
+      track.destinations.map(({ country, steps }) => ({
+        id: destinationId(track.id, country),
+        group: t(`recognition.track.${track.id}` as never),
+        section: words.country(country),
+        count: steps.length,
+        countLabel: t('recognition.steps', { count: steps.length }),
+      })),
+    ),
+    (track, country) => t('recognition.indexEntry', { track, country }),
   );
   return <SectionIndex label={t('recognition.index')} entries={entries} />;
 }

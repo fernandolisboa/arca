@@ -137,8 +137,9 @@ test('puts a route in the family plan with who goes along, in a stage (ADR-0040)
   await expectAccessible(page);
 
   await empty.getByRole('button', { name: 'Adicionar mudança' }).click();
+  await expect(page.getByRole('heading', { name: 'Nova mudança' })).toBeFocused();
   const editor = page.getByRole('form', { name: 'Nova mudança' });
-  await editor.getByLabel('Quem pede o visto').selectOption({ label: 'Ana' });
+  await editor.getByLabel('Requerente principal').selectOption({ label: 'Ana' });
   await editor.getByLabel('Rota').selectOption({ label: `Portugal · ${route.title}` });
   await expect(editor.getByText('A rota leva junto.')).toBeVisible();
   await editor.getByRole('checkbox', { name: 'Criança' }).check();
@@ -179,7 +180,7 @@ test('puts a route in the family plan with who goes along, in a stage (ADR-0040)
   await expect(planned.getByRole('link')).toContainText(['Ana pede o visto']);
   await planned.getByRole('link', { name: new RegExp(route.title) }).click();
   await expect(page).toHaveURL(new RegExp(`route=${routeId}&person=${id('Ana')}`));
-  await expect(page.getByLabel('Quem pede o visto')).toHaveValue(id('Ana'));
+  await expect(page.getByLabel('Requerente principal')).toHaveValue(id('Ana'));
 
   await page.goto(`${databaseServer.origin}/family/plan`);
   await card.getByRole('button', { name: 'Tirar do plano' }).click();

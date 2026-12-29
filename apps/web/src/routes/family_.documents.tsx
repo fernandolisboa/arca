@@ -137,7 +137,7 @@ function Documents() {
       {/* Stays while another person's list loads, so the focus stays on the choice. */}
       <div className="w-full max-w-xs">
         <SelectField
-          label={t('checklist.principal')}
+          label={t('results.principalApplicant')}
           value={person}
           onChange={(principalId) => {
             void navigate({ to: '/family/documents', search: { route, person: principalId } });
@@ -415,8 +415,16 @@ function Lists({
   const wide = useMediaQuery(sideBySideQuery);
   const tabsId = useId();
   const [chosen, setChosen] = useState<string>();
+  // Keyed by holder too: the family's list keeps its id while the principal changes, and a
+  // half-made choice or a pending save must not follow to the next person.
   const column = (list: List) => (
-    <PersonList list={list} name={name} words={words} showOriginal={showOriginal} />
+    <PersonList
+      key={`${list.id}:${list.holder}`}
+      list={list}
+      name={name}
+      words={words}
+      showOriginal={showOriginal}
+    />
   );
   if (wide) {
     return (

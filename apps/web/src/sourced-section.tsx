@@ -1,7 +1,30 @@
-import { cardClass, type ListedSource } from '@arca/ui';
+import { cardClass, type ListedSource, type SectionIndexEntry } from '@arca/ui';
 import { GroupedSources } from './grouped-sources.js';
 import type { KnowledgeWords } from './knowledge/words.js';
 import type { ReactNode } from 'react';
+
+/** A group of sections, such as a country's or a track's, as a section index lists them. */
+export interface IndexedSection {
+  readonly id: string;
+  /** The group's name, shown before the section's only when the page has more than one group. */
+  readonly group: string;
+  readonly section: string;
+  readonly count: number;
+  readonly countLabel: string;
+}
+
+export function indexEntries(
+  sections: readonly IndexedSection[],
+  withGroup: (group: string, section: string) => string,
+): readonly SectionIndexEntry[] {
+  const grouped = new Set(sections.map(({ group }) => group)).size > 1;
+  return sections.map(({ id, group, section, count, countLabel }) => ({
+    id,
+    label: grouped ? withGroup(group, section) : section,
+    count,
+    countLabel,
+  }));
+}
 
 export interface SourcedItem {
   readonly id: string;
@@ -39,14 +62,18 @@ export function SourcedSection({
         {heading}
         <span className="font-sans text-caption font-normal text-muted">{countLabel}</span>
       </h4>
-      <ol className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      {/* A wrapping row whose cards grow, so the last one never sits alone beside a void. */}
+      <ol className="flex flex-wrap gap-4">
         {items.map((item) => (
-          <li key={item.id} className={`${cardClass} flex min-w-0 flex-col gap-2 p-5`}>
+          <li
+            key={item.id}
+            className={`${cardClass} flex min-w-0 grow basis-full flex-col gap-2 p-5 md:basis-[calc(50%-0.5rem)] 2xl:basis-[calc(33.333%-0.667rem)]`}
+          >
             {item.overline !== undefined && (
               <p className="text-caption text-muted">{item.overline}</p>
             )}
             <p className="font-semibold">{item.title}</p>
-            <p className="text-small">{item.body}</p>
+            <p className="max-w-prose text-small">{item.body}</p>
             <div className="mt-auto pt-2">
               <GroupedSources sources={item.sources} words={words} />
             </div>

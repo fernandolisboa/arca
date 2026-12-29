@@ -190,7 +190,15 @@ async function fixtureRoute(page: Page, people: { ana: string; child: string }) 
     };
   };
   await page.route('**/v1/case/evaluations', (request) => request.fulfill({ json: evaluations }));
-  await page.route('**/v1/case/documents?*', (request) => request.fulfill({ json: read() }));
+  // The list answers for whoever is asked about, as the server's would.
+  await page.route('**/v1/case/documents?*', (request) =>
+    request.fulfill({
+      json: {
+        ...read(),
+        principalId: new URL(request.request().url()).searchParams.get('principalId'),
+      },
+    }),
+  );
   await page.route('**/v1/case/documents/marks', async (request) => {
     const response = await request.fetch();
     if (response.ok()) {
@@ -318,7 +326,7 @@ test('opens a route’s checklist from Documentos in two steps (#641)', async ({
   await picker.getByRole('button', { name: `Portugal · ${route.title}` }).click();
 
   await expect(page.getByRole('heading', { level: 3, name: route.title })).toBeVisible();
-  const principal = page.getByLabel('Quem pede o visto');
+  const principal = page.getByLabel('Requerente principal');
   await expect(principal).toHaveValue(id('Ana'));
   // Another person can apply, and the choice keeps the focus while their list loads.
   await principal.focus();
@@ -327,9 +335,23 @@ test('opens a route’s checklist from Documentos in two steps (#641)', async ({
   await expect(principal).toBeFocused();
   expect(await horizontalOverflow(page)).toBe(0);
 
+  expect(problems).toEqual([]);
+
+  // What was half done for one person's family list does not follow to the next. From here the
+  // mark's request is cut off on purpose.
+  await page.route('**/v1/case/documents/marks', (request) => request.abort('failed'));
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    await page.getByRole('tab', { name: 'Família toda' }).click();
+  }
+  const together = page.getByRole('region', { name: 'Família toda', exact: true });
+  await together.getByRole('button', { name: 'Já tenho' }).click();
+  await expect(together.getByText(/Não conseguimos falar com o Arca/)).toBeVisible();
+  await principal.selectOption({ label: 'Ana' });
+  await expect(page).toHaveURL(new RegExp(`person=${id('Ana')}`));
+  await expect(together.getByText(/Não conseguimos falar com o Arca/)).toHaveCount(0);
+
   await page.getByRole('link', { name: 'Voltar para Documentos' }).click();
   await expect(page.getByRole('button', { name: 'Buscar uma rota' })).toBeVisible();
-  expect(problems).toEqual([]);
 });
 
 test('marks an item, links a vault document and finds it under the route’s country in the vault (spec #519)', async ({

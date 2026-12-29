@@ -1,3 +1,4 @@
+import type { RecognitionTracks } from '@arca/api-contract/client';
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessible.js';
 import { signedIn } from './case-accounts.js';
@@ -22,6 +23,32 @@ test("Revalidação's section index works by keyboard and keeps every source", a
   await expect(links.first()).toHaveAttribute('aria-current', 'location');
   const destinations = page.locator('section[id^="recognition-"]');
   await expect(destinations).toHaveCount(await links.count());
+
+  // No official page the tracks cite is dropped from any destination.
+  const { tracks } = (await (
+    await page.request.get(`${databaseServer.origin}/v1/recognition-tracks`)
+  ).json()) as RecognitionTracks;
+  for (const track of tracks) {
+    for (const { country, steps: cited } of track.destinations) {
+      const shown = page.locator(`#recognition-${track.id}-${country}`);
+      const links = await shown
+        .getByRole('list', { name: 'Fontes' })
+        .getByRole('link')
+        .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+      expect(new Set(links)).toEqual(
+        new Set(cited.flatMap(({ sources }) => sources.map(({ url }) => new URL(url).href))),
+      );
+      // The last card reaches its section's edge, so none sits alone beside a void.
+      const [section, last] = await Promise.all([
+        shown.boundingBox(),
+        shown.locator('ol > li').last().boundingBox(),
+      ]);
+      expect((last?.x ?? 0) + (last?.width ?? 0)).toBeCloseTo(
+        (section?.x ?? 0) + (section?.width ?? 0),
+        0,
+      );
+    }
+  }
 
   // Every step keeps its official source and the day it was read.
   const steps = destinations.getByRole('listitem').filter({ hasText: /^Etapa \d/ });

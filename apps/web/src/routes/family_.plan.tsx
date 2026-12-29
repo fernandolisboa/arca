@@ -257,6 +257,7 @@ function PlanBoard({
             action={<Button onClick={add}>{t('plan.add')}</Button>}
           />
         )}
+        {empty && <p className="text-small text-muted">{t('plan.shared')}</p>}
         {!empty && (
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {stages.map(({ stage, moves: inStage }, at) => (

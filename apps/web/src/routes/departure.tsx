@@ -9,7 +9,7 @@ import { useKnowledgeWords } from '../knowledge/words.js';
 import { Page, PageColumns, PageLoading } from '../page.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
-import { SourcedSection } from '../sourced-section.js';
+import { indexEntries, SourcedSection } from '../sourced-section.js';
 
 export const Route = createFileRoute('/departure')({
   component: Departure,
@@ -61,22 +61,17 @@ const sectionId = (country: string, section: string) => `departure-${country}-${
 function DepartureIndex({ checklists }: { readonly checklists: readonly DepartureChecklist[] }) {
   const words = useKnowledgeWords();
   const { t } = words;
-  const entries = checklists.flatMap((checklist) =>
-    checklist.sections.map((section) => {
-      const label = t(`departure.section.${section.id}` as never);
-      return {
+  const entries = indexEntries(
+    checklists.flatMap((checklist) =>
+      checklist.sections.map((section) => ({
         id: sectionId(checklist.country, section.id),
-        label:
-          checklists.length > 1
-            ? t('departure.indexEntry', {
-                country: words.country(checklist.country),
-                section: label,
-              })
-            : label,
+        group: words.country(checklist.country),
+        section: t(`departure.section.${section.id}` as never),
         count: section.items.length,
         countLabel: t('departure.items', { count: section.items.length }),
-      };
-    }),
+      })),
+    ),
+    (country, section) => t('departure.indexEntry', { country, section }),
   );
   return <SectionIndex label={t('departure.index')} entries={entries} />;
 }

@@ -1442,6 +1442,7 @@ export const ptBR = {
   /** The results screen (spec 0007, R6). */
   results: {
     routeOption: '{country} · {route}',
+    principalApplicant: 'Requerente principal',
     title: 'Rotas para a família',
     lead: 'O Arca compara as regras de cada rota com o que está anotado no caso, usando as regras em vigor em {date}.',
     open: 'Ver as rotas para a família',
@@ -1583,8 +1584,7 @@ export const ptBR = {
     add: 'Adicionar mudança',
     shared: 'Todo mundo que participa do caso vê e edita este plano.',
     emptyTitle: 'O plano ainda está vazio',
-    emptyBody:
-      'Comece por quem vai primeiro: escolha a rota dessa pessoa e quem vai junto. Todo mundo que participa do caso vê e edita este plano.',
+    emptyBody: 'Comece por quem vai primeiro: escolha a rota dessa pessoa e quem vai junto.',
     stage: 'Etapa {n}',
     stageFirst: 'Quem vai primeiro',
     stageLater: 'Depois da etapa {previous}',
@@ -1625,8 +1625,7 @@ export const ptBR = {
       'Para levar alguém depois, crie numa etapa seguinte uma mudança em que quem já mora lá pede o visto e leva quem vai. O tempo de residência sai dos períodos de residência anotados no caso. Se o país tiver uma rota de reagrupamento familiar, ela aparece na lista de rotas.',
     editor: {
       title: '{editing, select, yes {Editar mudança} other {Nova mudança}}',
-      principal: 'Quem pede o visto',
-      principalHint: 'A pessoa que a rota avalia como requerente principal.',
+      principalHint: 'A pessoa que pede o visto; é por ela que a rota é avaliada.',
       route: 'Rota',
       pick: 'Escolha',
       statusNow: 'Situação hoje, com a família toda:',
@@ -1650,12 +1649,11 @@ export const ptBR = {
     noCase: 'Comece o caso na área da família para ver os documentos.',
     missing: 'Esta lista não existe mais. Escolha a rota de novo.',
     noRouteTitle: 'Escolha uma rota',
-    noRoute: 'Cada rota pede documentos diferentes. Busque a que a família quer seguir.',
+    noRoute: 'Cada rota pede documentos diferentes: busque a que a família quer seguir.',
     toRoutes: 'Ver as rotas da família',
     picker: {
       planTitle: 'No plano da família',
       planLead: 'Abra a lista de uma rota do plano, ou busque outra.',
-      principal: '{name} pede o visto',
       open: 'Buscar uma rota',
       openOther: 'Buscar outra rota',
       title: 'Escolher uma rota',
@@ -1664,7 +1662,6 @@ export const ptBR = {
       noRoutes: 'Ainda não há rota com lista de documentos para mostrar.',
       loadFailure: 'Não conseguimos carregar as rotas agora.',
     },
-    principal: 'Quem pede o visto',
     loadFailure: 'Não conseguimos montar a lista de documentos agora.',
     tooMany: 'Você abriu esta tela muitas vezes na última hora. Espere um pouco e tente de novo.',
     retry: 'Tentar de novo',

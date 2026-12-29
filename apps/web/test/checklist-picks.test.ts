@@ -85,6 +85,16 @@ describe('the routes Documentos finds by search', () => {
     expect(pick?.principalId).toBe('bia');
   });
 
+  it('falls back to who stands best when the plan’s principal has no checklist', () => {
+    const [pick] = routePicks(
+      [result('pt-work', 'ana', 'unavailable'), result('pt-work', 'bia')],
+      [move(1, result('pt-work', 'ana'))],
+      name,
+      'pt-BR',
+    );
+    expect(pick?.principalId).toBe('bia');
+  });
+
   it('leaves out a route with no checklist to show, and a person for whom it has none', () => {
     const picks = routePicks(
       [

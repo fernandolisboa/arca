@@ -1,6 +1,6 @@
 import { type CaseEvaluations, dependentFit, maxPlanStages } from '@arca/api-contract/client';
 import { Button, StatusChip } from '@arca/ui';
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { CheckRow } from '../forms/check-row.js';
 import { SelectField } from '../forms/select-field.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
@@ -48,6 +48,11 @@ export function MoveEditor({
 }) {
   const { t } = words;
   const [move, setMove] = useState(initial);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // What opened the editor may leave the screen with it, such as the empty plan's button.
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
   const change = (patch: Partial<WrittenMove>) => {
     setMove((current) => ({ ...current, ...patch }));
   };
@@ -72,9 +77,11 @@ export function MoveEditor({
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-4" aria-label={title}>
-      <h3 className="font-display text-lead">{title}</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="font-display text-lead">
+        {title}
+      </h3>
       <SelectField
-        label={t('plan.editor.principal')}
+        label={t('results.principalApplicant')}
         hint={t('plan.editor.principalHint')}
         value={move.principalId}
         placeholder={t('plan.editor.pick')}
