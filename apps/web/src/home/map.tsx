@@ -32,7 +32,7 @@ export function MapHome({ name, view, summary, briefUpdatedAt, admin }: HomeProp
       {/* Two to a row, so no card stretches far past its words; an admin's last three share one. */}
       <section
         aria-label={t('home.shortcuts')}
-        className={`grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-6 lg:*:col-span-3 ${admin ? 'lg:[&>*:nth-child(n+3)]:col-span-2' : ''}`}
+        className={`grid min-w-0 gap-6 sm:grid-cols-2 lg:grid-cols-6 lg:*:col-span-3 ${admin ? 'items-start lg:[&>*:nth-child(n+3)]:col-span-2' : ''}`}
       >
         {homeShortcuts.map((area) => cards[area])}
         {admin && <RulesCard />}
@@ -46,15 +46,21 @@ export function MapHome({ name, view, summary, briefUpdatedAt, admin }: HomeProp
  * row and the people go under both, so neither column trails off.
  */
 function Moves({ summary }: { readonly summary: HomeSummary }) {
+  const answering = summary.people.length > 0;
+  const split = summary.briefCallLeads || answering;
   return (
-    <div className={`${cardClass} grid min-w-0 items-start gap-8 p-6 sm:p-8 md:grid-cols-2`}>
+    <div
+      className={`${cardClass} grid min-w-0 items-start gap-8 p-6 sm:p-8 ${split ? 'md:grid-cols-2' : ''}`}
+    >
       {summary.briefCallLeads ? (
         <>
           <BriefCall />
           <NextStep summary={summary} quiet />
-          <div className="min-w-0 md:col-span-2">
-            <PeopleProgress people={summary.people} />
-          </div>
+          {answering && (
+            <div className="min-w-0 md:col-span-2">
+              <PeopleProgress people={summary.people} />
+            </div>
+          )}
         </>
       ) : (
         <>

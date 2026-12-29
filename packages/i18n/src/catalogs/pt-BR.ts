@@ -1184,7 +1184,7 @@ export const ptBR = {
     },
     tip: 'Para quem ainda não está no caso, escreva “minha esposa” ou “meu filho mais velho” em vez do nome. Assim o nome não sai do Arca. Não escreva números de documentos nem de contas: o relato fica guardado como você escreveu.',
     vendor:
-      'Ao pedir os fatos, uma cópia do relato vai para o Claude, a IA da Anthropic, com os nomes de quem está no caso, emails e números como CPF e telefone trocados por marcadores. A Anthropic apaga a cópia em até 30 dias, salvo as exceções dos termos dela, e não usa o texto para treinar a IA.',
+      'Ao pedir os fatos ou um relatório, uma cópia do relato vai para o Claude, a IA da Anthropic, com os nomes de quem está no caso, emails e números como CPF e telefone trocados por marcadores. A Anthropic não usa o texto para treinar a IA. A cópia dos fatos é apagada em até 30 dias, salvo as exceções dos termos dela; a do relatório fica pelo menos 30 dias, para uma revisão automática de segurança, e depois é apagada.',
     privacyTitle: 'Quem lê o relato',
     privacy:
       'O relato fica guardado no Arca e, no app, só você lê: nem as outras pessoas do caso nem os administradores têm acesso. Você apaga quando quiser.',

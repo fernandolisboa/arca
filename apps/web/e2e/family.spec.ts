@@ -148,7 +148,11 @@ test('names each person button with the words it shows, and tells the AI once', 
   await page.goto(`${databaseServer.origin}/family/intake`);
   const disclosure = page.getByText(/Claude, a IA da Anthropic/);
   await expect(disclosure).toHaveCount(1);
-  const send = page.getByRole('button', { name: 'Salvar o relato' });
+  await expect(disclosure).toContainText(/fatos ou um relatório.*marcadores.*treinar.*30 dias/);
+  await page.getByLabel('O relato da sua família').fill('Queremos morar perto do mar.');
+  await page.getByRole('button', { name: 'Salvar o relato' }).click();
+  const send = page.getByRole('button', { name: 'Pedir ao Arca os fatos do relato' });
+  await expect(send).toBeVisible();
   expect((await disclosure.boundingBox())?.y).toBeLessThan((await send.boundingBox())?.y ?? 0);
   await expectAccessible(page);
 });

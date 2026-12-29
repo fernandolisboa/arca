@@ -12,7 +12,7 @@ import { CaseData, blockStaleMs } from './block-data.js';
 import { othersWithAccount, planFigures } from './blocks.js';
 import { TopDestinations } from './top-destinations.js';
 import { useGreeting } from './greeting.js';
-import type { HomeProps } from './home-props.js';
+import { inCaseOf, type HomeProps } from './home-props.js';
 import { kicker, linkRow, NextMove, PeopleProgress, useStageNote } from './parts.js';
 import type { HomeSummary } from './summary.js';
 
@@ -21,8 +21,7 @@ import type { HomeSummary } from './summary.js';
  * blocks and a small vignette. Each block that reads its own data loads and fails on its own.
  */
 export function DashboardHome({ name, view, summary, briefUpdatedAt, admin }: HomeProps) {
-  // Undefined while the case loads, so the blocks wait instead of showing the no-case words.
-  const inCase = view === undefined ? undefined : view !== null;
+  const inCase = inCaseOf(view);
   const briefSaved = briefUpdatedAt !== undefined;
   return (
     <>

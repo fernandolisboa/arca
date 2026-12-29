@@ -13,12 +13,12 @@ import { topRanked } from './blocks.js';
 export function TopDestinations({
   inCase,
   count,
-  unranked,
+  art,
 }: {
   readonly inCase: boolean | undefined;
   readonly count: number;
-  /** Drawn under the words when no country has a total yet, so a tall card is not left empty. */
-  readonly unranked?: ReactNode;
+  /** Drawn while fewer than three countries have a total, so a tall card is not left empty. */
+  readonly art?: ReactNode;
 }) {
   const { t } = useTranslation();
   const comparison = useQuery({
@@ -28,7 +28,7 @@ export function TopDestinations({
   });
   return (
     <CaseData inCase={inCase} query={comparison} outside={t('home.destinations.body')}>
-      {(data) => <Ranking comparison={data} count={count} unranked={unranked} />}
+      {(data) => <Ranking comparison={data} count={count} art={art} />}
     </CaseData>
   );
 }
@@ -36,11 +36,11 @@ export function TopDestinations({
 function Ranking({
   comparison,
   count,
-  unranked,
+  art,
 }: {
   readonly comparison: DestinationComparison;
   readonly count: number;
-  readonly unranked: ReactNode;
+  readonly art: ReactNode;
 }) {
   const words = useKnowledgeWords();
   const { t } = words;
@@ -49,30 +49,33 @@ function Ranking({
     return (
       <>
         <p className="text-muted">{t('home.dashboard.noRanking')}</p>
-        {unranked}
+        {art}
       </>
     );
   }
   return (
-    <ol className="flex flex-col gap-3">
-      {top.map((country, index) => {
-        const total = words.decimal(country.total);
-        return (
-          <li key={country.country} className="flex flex-col gap-1.5">
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 font-medium">
-                <FlagLead code={country.country} />
-                {words.country(country.country)}
+    <>
+      <ol className="flex flex-col gap-3">
+        {top.map((country, index) => {
+          const total = words.decimal(country.total);
+          return (
+            <li key={country.country} className="flex flex-col gap-1.5">
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 font-medium">
+                  <FlagLead code={country.country} />
+                  {words.country(country.country)}
+                </span>
+                <span className="font-display text-lead tabular-nums">
+                  <span aria-hidden="true">{total}</span>
+                  <span className="sr-only">{t('compare.totalLabel', { total })}</span>
+                </span>
               </span>
-              <span className="font-display text-lead tabular-nums">
-                <span aria-hidden="true">{total}</span>
-                <span className="sr-only">{t('compare.totalLabel', { total })}</span>
-              </span>
-            </span>
-            <Bar ratio={Number(country.total) / 10} lead={country.rank === 1} row={index} />
-          </li>
-        );
-      })}
-    </ol>
+              <Bar ratio={Number(country.total) / 10} lead={country.rank === 1} row={index} />
+            </li>
+          );
+        })}
+      </ol>
+      {top.length < 3 && art}
+    </>
   );
 }

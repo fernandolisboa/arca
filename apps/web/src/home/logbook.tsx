@@ -57,7 +57,7 @@ export function Shortcuts({ children }: { readonly children: ReactNode }) {
   return (
     <section
       aria-label={t('home.shortcuts')}
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-6"
+      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] items-start gap-6"
     >
       {children}
     </section>
@@ -71,7 +71,7 @@ export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: Home
   const greeting = useGreeting(name);
   const cards: Record<ShortcutArea, ReactNode> = {
     family: <FamilyCard key="family" view={view} briefUpdatedAt={briefUpdatedAt} />,
-    destinations: <DestinationsCard key="destinations" view={view} tall />,
+    destinations: <DestinationsCard key="destinations" view={view} beside />,
     plan: <PlanCard key="plan" briefSaved={briefSaved} />,
     vault: <VaultCard key="vault" />,
   };

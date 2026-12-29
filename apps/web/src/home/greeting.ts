@@ -5,7 +5,7 @@ import { dayPart } from './next-step.js';
 /** What the greeting and the scene read from the device's clock, so they never disagree. */
 export function homeClock(now: Date): {
   readonly part: ReturnType<typeof dayPart>;
-  night: boolean;
+  readonly night: boolean;
 } {
   const part = dayPart(now.getHours());
   return { part, night: part === 'evening' };
@@ -14,7 +14,6 @@ export function homeClock(now: Date): {
 export interface Greeting {
   readonly date: string;
   readonly greeting: string;
-  /** The greeting says good night, so the scene shows the moon. */
   readonly night: boolean;
 }
 

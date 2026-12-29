@@ -279,8 +279,10 @@ test.describe('home styles', () => {
 
 /** The tallest empty stretch of each card on the page, as a share of its height. */
 async function emptiestCards(page: Page) {
-  return page.getByRole('main').evaluate((main) =>
-    [...main.querySelectorAll<HTMLElement>('.shadow-card')].map((card) => {
+  const cards = page.getByRole('main').locator('.shadow-card');
+  expect(await cards.count()).toBeGreaterThan(3);
+  return cards.evaluateAll((all) =>
+    all.map((card) => {
       const box = card.getBoundingClientRect();
       const drawn = [...card.querySelectorAll('*')]
         .filter(
@@ -327,6 +329,14 @@ test.describe('cards and sky', () => {
   }) => {
     await signedIn(page);
     await family(page);
+    // A saved brief is the state with the most on each card.
+    await page.goto(`${databaseServer.origin}/family/intake`);
+    await page.getByLabel('O relato da sua família').fill('Queremos morar perto do mar.');
+    await page.getByRole('button', { name: 'Salvar o relato' }).click();
+    await expect(page.getByText('Relato salvo', { exact: false })).toBeVisible();
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
     // No comparison version is active here, so the totals are given to the home's own read.
     let ranked = false;
     await page.route('**/v1/comparison', async (route) => {

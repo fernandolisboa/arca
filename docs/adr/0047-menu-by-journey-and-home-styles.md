@@ -32,6 +32,10 @@ The owner asked for a review of structure, fonts and layout and for images and m
 - **Sign-out is in the top bar, the side column and the menu, not in the docks,** which have no room for an eighth cell: with any dock it is in Configurações › Conta.
 - **A phone's dock labels stop growing where all of them still fit.** Seven cells at 390 px leave no room for a larger text size or a wide font, and a smaller whole label reads better than a cut one. Everything else keeps following the text size.
 
+### Amendment, 2026-12-29 ([#640](https://github.com/fernandolisboa/arca/issues/640))
+
+The Destinos card of the Diário de bordo and of the Mapa da travessia shows the comparison's first countries, as the Painel sereno's block already did. So all three homes may now read the comparison, which loads and fails on its own, stays fresh for five minutes and adds no endpoint. Each full page load of the home counts against the comparison's limit per session, shared with Comparar destinos.
+
 ## Alternatives
 
 - **Keep the flat menu and add the three missing pages.** Rejected: eleven items do not fit a phone dock or a top bar, and the order would still say nothing about the journey.

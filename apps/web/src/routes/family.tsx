@@ -597,6 +597,7 @@ function Avatar({
   return (
     <span
       aria-hidden="true"
+      // Drawn by CSS: as text they would be visible words missing from a button's name (axe).
       data-initials={initials(person.displayName)}
       className={`flex shrink-0 items-center justify-center rounded-full font-semibold before:content-[attr(data-initials)] ${tone} ${avatarSizes[size]}`}
     />

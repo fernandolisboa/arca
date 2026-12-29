@@ -2,7 +2,7 @@ import { Button, Icon, buttonClass } from '@arca/ui';
 import type { AxisValue } from '@arca/ui/theme/ids';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
-import { useId, type ComponentType, type ReactNode } from 'react';
+import { useId, useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   caseQuery,
@@ -19,7 +19,7 @@ import { DashboardHome } from '../home/dashboard.js';
 import type { HomeProps } from '../home/home-props.js';
 import { HeroGreeting, LogbookHero, LogbookHome, Shortcuts } from '../home/logbook.js';
 import { heroTitle } from '../home/parts.js';
-import { useGreeting } from '../home/greeting.js';
+import { homeClock, useGreeting } from '../home/greeting.js';
 import { MapHome } from '../home/map.js';
 import { homeSummary } from '../home/summary.js';
 import { useDateFormat } from '../use-date-format.js';
@@ -87,7 +87,7 @@ function Home() {
 function SignedOut() {
   const { t } = useTranslation();
   const titleId = useId();
-  const { night } = useGreeting(undefined);
+  const [{ night }] = useState(() => homeClock(new Date()));
   return (
     <div className={column}>
       <LogbookHero titleId={titleId} night={night}>

@@ -8,6 +8,7 @@ import { knowledgeVersionsQuery } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { useDateFormat } from '../use-date-format.js';
 import { othersWithAccount } from './blocks.js';
+import { inCaseOf } from './home-props.js';
 import { linkRow } from './parts.js';
 import { TopDestinations } from './top-destinations.js';
 import type { ShortcutArea } from './summary.js';
@@ -119,11 +120,11 @@ export function FamilyCard({
 export function DestinationsCard({
   view,
   accented,
-  tall = false,
+  beside = false,
 }: AreaCardStyle & {
   readonly view: CaseView | null | undefined;
-  /** Beside the crossing: more countries, and a drawing while there are none to show. */
-  readonly tall?: boolean;
+  /** Beside the crossing: more countries, and a drawing while there are too few to fill it. */
+  readonly beside?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -134,9 +135,9 @@ export function DestinationsCard({
       accented={accented}
     >
       <TopDestinations
-        inCase={view === undefined ? undefined : view !== null}
-        count={tall ? 5 : 3}
-        unranked={tall && <Spot name="places" size={160} className="self-center max-sm:hidden" />}
+        inCase={inCaseOf(view)}
+        count={beside ? 5 : 3}
+        art={beside && <Spot name="places" size={160} className="self-center max-sm:hidden" />}
       />
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>

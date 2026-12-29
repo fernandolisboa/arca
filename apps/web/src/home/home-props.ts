@@ -11,3 +11,8 @@ export interface HomeProps {
   readonly briefUpdatedAt: string | undefined;
   readonly admin: boolean;
 }
+
+/** Whether the viewer is in a case; undefined while it loads, so nothing shows the no-case words. */
+export function inCaseOf(view: HomeProps['view']): boolean | undefined {
+  return view === undefined ? undefined : view !== null;
+}
