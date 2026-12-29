@@ -80,3 +80,13 @@ export function totalsText(totals: RouteResult['totals'], words: DocumentWords):
     more: certain.length > 0 && extra.length > 0 ? 'yes' : 'no',
   });
 }
+
+/** A duration's range in the screen's language; equal ends are said once. */
+export function durationText(
+  { min, max }: { readonly min: string; readonly max: string },
+  words: DocumentWords,
+): string {
+  const from = words.duration(min);
+  const to = words.duration(max);
+  return from === to ? from : words.t('reports.durationRange', { min: from, max: to });
+}

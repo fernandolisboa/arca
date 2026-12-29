@@ -26,8 +26,9 @@ function anchors(rows: readonly RouteRow[]): Map<string, string> {
 }
 
 /**
- * The results on a wide screen: a route per row, under where it stands, a member as principal per column, each cell its
- * status and total cost. A cell opens that route for that member in the panel beside it.
+ * The results on a wide screen: a route per row, under where it stands, a member as principal per
+ * column, each cell its status and total cost. A cell opens that route for that member in the panel
+ * beside it.
  */
 export function RouteTable({ rows, principals, selection, onSelect, name, words }: RowsProps) {
   const { t } = words;
@@ -119,8 +120,8 @@ export function RouteTable({ rows, principals, selection, onSelect, name, words 
 }
 
 /**
- * The results on a phone: a card per route, under where it stands, with each member's status; the chosen card opens its
- * detail right under it, so the list never loses its place.
+ * The results on a phone: a card per route, under where it stands, with each member's status; the
+ * chosen card opens its detail right under it, so the list never loses its place.
  */
 export function RouteCards({
   rows,

@@ -9,7 +9,7 @@ export interface PersonQuestions {
   readonly questions: readonly DecisiveQuestion[];
 }
 
-/** How many questions the results screen shows before the rest, so the routes stay in view. */
+/** Few enough that the routes stay in view on a phone. */
 export const topQuestionCount = 4;
 
 /** The questions by person, each person where their most decisive question stood. */

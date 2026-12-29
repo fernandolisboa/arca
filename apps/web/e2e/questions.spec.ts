@@ -313,7 +313,6 @@ test.describe('with a browser in English', () => {
   });
 });
 
-/** The routes: a table on a wide screen, cards on a phone. */
 const routesOf = (page: Page, isMobile: boolean) =>
   page.getByRole(isMobile ? 'region' : 'table', {
     name: 'Rotas da família, com a situação de cada pessoa como requerente principal',
@@ -337,8 +336,11 @@ test('lists every route for the family by its status, with nothing hidden behind
   await expect(list.or(waiting).first()).toBeVisible();
   if ((await list.count()) > 0) {
     // The questions stay short, so the first route is close to the top.
-    const top = (await list.boundingBox())?.y ?? Infinity;
-    expect(top).toBeLessThan((page.viewportSize()?.height ?? 0) * (isMobile ? 2 : 1.5));
+    const usual = page.viewportSize();
+    if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+    const first = list.locator(isMobile ? 'li' : 'tbody th[scope="row"]').first();
+    expect((await first.boundingBox())?.y).toBeLessThan(isMobile ? 2 * 844 : 1.5 * 900);
+    if (usual !== null) await page.setViewportSize(usual);
   }
   if ((await list.count()) > 0 && isMobile) {
     // A card per route; the chosen one opens its detail under it.
@@ -382,7 +384,7 @@ test('"Responder" opens that question for its person, and leads back to the rout
   await page.getByRole('link', { name: 'Ver as rotas para a família' }).click();
   const questions = page.getByRole('region', { name: 'Perguntas que mudam o resultado' });
   await expect(questions.getByRole('link', { name: /^Responder/ })).toHaveCount(4);
-  await questions.getByRole('button', { name: /^Mais \d+ perguntas$/ }).click();
+  await questions.getByRole('button', { name: /^Mais \d+ perguntas?$/ }).click();
 
   const asked = 'Todos os pais de Criança estão anotados?';
   await questions.getByRole('link', { name: `Responder ${asked}` }).click();

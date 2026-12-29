@@ -1445,7 +1445,7 @@ export const ptBR = {
     routeColumn: 'Rota',
     /** The heading of each group of routes: where they stand for the family. */
     standing:
-      '{standing, select, fits {Alguém da família atende aos requisitos} open {Falta informação para decidir} other {Não servem para a família hoje}} ({n})',
+      '{standing, select, fits {Alguém da família atende aos requisitos objetivos} open {Falta informação para decidir} other {Não servem para a família hoje}} ({n})',
     openCell: '{route}, {name} como requerente principal:',
     routesTitle: 'Rotas por pessoa',
     detailTitle: 'Detalhes da rota',

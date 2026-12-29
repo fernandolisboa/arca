@@ -6,8 +6,7 @@ import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { GroupedSources } from '../grouped-sources.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { durationText } from '../report/shape.js';
-import { amountText, rangeForm, shownTotals, totalsText } from './amount.js';
+import { amountText, durationText, rangeForm, shownTotals, totalsText } from './amount.js';
 import type { RouteRow } from './group.js';
 import { ReportRule } from './report-rule.js';
 import { statusTones } from './status-tone.js';
@@ -38,7 +37,7 @@ export function RouteDetail({
   name,
   words,
 }: {
-  readonly row: Omit<RouteRow, 'standing'>;
+  readonly row: RouteRow;
   readonly principalId: string;
   /** Lets the viewer switch principal; without it the detail stays on the one given. */
   readonly onPrincipal?: (principalId: string) => void;

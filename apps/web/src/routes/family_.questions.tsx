@@ -13,7 +13,7 @@ import type { Messages } from '@arca/i18n';
 import { Button, Disclosure, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { casePlaybackQuery, caseQuery, caseQuestionsQuery, sessionQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
@@ -175,6 +175,21 @@ function Answering({
   const [step, setStep] = useState<QuestionStep>(
     () => asked?.step ?? (person === undefined ? 'basics' : openStep(person)),
   );
+  // Once per visit, so deciding a suggestion or closing the summary never pulls the person back.
+  const router = useRouter();
+  const openedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = openedRef.current;
+    if (row === null) return;
+    const control = row.querySelector<HTMLElement>('input, select, textarea, button');
+    (control ?? row).focus({ preventScroll: true });
+    const show = () => {
+      row.scrollIntoView({ block: 'nearest' });
+    };
+    show();
+    // With the questions already in the cache, the router returns the page to its top after this.
+    return router.subscribe('onRendered', show);
+  }, [router]);
   const [saved, setSaved] = useState(false);
   const [summary, setSummary] = useState(false);
   /** Bumped after a suggestion is decided or withdrawn, so the step opens on the new answers. */
@@ -363,6 +378,7 @@ function Answering({
         me={view.me}
         step={current}
         opened={asked?.id}
+        openedRef={openedRef}
         position={at + 1}
         steps={person.steps.length}
         context={context}
@@ -392,6 +408,7 @@ function StepForm({
   me,
   step,
   opened,
+  openedRef,
   position,
   steps,
   context,
@@ -404,8 +421,9 @@ function StepForm({
   /** The viewer's own person. */
   readonly me: string;
   readonly step: PersonQuestions['steps'][number];
-  /** The question a link asked for: it gets the focus, and is never behind a closed fold. */
+  /** The question a link asked for: it is marked, and never behind a closed fold. */
   readonly opened: QuestionId | undefined;
+  readonly openedRef: RefObject<HTMLDivElement | null>;
   readonly position: number;
   readonly steps: number;
   readonly context: QuestionContext;
@@ -426,20 +444,6 @@ function StepForm({
   );
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CaseFailure>();
-  const router = useRouter();
-  const openedRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const row = openedRef.current;
-    if (row === null) return;
-    const control = row.querySelector<HTMLElement>('input, select, textarea, button');
-    (control ?? row).focus({ preventScroll: true });
-    const show = () => {
-      row.scrollIntoView({ block: 'nearest' });
-    };
-    show();
-    // With the questions already in the cache, the router returns the page to its top after this.
-    return router.subscribe('onRendered', show);
-  }, [router]);
   const refetch = (updated: CaseView | null) => {
     queryClient.setQueryData(caseQuery.queryKey, { case: updated });
     return Promise.all([

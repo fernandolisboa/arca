@@ -567,7 +567,11 @@ function Item({
                   {question.kept ? (
                     <>
                       {asked}{' '}
-                      <Link to="/family/questions" className={textLinkClass}>
+                      <Link
+                        to="/family/questions"
+                        search={{ person: question.personId, question: question.question }}
+                        className={textLinkClass}
+                      >
                         {t('checklist.answer')}
                       </Link>
                     </>

@@ -3,7 +3,7 @@ import { matchesSearch } from '@arca/ui';
 
 type Status = RouteResult['status'];
 
-/** Where a route stands for the family: the groups of the results screen, in its order. */
+/** The groups of the results screen, in its order (CONTEXT.md, Standing). */
 export const standings = ['fits', 'open', 'out'] as const;
 export type Standing = (typeof standings)[number];
 
@@ -23,8 +23,6 @@ export interface RouteRow {
   readonly routeId: string;
   readonly route: NamedRoute;
   readonly results: readonly RouteResult[];
-  /** From the best status any member has on it. */
-  readonly standing: Standing;
 }
 
 /** How many routes of a country have no active version to name them (CLAUDE.md rule 5). */
@@ -50,9 +48,16 @@ export interface RowGroup {
   readonly rows: readonly RouteRow[];
 }
 
+/** Where a route stands for the family, by the best status any member has on it. */
+function standingFor({ results }: RouteRow): Standing {
+  const best = bestRouteStatus(results.map(({ status }) => status));
+  return best === undefined ? 'out' : standingOf[best];
+}
+
 /**
- * The results screen's rows: a route per row, by where it stands, then by country and title. A route no active version names gets no row, only a count under its country, so its
- * ID never reaches a member.
+ * The results screen's rows: a route per row, by where it stands, then by country and title. A
+ * route no active version names gets no row, only a count under its country, so its ID never
+ * reaches a member.
  */
 export function resultRows(
   results: readonly RouteResult[],
@@ -69,15 +74,13 @@ export function resultRows(
       unnamed.set(country, (unnamed.get(country) ?? 0) + 1);
       continue;
     }
-    const best = bestRouteStatus(routeResults.map((result) => result.status));
-    if (best === undefined) continue;
-    rows.push({ routeId, route, results: routeResults, standing: standingOf[best] });
+    rows.push({ routeId, route, results: routeResults });
   }
   const byName = (left: string, right: string) => left.localeCompare(right, locale);
   return {
     rows: rows.sort(
       (left, right) =>
-        standings.indexOf(left.standing) - standings.indexOf(right.standing) ||
+        standings.indexOf(standingFor(left)) - standings.indexOf(standingFor(right)) ||
         byName(countryName(left.route.country), countryName(right.route.country)) ||
         byName(left.route.title, right.route.title),
     ),
@@ -89,7 +92,7 @@ export function resultRows(
 
 /** The rows under their standings, in order, without the standings that have none. */
 export function rowGroups(rows: readonly RouteRow[]): readonly RowGroup[] {
-  const byStanding = Map.groupBy(rows, (row) => row.standing);
+  const byStanding = Map.groupBy(rows, standingFor);
   return standings.flatMap((standing) => {
     const group = byStanding.get(standing);
     return group === undefined ? [] : [{ standing, rows: group }];

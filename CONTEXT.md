@@ -186,6 +186,7 @@ This repo keeps its glossary as a table, not the `**Term**:` list of the `domain
 | Needs assessment | Depende de critério subjetivo | Evaluation status: every requirement holds and the route has judgment factors |
 | Pending activation | Versão aguardando ativação | Evaluation status: the version in effect has not been activated yet |
 | Unavailable | Indisponível | Evaluation status: no version in effect, or the route is closed |
+| Standing | Situação da rota | Where a route stands for the family, by the best status any member has on it: someone meets every requirement, information is missing, or it fits nobody today. It groups the results screen; it is not an evaluation status |
 | Knowledge base | Base de conhecimento | Sourced, versioned rules and information about routes, documents, steps and pitfalls; the admins' area for it is labelled "Regras" in navigation |
 | Knowledge item | Item da base | One sourced entry in the knowledge base |
 | Research agent | Internal, no UI label | The model that proposes a route version from official sources: the research and correction stages of an update request, proposing database rows, not pull requests ([ADR-0031](docs/adr/0031-rule-updates-on-request.md)) |

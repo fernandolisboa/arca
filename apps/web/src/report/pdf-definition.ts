@@ -2,7 +2,7 @@ import type { ReportDocument } from '@arca/api-contract/client';
 import type { Content, Margins, TDocumentDefinitions } from 'pdfmake/interfaces.js';
 import type { DocumentWords } from '../knowledge/document-words.js';
 import { axes, palettes } from '@arca/ui/theme';
-import { totalsText } from '../results/amount.js';
+import { durationText, totalsText } from '../results/amount.js';
 import {
   type ReportArgument,
   type ReportMove,
@@ -11,7 +11,6 @@ import {
   concernsOn,
   eligibleMoves,
   checklistTitle,
-  durationText,
   flaggedRoutes,
   moveOutline,
   moveRules,

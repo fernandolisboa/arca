@@ -11,7 +11,6 @@ interface NamedProps {
   readonly words: KnowledgeWords;
 }
 
-/** Opens the question itself, for its person, with the way back to the routes. */
 const questionSearch = ({ personId, question }: DecisiveQuestion) =>
   ({ person: personId, question, from: 'routes' }) as const;
 
@@ -40,7 +39,7 @@ export function DecisiveQuestions({
           <p className="text-small text-muted">{t('results.noQuestions')}</p>
         )}
       </div>
-      {top.length > 0 && <People people={top} name={name} words={words} />}
+      {top.length > 0 && <QuestionsByPerson people={top} name={name} words={words} />}
       {restCount > 0 && (
         <Disclosure
           title={t('results.moreQuestions', { count: restCount })}
@@ -49,7 +48,7 @@ export function DecisiveQuestions({
           region={false}
           className="border-t border-line pt-1"
         >
-          <People people={rest} name={name} words={words} />
+          <QuestionsByPerson people={rest} name={name} words={words} />
         </Disclosure>
       )}
       {laterQuestions.length > 0 && (
@@ -70,7 +69,7 @@ export function DecisiveQuestions({
   );
 }
 
-function People({
+function QuestionsByPerson({
   people,
   name,
   words,
@@ -78,13 +77,13 @@ function People({
   return (
     <div className="flex flex-col gap-3">
       {people.map((person) => (
-        <Person key={person.personId} person={person} name={name} words={words} />
+        <QuestionsOf key={person.personId} person={person} name={name} words={words} />
       ))}
     </div>
   );
 }
 
-function Person({ person, name, words }: NamedProps & { readonly person: PersonQuestions }) {
+function QuestionsOf({ person, name, words }: NamedProps & { readonly person: PersonQuestions }) {
   const { t } = words;
   const nameId = useId();
   const personName = name(person.personId);
@@ -104,7 +103,7 @@ function Person({ person, name, words }: NamedProps & { readonly person: PersonQ
                   {t('results.decides', { n: question.decides })}
                 </p>
               </div>
-              {question.kept && (
+              {person.kept && (
                 <Link
                   to="/family/questions"
                   search={questionSearch(question)}
