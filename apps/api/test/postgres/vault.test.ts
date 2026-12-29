@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { accounts, credentialStore } from '../../src/auth/auth.js';
 import { createDevices, type Devices } from '../../src/auth/devices.js';
-import { createVault, type Vault } from '../../src/vault/vault.js';
+import { createVault, type Vault, type VaultSettings } from '../../src/vault/vault.js';
 import { accountFixtures, type Account } from './accounts.js';
 import { quietNotifier } from '../notifications.js';
 import { authTestDatabase, silentLogger, type AuthTestDatabase } from './auth-database.js';
@@ -17,6 +17,7 @@ const rpId = 'localhost';
 let testDatabase: AuthTestDatabase;
 let fixtures: ReturnType<typeof accountFixtures>;
 let vault: Vault;
+let unauditedVault: Vault;
 let devices: Devices;
 let forgetFails = false;
 
@@ -26,12 +27,17 @@ beforeAll(async () => {
   const { authDb, apiDb, auditDb } = testDatabase;
   const audit = auditLog(auditDb);
   const credentials = credentialStore(authDb);
-  vault = createVault({
+  const settings: VaultSettings = {
     db: apiDb,
     activeCredentials: async (accountId) =>
       (await credentials.activeOf(accountId)).map(({ credentialId }) => credentialId),
     emailsOf: (accountIds) => accounts.emailsOf(authDb, accountIds),
     audit,
+  };
+  vault = createVault(settings);
+  unauditedVault = createVault({
+    ...settings,
+    audit: { ...audit, record: () => Promise.reject(new Error('synthetic audit failure')) },
   });
   devices = createDevices({
     db: authDb,
@@ -409,6 +415,19 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     expect(await fixtures.events(owner, ['vault_created'])).toEqual([
       { code: 'vault_created', actor: owner.accountId, details: {} },
     ]);
+  });
+
+  it('stores no vault whose set-up could not be recorded', async () => {
+    const owner = await fixtures.account(1);
+    await expect(
+      unauditedVault.setUp(owner.accountId, {
+        recipient: recipientText(),
+        passkeyEnvelopes: [],
+        recoveryEnvelope: sealed(),
+      }),
+    ).rejects.toThrow('synthetic audit failure');
+    expect((await vault.status(owner.accountId)).recipient).toBeNull();
+    expect(await envelopeRows(owner)).toEqual([]);
   });
 
   it('rotates: the new recipient is current and the old one keeps its envelopes', async () => {
