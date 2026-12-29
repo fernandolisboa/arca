@@ -1,7 +1,16 @@
 import { Button, buttonClass, Sheet } from '@arca/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useLocation, useNavigate, type ShouldBlockFn } from '@tanstack/react-router';
-import { createContext, use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { leaveAccount, useScreensKey } from './account.js';
 import { signOut } from './sign-in.js';
@@ -60,9 +69,14 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
   const ask = () => {
     if (questionRef.current?.open === false) questionRef.current.showModal();
   };
-  useEffect(() => {
-    if (blocked.status === 'blocked') ask();
-  }, [blocked.status]);
+  // One per blocked page change, not per status: the next one can be blocked while the last is still
+  // unanswered. A layout effect, so the question is open before a late `close` of it arrives.
+  useLayoutEffect(() => {
+    if (blocked.status !== 'blocked') return;
+    // A question that opens for a page change carries no "Sair" from the one closed before it.
+    if (questionRef.current?.open === false) signOutAskedRef.current = false;
+    ask();
+  }, [blocked]);
   // The question is about the secret and the account on screen, never what follows them.
   useEffect(() => {
     if (!held) questionRef.current?.close();
@@ -104,6 +118,8 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
         name={{ labelledBy: questionId }}
         className="sm:w-[min(28rem,calc(100vw-2rem))]"
         onClose={() => {
+          // The browser tells a close late: by now the question may be open for another change.
+          if (questionRef.current?.open === true) return;
           signOutAskedRef.current = false;
           blocked.reset?.();
         }}

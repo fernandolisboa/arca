@@ -1,5 +1,12 @@
 import { type ReportDocument, type ReportStyle, reportStyles } from '@arca/api-contract/client';
-import { type IconName, LayoutToggle, Tabs, cardClass, tabPanelProps } from '@arca/ui';
+import {
+  type IconName,
+  LayoutToggle,
+  SectionIndex,
+  Tabs,
+  cardClass,
+  tabPanelProps,
+} from '@arca/ui';
 import { type ReactNode, useId, useState } from 'react';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import {
@@ -24,6 +31,9 @@ import {
   sectionIds,
 } from './sections.js';
 import { recommendedOf, strategiesInOrder } from './shape.js';
+
+/** A section's id is where a link lands; its heading, which names it, needs one of its own. */
+const headingId = (id: string) => `${id}-heading`;
 
 /**
  * Each style lays out the same sections over the same stored document, so the content never
@@ -150,8 +160,12 @@ function Section({
   readonly children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className={`flex min-w-0 flex-col gap-4 ${className}`}>
-      <SectionTitle id={id} title={title} {...(lead === undefined ? {} : { lead })} />
+    <section
+      id={id}
+      aria-labelledby={headingId(id)}
+      className={`flex min-w-0 scroll-mt-24 flex-col gap-4 ${className}`}
+    >
+      <SectionTitle id={headingId(id)} title={title} {...(lead === undefined ? {} : { lead })} />
       {children}
     </section>
   );
@@ -162,13 +176,16 @@ function Dossier({ scope, header }: LayoutProps) {
   const { t } = words;
   const recommended = recommendedOf(document);
   const contents = [
-    [sectionIds.understood, t('reports.understoodTitle')],
-    [sectionIds.strategies, t('reports.strategiesTitle', { n: document.strategies.length })],
-    [sectionIds.recommended, t('reports.recommendedTitle')],
-    [sectionIds.setAside, t('reports.setAsideTitle')],
-    [sectionIds.leads, t('reports.leadsTitle')],
-    [sectionIds.next, t('reports.nextTitle')],
-  ] as const;
+    { id: sectionIds.understood, label: t('reports.understoodTitle') },
+    {
+      id: sectionIds.strategies,
+      label: t('reports.strategiesTitle', { n: document.strategies.length }),
+    },
+    { id: sectionIds.recommended, label: t('reports.recommendedTitle') },
+    { id: sectionIds.setAside, label: t('reports.setAsideTitle') },
+    { id: sectionIds.leads, label: t('reports.leadsTitle') },
+    { id: sectionIds.next, label: t('reports.nextTitle') },
+  ].filter(({ id }) => id !== sectionIds.recommended || recommended !== undefined);
   return (
     <>
       {header}
@@ -177,23 +194,9 @@ function Dossier({ scope, header }: LayoutProps) {
       )}
       <People scope={scope} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <nav
-          aria-label={t('reports.contents')}
-          className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-20 print:hidden"
-        >
-          <ul className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-1">
-            {contents.map(([id, label]) => (
-              <li key={id}>
-                <a
-                  href={`#${id}`}
-                  className="flex min-h-touch items-center rounded-control border border-line px-3 text-small text-muted hover:bg-soft hover:text-ink lg:border-0"
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div className="min-w-0 lg:sticky lg:top-20 print:hidden">
+          <SectionIndex label={t('reports.contents')} entries={contents} />
+        </div>
         <div className="flex min-w-0 flex-col gap-10">
           <Section
             id={sectionIds.understood}
@@ -269,8 +272,12 @@ function Dashboard({ scope, header }: LayoutProps) {
       {header}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="flex min-w-0 flex-col gap-8">
-          <section aria-labelledby={sectionIds.strategies} className="flex flex-col gap-4">
-            <h3 id={sectionIds.strategies} className="sr-only">
+          <section
+            id={sectionIds.strategies}
+            aria-labelledby={headingId(sectionIds.strategies)}
+            className="flex scroll-mt-24 flex-col gap-4"
+          >
+            <h3 id={headingId(sectionIds.strategies)} className="sr-only">
               {t('reports.strategiesTitle', { n: strategies.length })}
             </h3>
             <div className="print:hidden">
@@ -364,10 +371,14 @@ function Journey({ scope, header, bleed }: LayoutProps) {
           <People scope={scope} />
         </div>
         <section
-          aria-labelledby={sectionIds.understood}
-          className="flex flex-col gap-3 rounded-card bg-surface p-4 text-ink"
+          id={sectionIds.understood}
+          aria-labelledby={headingId(sectionIds.understood)}
+          className="flex scroll-mt-24 flex-col gap-3 rounded-card bg-surface p-4 text-ink"
         >
-          <SectionTitle id={sectionIds.understood} title={t('reports.understoodTitle')} />
+          <SectionTitle
+            id={headingId(sectionIds.understood)}
+            title={t('reports.understoodTitle')}
+          />
           <Understood scope={scope} columns={tightStackClass} />
         </section>
       </div>
@@ -420,11 +431,12 @@ function Journey({ scope, header, bleed }: LayoutProps) {
       </div>
       <OtherRoutes scope={scope} />
       <section
-        aria-labelledby={sectionIds.next}
-        className="flex flex-col gap-4 rounded-card bg-soft p-4 sm:p-6"
+        id={sectionIds.next}
+        aria-labelledby={headingId(sectionIds.next)}
+        className="flex scroll-mt-24 flex-col gap-4 rounded-card bg-soft p-4 sm:p-6"
       >
         <SectionTitle
-          id={sectionIds.next}
+          id={headingId(sectionIds.next)}
           title={t('reports.nextTitle')}
           lead={t('reports.nextLead')}
         />

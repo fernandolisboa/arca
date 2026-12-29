@@ -45,7 +45,7 @@ function AreaCard({
   return (
     <article
       aria-labelledby={titleId}
-      className={`${cardClass} ${edge} flex min-w-0 flex-col gap-3 p-6 sm:p-7`}
+      className={`${cardClass} ${edge} group flex min-w-0 flex-col gap-3 p-6 sm:p-7`}
     >
       <div className="flex items-start justify-between gap-4">
         <h3 id={titleId} className="font-display text-title tracking-tight">
@@ -59,7 +59,10 @@ function AreaCard({
             <Icon name="knowledge" />
           </span>
         ) : (
-          <Spot name={spot} size={64} className="animate-rise" />
+          // Hidden from 640 px while the card draws the same picture large.
+          <span className="shrink-0 sm:group-has-data-large-art:hidden">
+            <Spot name={spot} size={64} className="animate-rise" />
+          </span>
         )}
       </div>
       {children}
@@ -137,7 +140,13 @@ export function DestinationsCard({
       <TopDestinations
         inCase={inCaseOf(view)}
         count={beside ? 5 : 3}
-        art={beside && <Spot name="places" size={160} className="self-center max-sm:hidden" />}
+        art={
+          beside && (
+            <span data-large-art className="self-center max-sm:hidden">
+              <Spot name="places" size={160} />
+            </span>
+          )
+        }
       />
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>

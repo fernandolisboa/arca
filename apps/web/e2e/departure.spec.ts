@@ -32,6 +32,12 @@ test("Saída do país's section index jumps to a section", async ({ page }) => {
   await expect(passport.getByText('www.gov.br', { exact: true })).toHaveCount(1);
   await expect(passport.getByRole('link', { name: /^página / })).toHaveCount(2);
 
+  // A phone's row says there is more past its edge.
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await expect(index.locator('[data-more-edge="end"]')).toBeVisible();
+    await expect(index.locator('[data-more-edge="start"]')).toHaveCount(0);
+  }
+
   const target = index.getByRole('link', { name: /^Documentos da família/ });
   await target.click();
   const heading = page.getByRole('heading', { level: 4, name: /^Documentos da família/ });

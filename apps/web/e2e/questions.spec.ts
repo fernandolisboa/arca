@@ -313,8 +313,8 @@ test.describe('with a browser in English', () => {
   });
 });
 
-const routesOf = (page: Page, isMobile: boolean) =>
-  page.getByRole(isMobile ? 'region' : 'table', {
+const routesOf = (page: Page) =>
+  page.getByRole('region', {
     name: 'Rotas da família, com a situação de cada pessoa como requerente principal',
   });
 
@@ -331,14 +331,14 @@ test('lists every route for the family by its status, with nothing hidden behind
     page.getByRole('heading', { level: 4, name: /^Perguntas que mudam o resultado/ }),
   ).toBeVisible();
   // Another test may leave every version but one waiting for activation; those only get a count.
-  const list = routesOf(page, isMobile);
+  const list = routesOf(page);
   const waiting = page.getByText(/^Ainda sem versão ativa/);
   await expect(list.or(waiting).first()).toBeVisible();
   if ((await list.count()) > 0) {
     // The questions stay short, so the first route is close to the top.
     const usual = page.viewportSize();
     if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
-    const first = list.locator(isMobile ? 'li' : 'tbody th[scope="row"]').first();
+    const first = list.getByRole('listitem').first();
     expect((await first.boundingBox())?.y).toBeLessThan(isMobile ? 2 * 844 : 1.5 * 900);
     if (usual !== null) await page.setViewportSize(usual);
   }
@@ -349,7 +349,7 @@ test('lists every route for the family by its status, with nothing hidden behind
     await expect(card.getByText(/como requerente principal/).first()).toBeVisible();
   } else if ((await list.count()) > 0) {
     // Each route shows a status for each member, Ana and her child, and the first opens beside.
-    const rows = await list.locator('tbody th[scope="row"]').count();
+    const rows = await list.getByRole('listitem').count();
     expect(rows).toBeGreaterThan(0);
     await expect(list.getByRole('button', { name: /como requerente principal/ })).toHaveCount(
       rows * 2,
@@ -409,4 +409,95 @@ test('"Responder" opens that question for its person, and leads back to the rout
   await expect(page.getByRole('heading', { level: 2, name: 'Rotas para a família' })).toBeVisible();
   await expect(questions).not.toContainText(asked);
   expect(problems).toEqual([]);
+});
+
+test('asks no custody of a parent link whose child is an adult (#656)', async ({ page }) => {
+  const problems = watchProblems(page);
+  await signedIn(page);
+  await family(page);
+  const mother = await addPerson(page, 'Helena');
+  await mother
+    .getByLabel('Vínculo', { exact: true })
+    .selectOption({ label: 'Helena é mãe ou pai de' });
+  await mother.getByLabel('Com quem').selectOption({ label: 'Ana' });
+  await mother.getByRole('button', { name: 'Anotar vínculo' }).click();
+  await expect(mother.getByText('Helena é mãe ou pai de Ana')).toBeVisible();
+
+  await page.goto(`${databaseServer.origin}/family/questions`);
+  const basics = step(page, 'Dados básicos');
+  await group(basics, 'Quando Ana nasceu?').getByLabel('Ano').fill('1985');
+  await saveAndGo(basics, 'Estudos e idiomas');
+  await expect(step(page, 'Estudos e idiomas')).toBeVisible();
+  const view = (await (await page.request.get(`${databaseServer.origin}/v1/case`)).json()) as {
+    case: { people: { id: string; displayName: string }[] };
+  };
+  const ana = view.case.people.find(({ displayName }) => displayName === 'Ana')?.id ?? '';
+  await page.goto(`${databaseServer.origin}/family/questions?person=${ana}&question=relationships`);
+
+  const links = group(step(page, 'Família'), 'Conte um pouco mais sobre os vínculos de Ana');
+  // Ana's child has no birth date yet, so custody is still asked there, and not of Ana's mother.
+  await expect(links.getByRole('group', { name: 'Filiação' })).toHaveCount(2);
+  await expect(links.getByRole('group', { name: 'Guarda', exact: true })).toHaveCount(1);
+  expect(problems).toEqual([]);
+});
+
+test('keeps a custody already answered editable for an adult child (#656)', async ({ page }) => {
+  const problems = watchProblems(page);
+  await signedIn(page);
+  await family(page);
+  const view = (await (await page.request.get(`${databaseServer.origin}/v1/case`)).json()) as {
+    case: { people: { id: string; displayName: string }[] };
+  };
+  const ana = view.case.people.find(({ displayName }) => displayName === 'Ana')?.id ?? '';
+  const relationships = `${databaseServer.origin}/family/questions?person=${ana}&question=relationships`;
+  const links = group(step(page, 'Família'), 'Conte um pouco mais sobre os vínculos de Ana');
+  const custody = links.getByRole('group', { name: 'Guarda', exact: true });
+
+  // Ana's child has no birth date, so custody is asked and answered.
+  await page.goto(relationships);
+  await custody.getByRole('radio').first().check();
+  await step(page, 'Família').getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('Respostas salvas.')).toBeVisible();
+
+  const child = view.case.people.find(({ displayName }) => displayName === 'Criança')?.id ?? '';
+  await page.goto(`${databaseServer.origin}/family/questions?person=${child}&question=birthDate`);
+  const basics = step(page, 'Dados básicos');
+  await group(basics, 'Quando Criança nasceu?').getByLabel('Ano').fill('1990');
+  await saveAndGo(basics, 'Estudos e idiomas');
+  await expect(step(page, 'Estudos e idiomas')).toBeVisible();
+
+  await page.goto(relationships);
+  await expect(custody.getByRole('radio').first()).toBeChecked();
+  await custody.getByRole('radio').nth(1).check();
+  await step(page, 'Família').getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByText('Respostas salvas.')).toBeVisible();
+  await page.reload();
+  await expect(custody.getByRole('radio').nth(1)).toBeChecked();
+  expect(problems).toEqual([]);
+});
+
+test('keeps everyone’s status in view on Rotas with four people in the plan (#656)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'a phone lists the people down each card');
+  await signedIn(page);
+  await family(page);
+  await expect(await addPerson(page, 'Bruno')).toBeVisible();
+  await expect(await addPerson(page, 'Carolina Albuquerque')).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${databaseServer.origin}/family/results`);
+  const list = routesOf(page);
+  const waiting = page.getByText(/^Ainda sem versão ativa/);
+  await expect(list.or(waiting).first()).toBeVisible();
+  test.skip((await list.count()) === 0, 'no route has an active version');
+  const first = list.getByRole('listitem').first();
+  await expect(first.getByRole('button', { name: /como requerente principal/ })).toHaveCount(4);
+  const cut = await list.evaluate((section) => {
+    const edge = section.getBoundingClientRect().right;
+    return [...section.querySelectorAll('button, button *')].filter(
+      (part) => part.getBoundingClientRect().right > edge,
+    ).length;
+  });
+  expect(cut).toBe(0);
 });

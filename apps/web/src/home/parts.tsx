@@ -85,17 +85,19 @@ export function NextMove({ summary }: { readonly summary: HomeSummary }) {
   );
 }
 
+const besideClasses = { md: 'md:border-t-0 md:pt-0', lg: 'lg:border-t-0 lg:pt-0' } as const;
+
 /** "Quem já respondeu": each kept person's questionnaire, as the Diário shows it. */
 export function PeopleProgress({
   people,
   columns = true,
-  beside = false,
+  beside,
 }: {
   readonly people: readonly PersonProgress[];
   /** Two columns from 640 px; a narrow block keeps one. */
   readonly columns?: boolean;
-  /** Next to the block above it from 768 px, so no line divides them. */
-  readonly beside?: boolean;
+  /** Next to the block before it from that width, so no line divides them. */
+  readonly beside?: 'md' | 'lg';
 }) {
   const { t } = useTranslation();
   const peopleId = useId();
@@ -103,7 +105,7 @@ export function PeopleProgress({
   return (
     <section
       aria-labelledby={peopleId}
-      className={`flex flex-col gap-4 border-t border-line pt-5 ${beside ? 'md:border-t-0 md:pt-0' : ''}`}
+      className={`flex flex-col gap-4 border-t border-line pt-5 ${beside === undefined ? '' : besideClasses[beside]}`}
     >
       <h4 id={peopleId} className={kicker}>
         {t('home.crossing.people')}

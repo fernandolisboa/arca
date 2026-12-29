@@ -506,9 +506,11 @@ async function memberReportsARequirement(browser: Browser) {
   await signedIn(page);
   await family(page);
   await page.getByRole('link', { name: 'Ver as rotas para a família' }).click();
-  // The table opens a route for one member in the panel beside it, its titles in Portuguese.
+  // The list opens a route for one member in the panel beside it, its titles in Portuguese.
   await page
-    .getByRole('table')
+    .getByRole('region', {
+      name: 'Rotas da família, com a situação de cada pessoa como requerente principal',
+    })
     .getByRole('button', { name: /^EB-5, investidor imigrante .* como requerente principal/ })
     .first()
     .click();

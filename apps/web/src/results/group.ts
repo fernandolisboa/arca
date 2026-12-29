@@ -18,7 +18,7 @@ const standingOf: Readonly<Record<Status, Standing>> = {
 
 type NamedRoute = NonNullable<RouteResult['route']>;
 
-/** One route with its result for each member as principal, as a row of the results table. */
+/** One route with its result for each member as principal, as an entry of the results list. */
 export interface RouteRow {
   readonly routeId: string;
   readonly route: NamedRoute;

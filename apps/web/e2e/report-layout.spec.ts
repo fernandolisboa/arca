@@ -175,10 +175,16 @@ async function expectSoundReport(page: Page) {
     report.getByText('2 anos', { exact: true }).filter({ visible: true }).first(),
   ).toBeVisible();
 
-  // The report index on a phone shows every entry, none cut at the edge.
+  // The report index on a phone is one row: what it holds past the edge is announced and reachable.
   await page.setViewportSize({ width: 390, height: 900 });
-  const index = report.getByRole('navigation', { name: 'Neste relatório' }).getByRole('list');
-  expect(await index.evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
+  const index = report.getByRole('navigation', { name: 'Neste relatório' });
+  const entries = index.getByRole('link');
+  const tops = await entries.evaluateAll((links) => links.map((a) => a.getBoundingClientRect().y));
+  expect(new Set(tops).size).toBe(1);
+  await expect(index.locator('[data-more-edge="end"]')).toBeVisible();
+  await entries.last().click();
+  await expect(entries.last()).toHaveAttribute('aria-current', 'location');
+  await expect(report.getByRole('heading', { name: 'Próximos passos' })).toBeFocused();
 
   // Every page stays reachable, each with the day it was read, and no line repeats.
   await page.setViewportSize({ width: 1440, height: 900 });

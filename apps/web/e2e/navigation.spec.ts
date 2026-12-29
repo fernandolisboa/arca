@@ -143,8 +143,9 @@ for (const [path, name] of tabbed) {
       start: element.scrollLeft > 1,
       end: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
     }));
-    await expect(page.locator('[data-more-tabs="start"]')).toHaveCount(hidden.start ? 1 : 0);
-    await expect(page.locator('[data-more-tabs="end"]')).toHaveCount(hidden.end ? 1 : 0);
+    const edges = row.locator('..');
+    await expect(edges.locator('[data-more-edge="start"]')).toHaveCount(hidden.start ? 1 : 0);
+    await expect(edges.locator('[data-more-edge="end"]')).toHaveCount(hidden.end ? 1 : 0);
   });
 }
 

@@ -1,5 +1,6 @@
-import { useEffect, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { axes } from '../theme/ids.js';
+import { ScrollRow } from './scroll-row.js';
 
 export interface SectionIndexEntry {
   /** The id of the section's element on the page; its heading takes focus after a jump. */
@@ -19,11 +20,13 @@ export interface SectionIndexProps {
 
 /**
  * The id of the section in view: the first, in page order, that crosses a band near the top of
- * the screen, or the last once the page is scrolled to its end, since a short last section may
- * never reach that band. Without an observer (a test, an old browser) it stays on the first.
+ * the screen. The one the person picked wins while it stays in the band, since two may sit side
+ * by side. A page scrolled to its end marks the last, since a short one may never reach the band.
+ * Without an observer (a test, an old browser) it stays on the first.
  */
 function useSectionInView(ids: readonly string[]): [string | undefined, (id: string) => void] {
   const [current, setCurrent] = useState<string | undefined>(ids[0]);
+  const pickedRef = useRef<string>(undefined);
   const key = ids.join('\n');
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return;
@@ -33,10 +36,15 @@ function useSectionInView(ids: readonly string[]): [string | undefined, (id: str
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target.id);
-          else visible.delete(entry.target.id);
+          const { id } = entry.target;
+          if (entry.isIntersecting) visible.add(id);
+          // A pick ends once its section has been in the band and left it.
+          else if (visible.delete(id) && id === pickedRef.current) pickedRef.current = undefined;
         }
-        const first = ordered.find((id) => visible.has(id));
+        const first =
+          pickedRef.current !== undefined && visible.has(pickedRef.current)
+            ? pickedRef.current
+            : ordered.find((id) => visible.has(id));
         if (first !== undefined && !atEnd()) setCurrent(first);
       },
       { rootMargin: '-15% 0px -65% 0px' },
@@ -55,7 +63,11 @@ function useSectionInView(ids: readonly string[]): [string | undefined, (id: str
       window.removeEventListener('scroll', onScroll);
     };
   }, [key]);
-  return [current, setCurrent];
+  const pick = (id: string) => {
+    pickedRef.current = id;
+    setCurrent(id);
+  };
+  return [current, pick];
 }
 
 function atEnd(): boolean {
@@ -91,19 +103,22 @@ function jumpTo(id: string) {
  * link is positioned, so its hidden count stays inside the row's scroll instead of widening the page.
  */
 export function SectionIndex({ label, entries }: SectionIndexProps) {
-  const [current, setCurrent] = useSectionInView(entries.map((entry) => entry.id));
+  const [current, pick] = useSectionInView(entries.map((entry) => entry.id));
   const onClick = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
     // A modified click keeps the browser's own behaviour, such as opening a new tab.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
     }
     event.preventDefault();
-    setCurrent(id);
+    pick(id);
     jumpTo(id);
   };
   return (
     <nav aria-label={label}>
-      <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:px-0 lg:pb-0">
+      <ScrollRow
+        current={current}
+        className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0"
+      >
         {entries.map((entry) => {
           const active = entry.id === current;
           return (
@@ -133,7 +148,7 @@ export function SectionIndex({ label, entries }: SectionIndexProps) {
             </li>
           );
         })}
-      </ul>
+      </ScrollRow>
     </nav>
   );
 }

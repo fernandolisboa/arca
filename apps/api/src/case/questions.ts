@@ -7,6 +7,7 @@ import {
   type QuestionState,
   answerOf,
   askedLater,
+  linksToAdultChildren,
   proposable,
   proposalFits,
   shownProposal,
@@ -84,6 +85,11 @@ export function caseQuestions(
         initial.map(({ questionId, author }) => [questionId, personOf.get(author)]),
       );
       const counted = new Set(initial.map(({ id }) => id));
+      const withoutCustody = linksToAdultChildren(
+        state.relationships,
+        (id) => rows.profiles.find((row) => row.personId === id)?.facts.birthDate,
+        today,
+      );
       return {
         personId: person.id,
         kept: person.keptByMe,
@@ -144,6 +150,9 @@ export function caseQuestions(
                 ...(mine === undefined ? {} : { proposal: { id: mine.id, status: mine.status } }),
                 ...(question.target.kind === 'marker'
                   ? { related: relatedBy(person.id, question.target.marker, state.relationships) }
+                  : {}),
+                ...(question.target.kind === 'relationships' && withoutCustody.length > 0
+                  ? { withoutCustody }
                   : {}),
                 ...(by === undefined ? {} : { answeredBy: by }),
               };

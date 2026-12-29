@@ -151,6 +151,8 @@ function Documents() {
         <LoadingBlocks />
       ) : (
         <Marking
+          // Another route's cached list starts over: no half-made choice or pending save carries.
+          key={route}
           routeId={route}
           country={checklist.data.route?.country}
           accountId={session.data.accountId}

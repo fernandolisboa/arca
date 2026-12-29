@@ -16,9 +16,13 @@ import { inCaseOf, type HomeProps } from './home-props.js';
 import { kicker, linkRow, NextMove, PeopleProgress, useStageNote } from './parts.js';
 import type { HomeSummary } from './summary.js';
 
+/** Rows of equal cards; a last row with fewer of them shares its whole width. */
+const cardRows = 'flex flex-wrap gap-6 *:grow *:basis-full';
+
 /**
- * The Painel sereno home for a confirmed account (ADR-0047): two balanced columns of compact
- * blocks and a small vignette. Each block that reads its own data loads and fails on its own.
+ * The Painel sereno home for a confirmed account (ADR-0047): a small vignette, what to do next
+ * across the page, then rows of compact blocks. Each block that reads its own data loads and fails
+ * on its own.
  */
 export function DashboardHome({ name, view, summary, briefUpdatedAt, admin }: HomeProps) {
   const inCase = inCaseOf(view);
@@ -26,20 +30,17 @@ export function DashboardHome({ name, view, summary, briefUpdatedAt, admin }: Ho
   return (
     <>
       <Header name={name} />
-      <div className="grid items-start gap-6 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-          {summary !== undefined && <NextBlock summary={summary} />}
-          <div className="grid items-start gap-6 md:grid-cols-2">
-            <DestinationsBlock inCase={inCase} />
-            <PlanBlock inCase={inCase} />
-          </div>
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <FamilyBlock view={view} summary={summary} briefUpdatedAt={briefUpdatedAt} />
-          <ReportsBlock inCase={inCase} briefSaved={briefSaved} />
-          <VaultBlock />
-          {admin && <RulesCard />}
-        </div>
+      {summary !== undefined && <NextBlock summary={summary} />}
+      {/* Cards of a size share a row, so stretching them to one height leaves none hollow. */}
+      <div className={`${cardRows} md:*:basis-[calc(50%-0.75rem)]`}>
+        <DestinationsBlock inCase={inCase} />
+        <FamilyBlock view={view} briefUpdatedAt={briefUpdatedAt} />
+      </div>
+      <div className={`${cardRows} md:*:basis-[calc(50%-0.75rem)] lg:*:basis-[calc(100%/3-1rem)]`}>
+        <PlanBlock inCase={inCase} />
+        <ReportsBlock inCase={inCase} briefSaved={briefSaved} />
+        <VaultBlock />
+        {admin && <RulesCard />}
       </div>
     </>
   );
@@ -104,8 +105,11 @@ const stageDots = {
 function NextBlock({ summary }: { readonly summary: HomeSummary }) {
   const { t } = useTranslation();
   const note = useStageNote();
+  const answering = summary.people.length > 0;
   return (
-    <div className={`${cardClass} grid min-w-0 gap-8 p-6 sm:p-8 md:grid-cols-2`}>
+    <div
+      className={`${cardClass} grid min-w-0 gap-8 p-6 sm:p-8 md:grid-cols-2 ${answering ? 'lg:grid-cols-3' : ''}`}
+    >
       <NextMove summary={summary} />
       <div className="flex flex-col gap-2 self-center">
         <p className="text-small text-muted">
@@ -139,6 +143,11 @@ function NextBlock({ summary }: { readonly summary: HomeSummary }) {
           ))}
         </ol>
       </div>
+      {answering && (
+        <div className="min-w-0 md:col-span-2 lg:col-span-1">
+          <PeopleProgress people={summary.people} columns={false} beside="lg" />
+        </div>
+      )}
     </div>
   );
 }
@@ -191,11 +200,7 @@ function PlanSummary({ plan }: { readonly plan: FamilyPlan }) {
   );
 }
 
-function FamilyBlock({
-  view,
-  summary,
-  briefUpdatedAt,
-}: Pick<HomeProps, 'view' | 'summary' | 'briefUpdatedAt'>) {
+function FamilyBlock({ view, briefUpdatedAt }: Pick<HomeProps, 'view' | 'briefUpdatedAt'>) {
   const { t } = useTranslation();
   const when = useDateFormat();
   const inCase = view !== undefined && view !== null;
@@ -213,7 +218,6 @@ function FamilyBlock({
     >
       {view === null && <p className="text-muted">{t('home.family.empty')}</p>}
       {inCase && <p className="text-muted">{t('home.family.accounts', { count: withAccount })}</p>}
-      {summary !== undefined && <PeopleProgress people={summary.people} columns={false} />}
       {briefUpdatedAt !== undefined && (
         <p className="text-small text-muted">
           {t('home.brief.updated', { when: when.format(new Date(briefUpdatedAt)) })}

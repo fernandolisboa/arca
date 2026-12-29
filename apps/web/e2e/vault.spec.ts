@@ -131,7 +131,28 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
   await expect(secret).toHaveCount(0);
 });
 
+/**
+ * A dialog's `close` event comes after `close()` returns, and later still on a busy machine: by
+ * then the same question may already be open again, for the next page change.
+ */
+function lateDialogClose(): void {
+  const late = new WeakSet<Event>();
+  window.addEventListener(
+    'close',
+    (event) => {
+      if (late.has(event)) return;
+      event.stopImmediatePropagation();
+      const again = new Event('close');
+      late.add(again);
+      const { target } = event;
+      window.setTimeout(() => target?.dispatchEvent(again), 500);
+    },
+    true,
+  );
+}
+
 test('asks before leaving the page over a vault secret not saved yet', async ({ page }) => {
+  await page.addInitScript(lateDialogClose);
   await page.setViewportSize({ width: 1440, height: 900 });
   const problems = watchProblems(page);
   const { credential, userId } = await createdPrfCredential(page);
@@ -175,6 +196,12 @@ test('asks before leaving the page over a vault secret not saved yet', async ({ 
   await dialog.dismiss();
   expect(await secret.innerText()).toBe(shown);
 
+  // A "Sair" answered "stay" is forgotten, even by a question that opens before its late `close`.
+  await page
+    .getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('button', { name: 'Sair', exact: true })
+    .click();
+  await question.getByRole('button', { name: 'Voltar e guardar' }).click();
   await home.click();
   await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
   await expect(page).toHaveURL(`${databaseServer.origin}/`);

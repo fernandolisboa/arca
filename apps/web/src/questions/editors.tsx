@@ -977,6 +977,7 @@ export function QuestionEditor({
   value,
   stored,
   related,
+  withoutCustody,
   canBeUnknown,
   onChange,
   context,
@@ -989,6 +990,8 @@ export function QuestionEditor({
   /** The answer as saved, which `value` may have changed since. */
   readonly stored: unknown;
   readonly related?: readonly string[];
+  /** Parent links that do not ask custody, unless one is already stored. */
+  readonly withoutCustody?: readonly string[];
   readonly canBeUnknown: boolean;
   readonly onChange: (value: unknown) => void;
   readonly context: QuestionContext;
@@ -1064,6 +1067,7 @@ export function QuestionEditor({
           input={input}
           value={value}
           stored={stored}
+          {...(withoutCustody === undefined ? {} : { withoutCustody })}
           onChange={onChange}
           context={context}
         />
@@ -1143,6 +1147,8 @@ function PeopleEditor({
   );
 }
 
+const noLinks: readonly string[] = [];
+
 function RelationshipsEditor({
   questionId,
   legend,
@@ -1150,6 +1156,7 @@ function RelationshipsEditor({
   input,
   value,
   stored,
+  withoutCustody = noLinks,
   onChange,
   context,
 }: {
@@ -1159,6 +1166,7 @@ function RelationshipsEditor({
   readonly input: Extract<QuestionInput, { kind: 'relationships' }>;
   readonly value: unknown;
   readonly stored: unknown;
+  readonly withoutCustody?: readonly string[];
   readonly onChange: (value: unknown) => void;
   readonly context: QuestionContext;
 }) {
@@ -1172,6 +1180,13 @@ function RelationshipsEditor({
   };
   const rows = Array.isArray(value) ? value.filter(isRecord) : [];
   const name = (id: unknown) => (typeof id === 'string' ? (context.names.get(id) ?? '') : '');
+  const fieldsOf = (row: Record_, storedFields: ReadonlySet<string>) => {
+    if (row['kind'] !== 'parent') return input.couple;
+    const moot = typeof row['id'] === 'string' && withoutCustody.includes(row['id']);
+    return moot && !storedFields.has('custody')
+      ? input.parent.filter((field) => field.key !== 'custody')
+      : input.parent;
+  };
   const title = (row: Record_) => {
     const other = row['from'] === context.personId ? row['to'] : row['from'];
     if (row['kind'] === 'spouse') return t('questions.relation.spouse', { name: name(other) });
@@ -1192,24 +1207,27 @@ function RelationshipsEditor({
         </p>
       )}
       {rows.length === 0 && <p className="text-muted">{t('questions.noRelationships')}</p>}
-      {rows.map((row) => (
-        <div
-          key={String(row['id'])}
-          className="flex flex-col gap-3 rounded-control border border-line p-3"
-        >
-          <p className="font-medium">{title(row)}</p>
-          <ItemFields
-            questionId={questionId}
-            fields={row['kind'] === 'parent' ? input.parent : input.couple}
-            item={row}
-            storedFields={storedFieldsOf(row['id'])}
-            context={context}
-            onChange={(next) => {
-              onChange(rows.map((entry) => (entry['id'] === row['id'] ? next : entry)));
-            }}
-          />
-        </div>
-      ))}
+      {rows.map((row) => {
+        const storedFields = storedFieldsOf(row['id']);
+        return (
+          <div
+            key={String(row['id'])}
+            className="flex flex-col gap-3 rounded-control border border-line p-3"
+          >
+            <p className="font-medium">{title(row)}</p>
+            <ItemFields
+              questionId={questionId}
+              fields={fieldsOf(row, storedFields)}
+              item={row}
+              storedFields={storedFields}
+              context={context}
+              onChange={(next) => {
+                onChange(rows.map((entry) => (entry['id'] === row['id'] ? next : entry)));
+              }}
+            />
+          </div>
+        );
+      })}
     </fieldset>
   );
 }

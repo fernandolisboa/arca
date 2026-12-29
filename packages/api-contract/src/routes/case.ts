@@ -208,6 +208,11 @@ export const CaseQuestions = z.object({
               later: z.literal(true).optional(),
               /** For a completeness question, the people it is about. */
               related: z.array(z.uuid()).optional(),
+              /**
+               * For the relationships question, the parent links to an adult child, whose custody is
+               * not asked (ADR-0036).
+               */
+              withoutCustody: z.array(z.uuid()).optional(),
               /** The person of the member whose answer is shown, when it is not the keeper's own. */
               answeredBy: z.uuid().optional(),
               /**

@@ -584,8 +584,9 @@ export function StrategyFigures({
   const { eligible, of } = eligibleMoves(strategy);
   const { going, maybe } = peopleMoved(strategy, document);
   return (
-    <dl className="flex flex-wrap gap-x-6 gap-y-2 border-y border-line py-2 text-caption text-muted">
-      <div className="flex flex-col">
+    <dl className="grid grid-cols-2 items-start gap-x-6 gap-y-2 border-y border-line py-2 text-caption text-muted">
+      {/* The fees have their own line, so the other two facts sit alike on every card. */}
+      <div className="col-span-2 flex flex-col">
         <dt>{t('reports.fees')}</dt>
         <dd className="text-small font-medium text-ink tabular-nums">
           <TotalText totals={strategy.totals} words={words} />

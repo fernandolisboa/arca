@@ -786,6 +786,37 @@ describe('guided questions (spec 0007, R4)', () => {
     expect(await seen(bruno)).toEqual({ flagged: 0, left: 0 });
   });
 
+  it('tells nobody a child is an adult without a share of the profile', async () => {
+    const { alice, bruno, people } = await family();
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.child,
+        answers: [{ questionId: 'birthDate', answer: '1990' }],
+      }),
+    );
+    const added = viewOf(
+      await files.addRelationship(bruno, {
+        kind: 'parent',
+        from: people.bruno,
+        to: people.child,
+        details: {},
+      }),
+    );
+    const link = added.relationships[0]?.id;
+    const withoutCustody = async () =>
+      (await answersOf(bruno, people.bruno)).get('relationships')?.withoutCustody;
+    expect(await withoutCustody()).toBeUndefined();
+    viewOf(
+      await files.replaceShares(alice, {
+        personId: people.child,
+        profile: [bruno],
+        finances: [],
+        checklist: [],
+      }),
+    );
+    expect(await withoutCustody()).toEqual([link]);
+  });
+
   it('adds, changes and drops the assets a person holds, and edits relationship details', async () => {
     const { alice, people } = await family();
     viewOf(

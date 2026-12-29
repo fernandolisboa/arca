@@ -36,6 +36,10 @@ The owner asked for a review of structure, fonts and layout and for images and m
 
 The Destinos card of the Diário de bordo and of the Mapa da travessia shows the comparison's first countries, as the Painel sereno's block already did. So all three homes may now read the comparison, which loads and fails on its own, stays fresh for five minutes and adds no endpoint. Each full page load of the home counts against the comparison's limit per session, shared with Comparar destinos.
 
+### Amendment, 2026-12-29 ([#656](https://github.com/fernandolisboa/arca/issues/656))
+
+The Painel sereno is no longer two columns: how tall each was depended on the family and the data, so one trailed off beside a blank. The next step now takes the width, with who has answered beside it, and the blocks come in rows of equal height, a shorter last row sharing the whole width. In the other two homes the cards of a row also end at the same height.
+
 ## Alternatives
 
 - **Keep the flat menu and add the three missing pages.** Rejected: eleven items do not fit a phone dock or a top bar, and the order would still say nothing about the journey.
