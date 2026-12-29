@@ -196,6 +196,12 @@ test('asks before leaving the page over a vault secret not saved yet', async ({ 
   await dialog.dismiss();
   expect(await secret.innerText()).toBe(shown);
 
+  // A "Sair" answered "stay" is forgotten, even by a question that opens before its late `close`.
+  await page
+    .getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('button', { name: 'Sair', exact: true })
+    .click();
+  await question.getByRole('button', { name: 'Voltar e guardar' }).click();
   await home.click();
   await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
   await expect(page).toHaveURL(`${databaseServer.origin}/`);

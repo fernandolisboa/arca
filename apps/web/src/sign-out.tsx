@@ -72,7 +72,10 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
   // One per blocked page change, not per status: the next one can be blocked while the last is still
   // unanswered. A layout effect, so the question is open before a late `close` of it arrives.
   useLayoutEffect(() => {
-    if (blocked.status === 'blocked') ask();
+    if (blocked.status !== 'blocked') return;
+    // A question that opens for a page change carries no "Sair" from the one closed before it.
+    if (questionRef.current?.open === false) signOutAskedRef.current = false;
+    ask();
   }, [blocked]);
   // The question is about the secret and the account on screen, never what follows them.
   useEffect(() => {
