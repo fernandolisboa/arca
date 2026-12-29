@@ -115,7 +115,7 @@ function Shell() {
               label: signOut.label,
               busy: signOut.busy,
               onSelect: () => {
-                signOut.leave();
+                signOut.leave(fromLink ? 'here' : 'home');
               },
             },
           }

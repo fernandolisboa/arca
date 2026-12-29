@@ -471,16 +471,10 @@ export const ptBR = {
     signOut: 'Sair',
     signingOut: 'Saindo…',
     signOutFailure: 'Não deu para sair agora. Tente de novo.',
-    /** Signing out while something shown only once is on screen, or being made (ADR-0018). */
-    unsaved: {
-      vaultSecret: {
-        title: 'Você ainda não guardou o segredo do cofre',
-        body: 'Se você sair agora, este segredo some da tela e não aparece de novo. Sem ele, o cofre pode não abrir mais, nem neste dispositivo.',
-      },
-      recoveryCode: {
-        title: 'Você ainda não guardou o seu novo código de recuperação',
-        body: 'O código antigo já não vale. Se você sair agora, o novo some da tela e não aparece de novo, e sem ele você pode ficar fora da conta.',
-      },
+    /** Signing out while the vault's new secret is on screen, or being made (ADR-0018). */
+    unsavedSecret: {
+      title: 'Você ainda não guardou o segredo do cofre',
+      body: 'Se você sair agora, este segredo some da tela e não aparece de novo. Sem ele, o cofre pode não abrir mais, nem neste dispositivo.',
       stay: 'Voltar e guardar',
       leave: 'Sair assim mesmo',
     },

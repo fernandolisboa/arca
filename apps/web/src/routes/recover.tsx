@@ -23,7 +23,6 @@ import {
 import { useLinkToken } from '../use-link-token.js';
 import { forgetVault } from '../vault-guard.js';
 import { reportCaught } from '../monitoring.js';
-import { useHoldSignOut } from '../sign-out.js';
 import { signOutWaitMs, within } from '../time-limit.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
@@ -131,8 +130,6 @@ function RedeemCode({
   const [code, setCode] = useState('');
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<RedeemFailure>();
-  // The answer replaces the old code with one not seen yet.
-  useHoldSignOut('recoveryCode', waiting);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -181,7 +178,6 @@ function RedeemCode({
 
 function NewCode({ code, onKept }: { readonly code: string; readonly onKept: () => void }) {
   const { t } = useTranslation();
-  useHoldSignOut('recoveryCode', true);
   return (
     <Page narrow title={t('recover.newCode.title')} lead={t('recover.newCode.lead')}>
       <RecoveryCodeSheet

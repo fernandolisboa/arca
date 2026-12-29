@@ -86,7 +86,7 @@ function useStep() {
 function useSecretStep(onSecret: (secret: string) => void) {
   const queryClient = useQueryClient();
   const step = useStep();
-  useHoldSignOut('vaultSecret', step.waiting);
+  useHoldSignOut(step.waiting);
   const runForSecret = (next: () => Promise<string>) => {
     step.run(async () => {
       onSecret(await next());
@@ -107,7 +107,7 @@ function Vault() {
   const status = useQuery({ ...vaultStatusQuery, enabled: session.data !== undefined });
   const unlocked = useUnlockedVault(accountId);
   const [secret, setSecret] = useState<string>();
-  useHoldSignOut('vaultSecret', secret !== undefined);
+  useHoldSignOut(secret !== undefined);
 
   if (session.problem !== undefined) {
     return (

@@ -139,40 +139,39 @@ test('recovers from the link and the code, restricting the old session until it 
   expect(problems).toEqual([]);
 });
 
-test('keeps the new code on screen when the session in the browser ends, and asks before leaving it', async ({
-  context,
-  page,
-}) => {
-  const credential = newCredential();
-  const { userId, email } = await seedAccount(credential);
-  const code = await seedRecoveryCode(userId);
-  // Someone else's session, on a computer they share.
-  await signedInOwner(page);
-  const signOut = (tab: Page) =>
-    tab.getByRole('main').getByRole('button', { name: 'Sair', exact: true });
-  await page.goto(`${databaseServer.origin}/settings?section=account`);
-  await expect(signOut(page)).toBeVisible();
+for (const from of ['another tab', 'the same tab'] as const) {
+  test(`goes on with a recovery after the browser's session ends in ${from}`, async ({
+    context,
+    page,
+  }) => {
+    const credential = newCredential();
+    const { userId, email } = await seedAccount(credential);
+    const code = await seedRecoveryCode(userId);
+    // Someone else's session, on a computer they share.
+    await signedInOwner(page);
 
-  const recovering = await context.newPage();
-  await recovering.setViewportSize({ width: 1280, height: 800 });
-  await redeem(recovering, email, code);
-  const newCode = recovering.getByRole('group', { name: 'Código de recuperação' });
-  await expect(newCode).toBeVisible();
+    const recovering = await context.newPage();
+    await recovering.setViewportSize({ width: 1280, height: 800 });
+    await redeem(recovering, email, code);
+    const newCode = recovering.getByRole('group', { name: 'Código de recuperação' });
+    await expect(newCode).toBeVisible();
 
-  const leave = recovering
-    .getByRole('navigation', { name: 'Navegação principal' })
-    .getByRole('button', { name: 'Sair', exact: true });
-  await leave.click();
-  const question = recovering.getByRole('dialog', {
-    name: 'Você ainda não guardou o seu novo código de recuperação',
+    const menuSignOut = recovering
+      .getByRole('navigation', { name: 'Navegação principal' })
+      .getByRole('button', { name: 'Sair', exact: true });
+    if (from === 'the same tab') {
+      await menuSignOut.click();
+    } else {
+      await page.goto(`${databaseServer.origin}/settings?section=account`);
+      await page.getByRole('main').getByRole('button', { name: 'Sair', exact: true }).click();
+    }
+    await expect(menuSignOut).toHaveCount(0);
+    await expect(newCode).toBeVisible();
+    await recovering.getByLabel('Guardei o código num lugar seguro').check();
+    await recovering.getByRole('button', { name: 'Continuar' }).click();
+    await expect(recovering.getByRole('button', { name: 'Criar chave de acesso' })).toBeVisible();
   });
-  await question.getByRole('button', { name: 'Voltar e guardar' }).click();
-  await expect(question).toBeHidden();
-
-  await signOut(page).click();
-  await expect(leave).toHaveCount(0);
-  await expect(newCode).toBeVisible();
-});
+}
 
 test('ends the restricted sessions once the recovery passkey becomes active', async ({
   page,

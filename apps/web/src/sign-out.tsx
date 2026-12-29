@@ -17,11 +17,7 @@ interface SignOutControl {
 }
 
 const SignOutContext = createContext<SignOutControl | null>(null);
-
-/** What a person would lose for good by signing out before writing it down. */
-type Unsaved = 'vaultSecret' | 'recoveryCode';
-
-const HoldContext = createContext<(unsaved: Unsaved) => () => void>(() => () => undefined);
+const HoldContext = createContext<() => () => void>(() => () => undefined);
 
 /**
  * One sign-out for the whole app, whichever button starts it: closes the vault, ends the session,
@@ -41,20 +37,20 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
     setSeenPlace(place);
     setFailed(false);
   }
-  const [holds, setHolds] = useState<readonly { readonly unsaved: Unsaved }[]>([]);
-  const [hold] = useState(() => (unsaved: Unsaved) => {
-    const entry = { unsaved };
-    setHolds((all) => [...all, entry]);
+  const [holds, setHolds] = useState(0);
+  const held = holds > 0;
+  const [hold] = useState(() => () => {
+    setHolds((count) => count + 1);
     return () => {
-      setHolds((all) => all.filter((other) => other !== entry));
+      setHolds((count) => count - 1);
     };
   });
   const questionRef = useRef<HTMLDialogElement>(null);
   const questionId = useId();
-  // The question is about the account that was on screen, never the one that follows it.
+  // The question is about the secret and the account on screen, never what follows them.
   useEffect(() => {
-    questionRef.current?.close();
-  }, [screensKey]);
+    if (!held) questionRef.current?.close();
+  }, [held, screensKey]);
 
   const leave = async (then: 'home' | 'here') => {
     setBusy(true);
@@ -70,7 +66,6 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
     }
   };
 
-  const unsaved = holds[0]?.unsaved ?? 'vaultSecret';
   return (
     <SignOutContext
       value={{
@@ -78,7 +73,7 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
         busy,
         failed,
         leave: (then = 'home') => {
-          if (holds.length > 0) questionRef.current?.showModal();
+          if (held) questionRef.current?.showModal();
           else void leave(then);
         },
       }}
@@ -91,10 +86,12 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
       >
         <div className="flex flex-col gap-4 overflow-y-auto p-5">
           <h2 id={questionId} className="font-display text-lead">
-            {t(`session.unsaved.${unsaved}.title`)}
+            {t('session.unsavedSecret.title')}
           </h2>
-          <p>{t(`session.unsaved.${unsaved}.body`)}</p>
-          <Button onClick={() => questionRef.current?.close()}>{t('session.unsaved.stay')}</Button>
+          <p>{t('session.unsavedSecret.body')}</p>
+          <Button onClick={() => questionRef.current?.close()}>
+            {t('session.unsavedSecret.stay')}
+          </Button>
           <button
             type="button"
             className={buttonClass('quiet')}
@@ -103,7 +100,7 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
               void leave('home');
             }}
           >
-            {t('session.unsaved.leave')}
+            {t('session.unsavedSecret.leave')}
           </button>
         </div>
       </Sheet>
@@ -117,11 +114,8 @@ export function useSignOut(): SignOutControl {
   return control;
 }
 
-/** While `held`, signing out asks first: the screen shows, or is making, something not saved yet. */
-export function useHoldSignOut(unsaved: Unsaved, held: boolean): void {
+/** While `held`, signing out asks first: the screen shows, or is making, a vault secret not saved yet. */
+export function useHoldSignOut(held: boolean): void {
   const hold = use(HoldContext);
-  useEffect(() => {
-    if (held) return hold(unsaved);
-    return undefined;
-  }, [hold, held, unsaved]);
+  useEffect(() => (held ? hold() : undefined), [hold, held]);
 }
