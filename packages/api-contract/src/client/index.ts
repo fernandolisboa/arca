@@ -212,6 +212,7 @@ export type {
   StoredSharingState,
   VaultDocument,
   VaultEnvelopesResponse,
+  VaultStatusResponse,
 } from '../routes/index.js';
 
 export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;

@@ -475,7 +475,7 @@ export const ptBR = {
     signOut: 'Sair',
     signingOut: 'Saindo…',
     signOutFailure: 'Não deu para sair agora. Tente de novo.',
-    /** Signing out while the vault's new secret is on screen, or being made (ADR-0018). */
+    /** Signing out or leaving the page while the vault's new secret is on screen, or being made (ADR-0018). */
     unsavedSecret: {
       title: 'Você ainda não guardou o segredo do cofre',
       body: 'Se você sair agora, este segredo some da tela e não aparece de novo. Sem ele, o cofre pode não abrir mais, nem neste dispositivo.',
@@ -2653,6 +2653,10 @@ export const ptBR = {
     unlockLead: 'O cofre está fechado. Para abrir, confirme com a sua chave de acesso.',
     unlock: 'Abrir o cofre',
     waiting: 'Confirme no seu dispositivo para continuar.',
+    /** A new secret was sent and no answer came back, so nobody knows yet if it was stored. */
+    unanswered:
+      'Ainda não sabemos se o cofre foi salvo. Deixe esta tela aberta: se deu certo, o segredo de recuperação aparece aqui. Se não deu, é só tentar de novo.',
+    askAgain: 'Conferir com a chave de acesso',
     secretLead:
       'Neste dispositivo, a sua chave de acesso ainda não abre o cofre. Digite o segredo de recuperação do cofre, o que está no seu kit de recuperação. Você só precisa fazer isso uma vez aqui.',
     secretSubmit: 'Abrir com o segredo',

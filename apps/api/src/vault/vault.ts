@@ -377,14 +377,13 @@ export function createVault({ db, activeCredentials, emailsOf, audit }: VaultSet
       if (!(await passkeysActive(accountId, request))) return 'unknown_passkey';
       // A current recipient already there, or one a concurrent set-up stored first, conflicts
       // with the one-current-recipient index, so nothing is stored.
-      const outcome = await asAccount(accountId, async (tx) => {
+      return asAccount(accountId, async (tx) => {
         const recipientId = await insertRecipient(tx, accountId, request.recipient);
         if (recipientId === undefined) return 'exists' as const;
         await storeIdentity(tx, accountId, recipientId, request);
+        await record(accountId, 'vault_created');
         return 'created' as const;
       });
-      if (outcome === 'created') await record(accountId, 'vault_created');
-      return outcome;
     },
 
     envelopes: async (accountId) => {

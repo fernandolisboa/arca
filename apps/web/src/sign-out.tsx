@@ -1,6 +1,6 @@
 import { Button, buttonClass, Sheet } from '@arca/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useBlocker, useLocation, useNavigate, type ShouldBlockFn } from '@tanstack/react-router';
 import { createContext, use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { leaveAccount, useScreensKey } from './account.js';
@@ -19,9 +19,12 @@ interface SignOutControl {
 const SignOutContext = createContext<SignOutControl | null>(null);
 const HoldContext = createContext<() => () => void>(() => () => undefined);
 
+const leavesPage: ShouldBlockFn = ({ current, next }) => current.pathname !== next.pathname;
+
 /**
  * One sign-out for the whole app, whichever button starts it: closes the vault, ends the session,
- * then drops everything the app holds of the account. While a screen holds it, it asks first.
+ * then drops everything the app holds of the account. While a screen holds it, signing out and
+ * leaving the page ask first; a reload or a closed tab gets the browser's own question.
  */
 export function SignOutProvider({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation();
@@ -47,6 +50,19 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
   });
   const questionRef = useRef<HTMLDialogElement>(null);
   const questionId = useId();
+  const blocked = useBlocker({
+    shouldBlockFn: leavesPage,
+    disabled: !held,
+    withResolver: true,
+  });
+  /** The open question answers "Sair", which wins over a page change asked for meanwhile. */
+  const signOutAskedRef = useRef(false);
+  const ask = () => {
+    if (questionRef.current?.open === false) questionRef.current.showModal();
+  };
+  useEffect(() => {
+    if (blocked.status === 'blocked') ask();
+  }, [blocked.status]);
   // The question is about the secret and the account on screen, never what follows them.
   useEffect(() => {
     if (!held) questionRef.current?.close();
@@ -58,7 +74,7 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
     try {
       await signOut();
       await leaveAccount(queryClient);
-      if (then === 'home') await navigate({ to: '/' });
+      if (then === 'home') await navigate({ to: '/', ignoreBlocker: true });
     } catch {
       setFailed(true);
     } finally {
@@ -73,8 +89,12 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
         busy,
         failed,
         leave: (then = 'home') => {
-          if (held) questionRef.current?.showModal();
-          else void leave(then);
+          if (!held) {
+            void leave(then);
+            return;
+          }
+          signOutAskedRef.current = true;
+          ask();
         },
       }}
     >
@@ -83,6 +103,10 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
         dialogRef={questionRef}
         name={{ labelledBy: questionId }}
         className="sm:w-[min(28rem,calc(100vw-2rem))]"
+        onClose={() => {
+          signOutAskedRef.current = false;
+          blocked.reset?.();
+        }}
       >
         <div className="flex flex-col gap-4 overflow-y-auto p-5">
           <h2 id={questionId} className="font-display text-lead">
@@ -96,8 +120,10 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
             type="button"
             className={buttonClass('quiet')}
             onClick={() => {
+              // Going on first: closing the question answers "stay" to a page change still waiting.
+              if (signOutAskedRef.current) void leave('home');
+              else blocked.proceed?.();
               questionRef.current?.close();
-              void leave('home');
             }}
           >
             {t('session.unsavedSecret.leave')}
@@ -114,8 +140,8 @@ export function useSignOut(): SignOutControl {
   return control;
 }
 
-/** While `held`, signing out asks first: the screen shows, or is making, a vault secret not saved yet. */
-export function useHoldSignOut(held: boolean): void {
+/** While `held`, signing out and leaving the page ask first: the screen shows, or is making, a vault secret not saved yet. */
+export function useHoldLeaving(held: boolean): void {
   const hold = use(HoldContext);
   useEffect(() => (held ? hold() : undefined), [hold, held]);
 }

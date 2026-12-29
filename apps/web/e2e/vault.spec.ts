@@ -117,6 +117,11 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
     await route.fallback();
   });
   await leave.click();
+  // Pressing Back while "Sair" is asking does not turn it into only leaving the page.
+  await page.evaluate(() => {
+    history.back();
+  });
+  await expect(page).not.toHaveURL(/\/vault$/);
   await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
   await expect(secret).toHaveCount(0);
   answerSession.resolve(undefined);
@@ -124,6 +129,97 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
     page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true }),
   ).toBeVisible();
   await expect(secret).toHaveCount(0);
+});
+
+test('asks before leaving the page over a vault secret not saved yet', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const problems = watchProblems(page);
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  await page.getByRole('button', { name: 'Criar meu cofre' }).click();
+  const secret = page.getByRole('group', { name: 'Segredo de recuperação do cofre' });
+  await expect(secret).toBeVisible(scrypt);
+  const shown = await secret.innerText();
+  const vaultUrl = `${databaseServer.origin}/vault`;
+
+  const question = page.getByRole('dialog', {
+    name: 'Você ainda não guardou o segredo do cofre',
+  });
+  const home = page
+    .getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('link', { name: 'Início', exact: true });
+  await home.click();
+  await question.getByRole('button', { name: 'Voltar e guardar' }).click();
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(vaultUrl);
+
+  await page.evaluate(() => {
+    history.back();
+  });
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(vaultUrl);
+
+  // A reload gets the browser's own question; staying keeps the secret.
+  const asked = page.waitForEvent('dialog');
+  await page.evaluate(() => {
+    setTimeout(() => {
+      location.reload();
+    });
+  });
+  const dialog = await asked;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  expect(await secret.innerText()).toBe(shown);
+
+  await home.click();
+  await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
+  await expect(page).toHaveURL(`${databaseServer.origin}/`);
+  await expect(question).toBeHidden();
+  // Only the page was left, not the account, and nothing asks any more.
+  await openVaultPage(page);
+  await expect(page.getByRole('button', { name: 'Abrir o cofre' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('keeps making the secret when the vault status fails meanwhile', async ({ page }) => {
+  const problems = watchProblems(page);
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+
+  const answer = Promise.withResolvers<undefined>();
+  let sent = false;
+  let failures = 0;
+  await page.route(
+    (url) => url.pathname === '/v1/vault',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        sent = true;
+        await answer.promise;
+        return route.fallback();
+      }
+      failures += 1;
+      return route.abort('connectionreset');
+    },
+  );
+  const create = page.getByRole('button', { name: 'Criar meu cofre' });
+  await create.click();
+  await expect.poll(() => sent, scrypt).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => failures).toBeGreaterThan(0);
+  // The query has taken the failure in once the page has had time to draw it.
+  await page.waitForTimeout(500);
+  await expect(create).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByText(/^Não conseguimos ver o seu cofre agora\./)).toHaveCount(0);
+
+  answer.resolve(undefined);
+  await expect(page.getByRole('group', { name: 'Segredo de recuperação do cofre' })).toBeVisible();
+  expect(withoutCutConnections(problems)).toEqual([]);
 });
 
 test('keeps the secret on screen when the vault status fails right after it', async ({ page }) => {
@@ -648,6 +744,108 @@ test('finishes a rotation the server stored when its answer never arrived', asyn
   await expect(opened(page)).toBeVisible();
   expect(secret).not.toBe('');
   expect(withoutCutConnections(problems)).toEqual([]);
+});
+
+test('shows a secret the server stored when the answer to a set-up or a re-seal never arrived', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential);
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await keepAccountCode(page, 'Mostrar meu código');
+  await openVaultPage(page);
+
+  // Each change reaches the server and is stored; the answer is lost on the way back.
+  const lost: string[] = [];
+  await page.route('**/v1/vault{,/recovery-envelopes}', async (route) => {
+    const method = route.request().method();
+    if (method === 'GET') return route.fallback();
+    await route.fetch();
+    lost.push(method);
+    return route.abort('connectionreset');
+  });
+  await setUp(page);
+  expect(lost).toEqual(['POST']);
+
+  await keepAccountCode(page, 'Gerar um novo código');
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  // The unlock window has closed by the time the re-seal is checked, and its prompt is dismissed.
+  await page.route('**/v1/vault/envelopes', (route) =>
+    lost.includes('PUT')
+      ? route.fulfill({ status: 403, json: { error: { code: 'step_up_required' } } })
+      : route.fallback(),
+  );
+  await page.exposeFunction('resealed', () => lost.includes('PUT'));
+  await page.evaluate(() => {
+    const get = navigator.credentials.get.bind(navigator.credentials);
+    navigator.credentials.get = async (options) => {
+      const { resealed } = window as unknown as { resealed: () => Promise<boolean> };
+      if (!(await resealed())) return get(options);
+      navigator.credentials.get = get;
+      throw new DOMException('dismissed', 'NotAllowedError');
+    };
+  });
+  await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
+  const askAgain = page.getByRole('button', { name: 'Conferir com a chave de acesso' });
+  await expect(askAgain).toBeVisible(scrypt);
+  await expectAccessible(page);
+  await page.unroute('**/v1/vault/envelopes');
+  await askAgain.click();
+  const secret = await keepSecret(page);
+  expect(lost).toEqual(['POST', 'PUT']);
+
+  await signOutAndIn(page, email);
+  await openVaultPage(page);
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await page.getByLabel('Segredo de recuperação do cofre').fill(secret);
+  await page.getByRole('button', { name: 'Abrir com o segredo' }).click();
+  await expect(opened(page)).toBeVisible(scrypt);
+  expect(
+    withoutCutConnections(problems).filter((problem) => !problem.includes('status of 403')),
+  ).toEqual([]);
+});
+
+test('waits out a lost connection after a re-sent set-up was refused, on a device whose storage hangs', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential);
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await openVaultPage(page);
+  const create = page.getByRole('button', { name: 'Criar meu cofre' });
+  await expect(create).toBeVisible();
+  await page.evaluate(() => {
+    IDBFactory.prototype.open = () => new EventTarget() as IDBOpenDBRequest;
+  });
+
+  // The browser re-sends a request whose connection died, so the refusal is for a stored vault.
+  let connected = true;
+  await page.route(
+    (url) => url.pathname === '/v1/vault',
+    async (route) => {
+      if (route.request().method() === 'GET') {
+        return connected ? route.fallback() : route.abort('connectionreset');
+      }
+      await route.fetch();
+      const refused = await route.fetch();
+      expect(refused.status()).toBe(409);
+      connected = false;
+      return route.fulfill({ response: refused });
+    },
+  );
+  await create.click();
+  await expect(page.getByText(/^Ainda não sabemos se o cofre foi salvo\./)).toBeVisible(scrypt);
+  await expectAccessible(page);
+  connected = true;
+  await keepSecret(page);
+  // The refusal, and the hung storage reported to a tunnel this server does not have.
+  expect(
+    withoutCutConnections(problems).filter((problem) => !/status of (409|404)/.test(problem)),
+  ).toEqual([]);
 });
 
 test('without PRF, the recovery secret opens the vault and the device keeps it wrapped', async ({
