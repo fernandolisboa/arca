@@ -194,7 +194,7 @@ function SuggestionRow({
         onChange={(event) => {
           setWeight(Number(event.target.value));
         }}
-        className="min-h-9 rounded-control border border-line bg-surface px-2 text-body text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="min-h-touch rounded-control border border-line bg-surface px-2 text-body text-ink tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         {weights.map((each) => (
           <option key={each} value={each}>

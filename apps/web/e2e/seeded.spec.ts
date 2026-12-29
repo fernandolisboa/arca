@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { KnowledgeVersions, VersionView } from '@arca/api-contract/client';
+import type {
+  DestinationComparison,
+  KnowledgeVersions,
+  VersionView,
+} from '@arca/api-contract/client';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { family, person, signedIn } from './case-accounts.js';
 import { seededCredential, virtualAuthenticator, withoutAutofill } from './passkeys.js';
@@ -532,6 +536,11 @@ async function memberCompares(browser: Browser) {
   const ranking = page.getByRole('region', { name: 'Seu ranking' });
   const places = ranking.getByRole('rowheader').filter({ hasText: /º lugar/ });
   await expect(places.first()).toHaveText(/^1º lugar /);
+  await expectCompactTable(page);
+  // Hiding a country and its regions wait in the row's details, which open by keyboard too.
+  const openDetails = async (country: string) => {
+    await ranking.getByRole('button', { name: `Detalhes de ${country}` }).press('Enter');
+  };
   // Each change is saved as it is made; the next step waits for the API's answer.
   const saved = async (change: Promise<unknown>) => {
     const answer = page.waitForResponse((response) =>
@@ -584,21 +593,19 @@ async function memberCompares(browser: Browser) {
   );
   // A country's regions rank with the same weights (ADR-0042): with climate alone, Madeira's
   // suggested 5 stars in regions/1.json lead Portugal. A new regions file may change this.
+  await openDetails('Portugal');
   await ranking.getByRole('button', { name: 'Ver as 20 regiões de Portugal' }).click();
   await expect(
     ranking.getByRole('rowheader').filter({ hasText: 'lugar em Portugal' }).first(),
   ).toHaveText(/^1º lugar em Portugal Madeira/);
   await ranking.getByRole('button', { name: 'Esconder as regiões de Portugal' }).click();
+  await openDetails('Portugal');
 
   // A suggestion shows where it comes from, and one tap keeps it as the account's own stars.
-  await ranking
-    .getByRole('row')
-    .filter({ hasText: '2º lugar Paraguai' })
-    .getByRole('button', { name: 'Ver as fontes' })
-    .click();
+  await openDetails('Paraguai');
   await expect(ranking).toContainText('Sugestão do Arca: 5 estrelas');
   await saved(
-    ranking.getByRole('button', { name: 'Usar a nota sugerida para Clima em Paraguai' }).click(),
+    ranking.getByRole('button', { name: 'Usar esta nota para Clima em Paraguai' }).click(),
   );
   await expect(
     ranking
@@ -614,7 +621,8 @@ async function memberCompares(browser: Browser) {
   await expect(places).toHaveCount(0);
   await page.getByRole('radio', { name: 'Todos' }).check();
 
-  await saved(ranking.getByRole('button', { name: 'Ocultar Uruguai' }).click());
+  await openDetails('Uruguai');
+  await saved(ranking.getByRole('button', { name: 'Ocultar Uruguai' }).press('Enter'));
   await expect(places.nth(2)).not.toHaveText(/Uruguai/);
   const hidden = page.getByRole('region', { name: 'Países ocultos' });
   await expect(hidden).toContainText('Uruguai');
@@ -651,13 +659,102 @@ async function memberCompares(browser: Browser) {
   await page.setViewportSize({ width: 390, height: 844 });
   const cards = ranking.getByRole('heading', { level: 4 });
   await expect(cards.nth(0)).toHaveText('1º lugar Austrália');
+  // Cards stay compact until opened: what keeps the phone page short.
+  const heights = await ranking
+    .getByRole('article')
+    .evaluateAll((all) => all.map((card) => card.getBoundingClientRect().height));
+  expect(Math.max(...heights)).toBeLessThanOrEqual(170);
+  const suggestions = page.getByRole('button', { name: 'Pedir sugestões ao Arca' });
+  await expect(suggestions).toBeHidden();
+  await page.getByText('Sugestões e critérios próprios').click();
+  await expect(suggestions).toBeVisible();
+  // A card opens to each criterion's name with its score, and a criterion to its stars.
+  await ranking.getByRole('button', { name: 'Notas por critério: Austrália' }).click();
+  const scores = ranking.getByRole('article', { name: /Austrália/ });
+  await scores.getByText('Clima', { exact: true }).click();
+  await expect(
+    scores.getByRole('group', { name: 'Sua nota para Clima em Austrália' }),
+  ).toBeVisible();
   expect(await horizontalOverflow(page)).toBe(0);
   await expectNoAxeViolations(page);
 
   await saved(hidden.getByRole('button', { name: 'Mostrar de novo: Uruguai' }).click());
   await expect(cards.nth(2)).toHaveText('3º lugar Uruguai');
+  await expectOneActivationMessage(page);
   expect(problems).toEqual([]);
   await context.close();
+}
+
+/**
+ * On a 1440 px screen a country takes at most 72 px, and the criteria past the
+ * edge are announced: they scroll under the country and its final score, which stay put.
+ */
+async function expectCompactTable(page: Page) {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const table = page.getByRole('region', { name: 'Tabela de comparação' });
+  const rows = table
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name: /^Detalhes de / }) });
+  const heights = await rows.evaluateAll((all) =>
+    all.map((row) => row.getBoundingClientRect().height),
+  );
+  expect(heights.length).toBeGreaterThan(10);
+  expect(Math.max(...heights)).toBeLessThanOrEqual(72);
+
+  const total = table.getByRole('columnheader', { name: 'Nota final' });
+  const before = await total.boundingBox();
+  const back = page.getByRole('button', { name: 'Critérios anteriores' });
+  await expect(back).toBeDisabled();
+  await page.getByRole('button', { name: 'Mais critérios' }).click();
+  await expect(back).toBeEnabled();
+  await expect.poll(async () => (await total.boundingBox())?.x).toBe(before?.x);
+  await back.click();
+  await expect(back).toBeDisabled();
+  await expect(back).toBeFocused();
+  expect(await horizontalOverflow(page)).toBe(0);
+
+  const select = await table.getByRole('combobox', { name: 'Peso Clima' }).boundingBox();
+  expect(select?.height).toBeGreaterThanOrEqual(44);
+
+  // At the largest text size on the narrowest window with a table, the criteria still show.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() => {
+    document.documentElement.dataset['textSize'] = '150';
+  });
+  // A focused weight comes into view between the country column and the box's right edge.
+  await table.getByRole('combobox', { name: 'Peso Clima' }).focus();
+  await expect
+    .poll(() =>
+      table.evaluate((box) => {
+        const left = box.querySelector('thead th')?.getBoundingClientRect().right ?? Infinity;
+        const select = document.activeElement?.getBoundingClientRect();
+        return (
+          select !== undefined &&
+          select.x >= left &&
+          select.right <= box.getBoundingClientRect().right
+        );
+      }),
+    )
+    .toBe(true);
+  await page.evaluate(() => {
+    document.documentElement.dataset['textSize'] = '100';
+  });
+  if (size !== null) await page.setViewportSize(size);
+}
+
+/** Without an active version, a pending one is said once, not beside a second message. */
+async function expectOneActivationMessage(page: Page) {
+  const comparison = (url: URL) => url.pathname === '/v1/comparison';
+  await page.route(comparison, async (route) => {
+    const response = await route.fetch();
+    const answer = (await response.json()) as DestinationComparison;
+    await route.fulfill({ response, json: { ...answer, version: null, pendingNewer: true } });
+  });
+  await page.reload();
+  await expect(page.getByText(/^Os critérios dos países ainda aguardam ativação/)).toBeVisible();
+  await expect(page.getByText(/^Há dados mais novos/)).toHaveCount(0);
+  await page.unroute(comparison);
 }
 
 async function expectNoAxeViolations(page: Page) {

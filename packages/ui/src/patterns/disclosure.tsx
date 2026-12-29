@@ -1,5 +1,6 @@
 import { type ReactNode, useId, useState } from 'react';
 import { Icon, type IconName } from '../icon.js';
+import { FoldChevron } from './fold-chevron.js';
 
 interface DisclosureBase {
   /** The heading, which is also the toggle's name and the region's name. */
@@ -86,12 +87,7 @@ export function Disclosure({
               {title}
             </span>
             {badge}
-            <span
-              data-open={open || undefined}
-              className="inline-flex shrink-0 text-muted transition-transform duration-(--arca-duration-base) ease-out data-open:rotate-90"
-            >
-              <Icon name="chevron" size={18} />
-            </span>
+            <FoldChevron open={open} />
           </button>
         </Heading>
         {aside}

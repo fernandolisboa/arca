@@ -1,6 +1,6 @@
 import { cardClass, buttonClass } from '@arca/ui';
 import { Fragment, useId, useState } from 'react';
-import { PlaceHeader, StarCell, TotalCell } from './cells.js';
+import { PlaceHeader, StarCell, TotalCell, shownInTable } from './cells.js';
 import { CriterionLine, SuggestionLines } from './criterion-lines.js';
 import { type Edit, type Preferences, ratingEdit } from './edits.js';
 import {
@@ -75,18 +75,20 @@ function RegionRow({
   const read = criteria.filter((criterion) => scores.get(criterion.id)?.suggested !== undefined);
   return (
     <Fragment>
-      <tr className="border-b border-line align-top">
+      <tr className="border-b border-line align-middle">
         <PlaceHeader
           rank={region.rank}
           rankLabel={t('compare.regions.place', {
             rank: String(region.rank),
             country: countryName,
           })}
-          className="pl-8 font-normal"
+          className="font-normal"
+          indented
         >
           {name}
         </PlaceHeader>
-        <td className="p-3">
+        <TotalCell total={region.total} coverage={region.coverage} words={words} />
+        <td className="px-3 py-2">
           {read.length > 0 && (
             <button
               type="button"
@@ -102,13 +104,13 @@ function RegionRow({
             </button>
           )}
         </td>
-        <TotalCell total={region.total} coverage={region.coverage} words={words} />
         {criteria.map((criterion) => {
           const score = scores.get(criterion.id);
           const inherited = score?.inherited === true;
           return (
             <td
               key={criterion.id}
+
               className={`p-3 ${weightOf(criterion) === 0 ? 'text-muted' : ''}`}
             >
               {measured(criterion) ? (
@@ -142,7 +144,7 @@ function RegionRow({
       {open && (
         <tr id={detailsId} className="border-b border-line bg-soft">
           <td colSpan={columns} className="p-3">
-            <ul className="sticky left-3 grid max-w-5xl gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className={`${shownInTable} grid gap-4 sm:grid-cols-2 xl:grid-cols-3`}>
               {read.map((criterion) => {
                 const suggested = scores.get(criterion.id)?.suggested;
                 if (suggested === undefined) return null;

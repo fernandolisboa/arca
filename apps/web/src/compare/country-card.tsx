@@ -1,11 +1,12 @@
 import type { DestinationComparison } from '@arca/api-contract/client';
-import { Bar, StatusChip, cardClass, buttonClass } from '@arca/ui';
+import { Bar, FoldChevron, StatusChip, cardClass, buttonClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { resultsAnchor } from '../results/group.js';
 import { statusTones } from '../results/status-tone.js';
+import { HideButton } from './cells.js';
 import { CriterionLine } from './criterion-lines.js';
 import type { Edit, Preferences } from './edits.js';
 import { RegionList } from './regions.js';
@@ -33,6 +34,8 @@ export function CountryCard({
 }) {
   const { t } = words;
   const nameId = useId();
+  const detailsId = useId();
+  const [open, setOpen] = useState(false);
   const name = words.country(country.country);
   const scores = new Map(country.scores.map((score) => [score.criterion, score]));
   // The weights the person just chose decide what is listed; the scores catch up with the API.
@@ -41,17 +44,17 @@ export function CountryCard({
   const total = country.total === null ? null : words.decimal(country.total);
   return (
     <li>
-      <article aria-labelledby={nameId} className={`${cardClass} flex flex-col gap-2 p-4 sm:p-5`}>
+      <article aria-labelledby={nameId} className={`${cardClass} flex flex-col gap-1 px-4 py-2.5`}>
         <div className="flex items-baseline gap-3">
           {country.rank !== null && (
             <span
               aria-hidden="true"
-              className={`font-display text-title tabular-nums ${country.rank === 1 ? 'text-primary' : 'text-muted'}`}
+              className={`font-display text-lead tabular-nums ${country.rank === 1 ? 'text-primary' : 'text-muted'}`}
             >
               {country.rank}
             </span>
           )}
-          <h4 id={nameId} className="min-w-0 flex-1 font-display text-title break-words">
+          <h4 id={nameId} className="min-w-0 flex-1 font-display text-lead break-words">
             {country.rank !== null && (
               <span className="sr-only">{t('compare.place', { rank: String(country.rank) })} </span>
             )}
@@ -61,7 +64,7 @@ export function CountryCard({
           {total === null ? (
             <span className="text-small text-muted">{t('compare.noTotal')}</span>
           ) : (
-            <span className="shrink-0 font-display text-title tabular-nums">
+            <span className="shrink-0 font-display text-lead tabular-nums">
               <span aria-hidden="true">
                 {total}
                 <span className="ml-1 font-sans text-small text-muted">{t('compare.outOf')}</span>
@@ -73,68 +76,76 @@ export function CountryCard({
         {country.total !== null && (
           <Bar ratio={Number(country.total) / 10} lead={country.rank === 1} row={row} />
         )}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {country.routeStatus !== null && (
             <StatusChip
               tone={statusTones[country.routeStatus]}
               label={t('results.status', { status: country.routeStatus })}
             />
           )}
-          <span className="text-small text-muted">
+          <span className="text-caption text-muted">
             {t('compare.coverage', { coverage: String(country.coverage) })}
+            {country.regions.length > 0 && (
+              <> · {t('compare.regions.count', { n: country.regions.length })}</>
+            )}
           </span>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:ml-auto">
-            <Link
-              to="/family/results"
-              hash={resultsAnchor(country.country)}
-              className={textLinkClass}
-            >
-              {t('compare.routes')}
-            </Link>
-            <button
-              type="button"
-              className={buttonClass('quiet')}
-              aria-label={t('compare.hideLabel', { country: name })}
-              onClick={() => {
-                change({ kind: 'hide', country: country.country });
-              }}
-            >
-              {t('compare.hide')}
-            </button>
-          </div>
         </div>
-        <details>
-          <summary className={`${buttonClass('quiet')} cursor-pointer`}>
-            {t('compare.details')}
-          </summary>
-          <ul className="mt-2 flex flex-col divide-y divide-line">
-            {counted.map((criterion) => (
-              <CriterionLine
-                key={criterion.id}
-                criterion={criterion}
-                weight={weightOf(criterion)}
-                score={scores.get(criterion.id)}
-                rating={preferences.ratings[criterion.id]?.[country.country]}
-                place={country.country}
-                placeName={name}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <Link
+            to="/family/results"
+            hash={resultsAnchor(country.country)}
+            className={textLinkClass}
+          >
+            {t('compare.routes')}
+          </Link>
+          <button
+            type="button"
+            className={`${buttonClass('quiet')} text-small`}
+            aria-label={t('compare.detailsLabel', { criteria: counted.length, country: name })}
+            aria-expanded={open}
+            {...(open ? { 'aria-controls': detailsId } : {})}
+            onClick={() => {
+              setOpen(!open);
+            }}
+          >
+            {t('compare.details', { criteria: counted.length })}
+            <FoldChevron open={open} size={16} />
+          </button>
+        </div>
+        {open && (
+          <div id={detailsId} className="flex flex-col gap-2">
+            {counted.length > 0 && (
+              <ul className="flex flex-col divide-y divide-line border-t border-line">
+                {counted.map((criterion) => (
+                  <CriterionLine
+                    key={criterion.id}
+                    criterion={criterion}
+                    weight={weightOf(criterion)}
+                    score={scores.get(criterion.id)}
+                    rating={preferences.ratings[criterion.id]?.[country.country]}
+                    place={country.country}
+                    placeName={name}
+                    change={change}
+                    words={words}
+                  />
+                ))}
+              </ul>
+            )}
+            {counted.length < criteria.length && (
+              <p className="text-small text-muted">{t('compare.zeroLeftOut')}</p>
+            )}
+            {country.regions.length > 0 && (
+              <RegionList
+                country={country}
+                criteria={counted}
+                weightOf={weightOf}
+                preferences={preferences}
                 change={change}
                 words={words}
               />
-            ))}
-          </ul>
-          {counted.length < criteria.length && (
-            <p className="mt-2 text-small text-muted">{t('compare.zeroLeftOut')}</p>
-          )}
-        </details>
-        {country.regions.length > 0 && (
-          <RegionList
-            country={country}
-            criteria={counted}
-            weightOf={weightOf}
-            preferences={preferences}
-            change={change}
-            words={words}
-          />
+            )}
+            <HideButton country={country.country} change={change} words={words} />
+          </div>
         )}
       </article>
     </li>
