@@ -12,8 +12,8 @@ import {
 import type { Messages } from '@arca/i18n';
 import { Button, Disclosure, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
-import { useState, type SubmitEvent } from 'react';
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
+import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { casePlaybackQuery, caseQuery, caseQuestionsQuery, sessionQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
@@ -26,15 +26,20 @@ import { sentAnswer } from '../questions/entry.js';
 import { CaseSummary } from '../questions/playback.js';
 import { type AskedQuestion, askedFirst, questionProgress } from '../questions/progress.js';
 
-/** A link may open one person's question, such as a family report's next step. */
+/**
+ * A link may open one person's question, such as a family report's next step; one from the routes
+ * also says so, for the way back.
+ */
 export function questionsSearch(search: Record<string, unknown>): {
   person?: string;
   question?: string;
+  from?: 'routes';
 } {
-  const { person, question } = search;
+  const { person, question, from } = search;
   return {
     ...(typeof person === 'string' ? { person } : {}),
     ...(typeof question === 'string' ? { question } : {}),
+    ...(from === 'routes' ? { from } : {}),
   };
 }
 
@@ -160,14 +165,31 @@ function Answering({
     linked ?? questions.people.find(({ personId }) => personId === view.me) ?? questions.people[0];
   const [personId, setPersonId] = useState(first?.personId ?? '');
   const person = questions.people.find((entry) => entry.personId === personId) ?? first;
-  const [step, setStep] = useState<QuestionStep>(() => {
-    const asked = questionFlow.find(({ id }) => id === search.question);
+  /** The question a link asked for, until the viewer moves on from its step. */
+  const [asked, setAsked] = useState(() =>
     // A link that names no person asks for the viewer's own question.
-    if (asked !== undefined && (linked !== undefined || search.person === undefined)) {
-      return asked.step;
-    }
-    return person === undefined ? 'basics' : openStep(person);
-  });
+    linked !== undefined || search.person === undefined
+      ? questionFlow.find(({ id }) => id === search.question)
+      : undefined,
+  );
+  const [step, setStep] = useState<QuestionStep>(
+    () => asked?.step ?? (person === undefined ? 'basics' : openStep(person)),
+  );
+  // Once per visit, so deciding a suggestion or closing the summary never pulls the person back.
+  const router = useRouter();
+  const openedRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = openedRef.current;
+    if (row === null) return;
+    const control = row.querySelector<HTMLElement>('input, select, textarea, button');
+    (control ?? row).focus({ preventScroll: true });
+    const show = () => {
+      row.scrollIntoView({ block: 'nearest' });
+    };
+    show();
+    // With the questions already in the cache, the router returns the page to its top after this.
+    return router.subscribe('onRendered', show);
+  }, [router]);
   const [saved, setSaved] = useState(false);
   const [summary, setSummary] = useState(false);
   /** Bumped after a suggestion is decided or withdrawn, so the step opens on the new answers. */
@@ -176,10 +198,21 @@ function Answering({
   const [notice, setNotice] = useState<Notice>();
   const go = (next: QuestionStep) => {
     setStep(next);
+    setAsked(undefined);
     setSaved(false);
     setNotice(undefined);
   };
   if (person === undefined) return null;
+  const back =
+    search.from === 'routes' ? (
+      <Link to="/family/results" className={`${textLinkClass} self-start`}>
+        {t('questions.backToRoutes')}
+      </Link>
+    ) : (
+      <Link to="/family" className={textLinkClass}>
+        {t('questions.back')}
+      </Link>
+    );
   const links = (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
       <button
@@ -194,9 +227,7 @@ function Answering({
       <Link to="/family/intake" className={textLinkClass}>
         {t('intake.open')}
       </Link>
-      <Link to="/family" className={textLinkClass}>
-        {t('questions.back')}
-      </Link>
+      {back}
     </div>
   );
   if (summary) {
@@ -239,6 +270,7 @@ function Answering({
   };
   return (
     <div className="flex min-w-0 flex-col gap-5">
+      {search.from === 'routes' && back}
       {questions.people.length > 1 && (
         <nav aria-label={t('questions.person')} className="flex items-center gap-3">
           <h3 className="shrink-0 text-small text-muted max-sm:sr-only">{t('questions.person')}</h3>
@@ -345,7 +377,8 @@ function Answering({
         name={names.get(person.personId) ?? ''}
         me={view.me}
         step={current}
-        opened={person === first ? search.question : undefined}
+        opened={asked?.id}
+        openedRef={openedRef}
         position={at + 1}
         steps={person.steps.length}
         context={context}
@@ -353,7 +386,7 @@ function Answering({
         first={at === 0}
         onSaved={(direction) => {
           const next = person.steps[direction === 'back' ? at - 1 : at + 1];
-          if (next !== undefined) setStep(next.id);
+          if (next !== undefined) go(next.id);
           setSaved(true);
           setNotice(undefined);
         }}
@@ -375,6 +408,7 @@ function StepForm({
   me,
   step,
   opened,
+  openedRef,
   position,
   steps,
   context,
@@ -387,8 +421,9 @@ function StepForm({
   /** The viewer's own person. */
   readonly me: string;
   readonly step: PersonQuestions['steps'][number];
-  /** The question a link asked for, so it is never behind a closed fold. */
-  readonly opened: string | undefined;
+  /** The question a link asked for: it is marked, and never behind a closed fold. */
+  readonly opened: QuestionId | undefined;
+  readonly openedRef: RefObject<HTMLDivElement | null>;
   readonly position: number;
   readonly steps: number;
   readonly context: QuestionContext;
@@ -448,7 +483,8 @@ function StepForm({
     return (
       <div
         key={asked.id}
-        className={`grid gap-x-10 gap-y-3 px-4 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] lg:gap-x-8'}`}
+        {...(asked.id === opened ? { ref: openedRef, tabIndex: -1 } : {})}
+        className={`grid scroll-mt-24 scroll-mb-40 gap-x-10 gap-y-3 px-4 py-5 ${asked.id === opened ? 'bg-soft' : ''} md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] lg:gap-x-8'}`}
       >
         {/* The editor keeps the question and hint as its own label for screen readers. */}
         <div aria-hidden className="flex flex-col gap-1">

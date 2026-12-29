@@ -817,5 +817,4 @@ export {
   unionQuestionsFromAge,
   bestRouteStatus,
   routeCountry,
-  routeStatusOrder,
 } from '@arca/domain';

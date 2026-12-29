@@ -6,7 +6,7 @@ import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import { stagesOf } from '../plan/moves.js';
-import { totalsText } from '../results/amount.js';
+import { durationText, totalsText } from '../results/amount.js';
 import { GroupedSources } from '../grouped-sources.js';
 import { statusTones } from '../results/status-tone.js';
 import {
@@ -17,7 +17,6 @@ import {
   concernsOn,
   eligibleMoves,
   checklistTitle,
-  durationText,
   flaggedRoutes,
   moveOutline,
   moveRules,

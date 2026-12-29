@@ -1,10 +1,5 @@
-import {
-  ApiError,
-  unionQuestionsFromAge,
-  type CaseEvaluations,
-  type CaseView,
-} from '@arca/api-contract/client';
-import { Button, Disclosure, cardClass } from '@arca/ui';
+import { ApiError, type CaseEvaluations, type CaseView } from '@arca/api-contract/client';
+import { Button, cardClass } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
@@ -13,6 +8,7 @@ import { textLinkClass } from '../forms/text-link.js';
 import { TextField } from '../forms/text-field.js';
 import { useKnowledgeWords, type KnowledgeWords } from '../knowledge/words.js';
 import { Page, stickyColumnClass } from '../page.js';
+import { DecisiveQuestions } from '../results/decisive-questions.js';
 import {
   type Selection,
   anchorCountry,
@@ -36,7 +32,7 @@ function Results() {
   const evaluations = useQuery({ ...caseEvaluationsQuery, enabled: confirmed });
   const title = t('results.title');
   const back = (
-    <Link to="/family" className={textLinkClass}>
+    <Link to="/compare" className={textLinkClass}>
       {t('results.back')}
     </Link>
   );
@@ -63,7 +59,9 @@ function Results() {
     return (
       <Page narrow title={title}>
         <p>{t('results.noCase')}</p>
-        {back}
+        <Link to="/family" className={textLinkClass}>
+          {t('family.title')}
+        </Link>
       </Page>
     );
   }
@@ -183,7 +181,7 @@ function Evaluated({
             autoComplete="off"
           />
         </div>
-        <Questions evaluations={evaluations} name={name} words={words} />
+        <DecisiveQuestions evaluations={evaluations} name={name} words={words} />
         {list}
         {unnamed.length > 0 && (
           <p className="text-small text-muted">
@@ -211,77 +209,5 @@ function Evaluated({
         </aside>
       )}
     </div>
-  );
-}
-
-/** The questions that change a result, folded above the table so the table stays in view. */
-function Questions({
-  evaluations,
-  name,
-  words,
-}: {
-  readonly evaluations: CaseEvaluations;
-  readonly name: (id: string) => string;
-  readonly words: KnowledgeWords;
-}) {
-  const { t } = words;
-  const { questions, laterQuestions } = evaluations;
-  const answerable = laterQuestions.find(({ kept }) => kept);
-  return (
-    <Disclosure
-      title={t('results.questionsTitle')}
-      level={4}
-      defaultOpen
-      badge={<span className="text-small text-muted tabular-nums">{questions.length}</span>}
-      className={`${cardClass} flex flex-col gap-2 px-4 py-1`}
-    >
-      {questions.length === 0 && laterQuestions.length === 0 && (
-        <p className="pb-3 text-small text-muted">{t('results.noQuestions')}</p>
-      )}
-      {questions.length > 0 && (
-        <p className="text-small text-muted">{t('results.questionsLead')}</p>
-      )}
-      <ul className="grid gap-3 pb-3 empty:hidden md:grid-cols-2">
-        {questions.map((question) => {
-          const asked = t(`questions.asked.${question.question}`, {
-            name: name(question.personId),
-          });
-          return (
-            <li
-              key={`${question.personId}:${question.question}`}
-              className="flex flex-col gap-1 rounded-card border border-line p-3"
-            >
-              <p>
-                {question.kept
-                  ? asked
-                  : t('results.askKeeper', { name: name(question.personId), question: asked })}
-              </p>
-              <p className="text-small text-muted">
-                {t('results.decides', { n: question.decides })}
-              </p>
-              {question.kept && (
-                <Link to="/family/questions" className={`${textLinkClass} self-start`}>
-                  {t('results.answer')}
-                </Link>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {laterQuestions.length > 0 && (
-        <p className="pb-3 text-small text-muted">
-          {t('results.later', { count: laterQuestions.length, age: unionQuestionsFromAge })}{' '}
-          {answerable !== undefined && (
-            <Link
-              to="/family/questions"
-              search={{ person: answerable.personId, question: answerable.question }}
-              className={textLinkClass}
-            >
-              {t('results.laterOpen')}
-            </Link>
-          )}
-        </p>
-      )}
-    </Disclosure>
   );
 }
