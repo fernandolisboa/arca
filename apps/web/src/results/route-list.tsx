@@ -108,7 +108,7 @@ export function RouteList({
               </span>
               <span className="font-medium break-words">{row.route.title}</span>
             </p>
-            <div className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(14rem,100%),1fr))] gap-1">
+            <div className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-1">
               {principals.map((principalId) => {
                 const result = row.results.find((each) => each.principalId === principalId);
                 // Holds the member's place, so every row reads in the same columns.
