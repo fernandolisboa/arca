@@ -110,8 +110,16 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
   await expect(question).toBeHidden();
   await expect(secret).toBeVisible();
 
+  // The secret leaves the screen with the account, not when the API confirms there is no session.
+  const answerSession = Promise.withResolvers<undefined>();
+  await page.route('**/v1/session', async (route) => {
+    await answerSession.promise;
+    await route.fallback();
+  });
   await leave.click();
   await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
+  await expect(secret).toHaveCount(0);
+  answerSession.resolve(undefined);
   await expect(
     page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true }),
   ).toBeVisible();
