@@ -126,6 +126,97 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
   await expect(secret).toHaveCount(0);
 });
 
+test('asks before leaving the page over a vault secret not saved yet', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const problems = watchProblems(page);
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  await page.getByRole('button', { name: 'Criar meu cofre' }).click();
+  const secret = page.getByRole('group', { name: 'Segredo de recuperação do cofre' });
+  await expect(secret).toBeVisible(scrypt);
+  const shown = await secret.innerText();
+  const vaultUrl = `${databaseServer.origin}/vault`;
+
+  const question = page.getByRole('dialog', {
+    name: 'Você ainda não guardou o segredo do cofre',
+  });
+  const home = page
+    .getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('link', { name: 'Início', exact: true });
+  await home.click();
+  await question.getByRole('button', { name: 'Voltar e guardar' }).click();
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(vaultUrl);
+
+  await page.evaluate(() => {
+    history.back();
+  });
+  await expect(question).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  await expect(page).toHaveURL(vaultUrl);
+
+  // A reload gets the browser's own question; staying keeps the secret.
+  const asked = page.waitForEvent('dialog');
+  await page.evaluate(() => {
+    setTimeout(() => {
+      location.reload();
+    });
+  });
+  const dialog = await asked;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  expect(await secret.innerText()).toBe(shown);
+
+  await home.click();
+  await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
+  await expect(page).toHaveURL(`${databaseServer.origin}/`);
+  await expect(question).toBeHidden();
+  // Only the page was left, not the account, and nothing asks any more.
+  await openVaultPage(page);
+  await expect(opened(page).or(page.getByRole('button', { name: 'Abrir o cofre' }))).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('keeps making the secret when the vault status fails meanwhile', async ({ page }) => {
+  const problems = watchProblems(page);
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+
+  const answer = Promise.withResolvers<undefined>();
+  let sent = false;
+  let failures = 0;
+  await page.route(
+    (url) => url.pathname === '/v1/vault',
+    async (route) => {
+      if (route.request().method() === 'POST') {
+        sent = true;
+        await answer.promise;
+        return route.fallback();
+      }
+      failures += 1;
+      return route.abort('connectionreset');
+    },
+  );
+  const create = page.getByRole('button', { name: 'Criar meu cofre' });
+  await create.click();
+  await expect.poll(() => sent, scrypt).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => failures).toBeGreaterThan(0);
+  // The query has taken the failure in once the page has had time to draw it.
+  await page.waitForTimeout(500);
+  await expect(create).toHaveAttribute('aria-busy', 'true');
+  await expect(page.getByText(/^Não conseguimos ver o seu cofre agora\./)).toHaveCount(0);
+
+  answer.resolve(undefined);
+  await expect(page.getByRole('group', { name: 'Segredo de recuperação do cofre' })).toBeVisible();
+  expect(withoutCutConnections(problems)).toEqual([]);
+});
+
 test('keeps the secret on screen when the vault status fails right after it', async ({ page }) => {
   const problems = watchProblems(page);
   const { credential, userId } = await createdPrfCredential(page);
@@ -647,6 +738,44 @@ test('finishes a rotation the server stored when its answer never arrived', asyn
   await page.getByRole('button', { name: 'Abrir o cofre' }).click();
   await expect(opened(page)).toBeVisible();
   expect(secret).not.toBe('');
+  expect(withoutCutConnections(problems)).toEqual([]);
+});
+
+test('shows a secret the server stored when the answer to a set-up or a re-seal never arrived', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential);
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await keepAccountCode(page, 'Mostrar meu código');
+  await openVaultPage(page);
+
+  // Each change reaches the server and is stored; the answer is lost on the way back.
+  const lost: string[] = [];
+  await page.route('**/v1/vault{,/recovery-envelopes}', async (route) => {
+    const method = route.request().method();
+    if (method === 'GET') return route.fallback();
+    await route.fetch();
+    lost.push(method);
+    return route.abort('connectionreset');
+  });
+  await setUp(page);
+  expect(lost).toEqual(['POST']);
+
+  await keepAccountCode(page, 'Gerar um novo código');
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
+  const secret = await keepSecret(page);
+  expect(lost).toEqual(['POST', 'PUT']);
+
+  await signOutAndIn(page, email);
+  await openVaultPage(page);
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await page.getByLabel('Segredo de recuperação do cofre').fill(secret);
+  await page.getByRole('button', { name: 'Abrir com o segredo' }).click();
+  await expect(opened(page)).toBeVisible(scrypt);
   expect(withoutCutConnections(problems)).toEqual([]);
 });
 

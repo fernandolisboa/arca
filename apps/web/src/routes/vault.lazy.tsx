@@ -32,7 +32,7 @@ import {
 } from '../vault-session.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
-import { useHoldSignOut } from '../sign-out.js';
+import { useHoldLeaving } from '../sign-out.js';
 
 export const Route = createLazyFileRoute('/vault')({ component: Vault });
 
@@ -82,19 +82,8 @@ function useStep() {
   return { waiting, failure, run };
 }
 
-/** A step that ends with a new vault recovery secret: the kit comes first, then the new status. */
-function useSecretStep(onSecret: (secret: string) => void) {
-  const queryClient = useQueryClient();
-  const step = useStep();
-  useHoldSignOut(step.waiting);
-  const runForSecret = (next: () => Promise<string>) => {
-    step.run(async () => {
-      onSecret(await next());
-      await queryClient.invalidateQueries({ queryKey: vaultStatusQuery.queryKey });
-    });
-  };
-  return { ...step, runForSecret };
-}
+/** Runs a step that ends with a new vault recovery secret, then shows the secret. */
+type IssueSecret = (step: () => Promise<string>) => Promise<void>;
 
 /**
  * The vault (spec 0005, R2): set up on first use, opened with a passkey or, where the passkey
@@ -106,8 +95,19 @@ function Vault() {
   const accountId = session.data?.accountId;
   const status = useQuery({ ...vaultStatusQuery, enabled: session.data !== undefined });
   const unlocked = useUnlockedVault(accountId);
+  const queryClient = useQueryClient();
+  const [making, setMaking] = useState(false);
   const [secret, setSecret] = useState<string>();
-  useHoldSignOut(secret !== undefined);
+  useHoldLeaving(making || secret !== undefined);
+  const issue: IssueSecret = async (step) => {
+    setMaking(true);
+    try {
+      setSecret(await step());
+    } finally {
+      setMaking(false);
+    }
+    await queryClient.invalidateQueries({ queryKey: vaultStatusQuery.queryKey });
+  };
 
   if (session.problem !== undefined) {
     return (
@@ -129,14 +129,15 @@ function Vault() {
       </Section>
     );
   }
-  if (status.isError) {
+  // A secret still being made keeps its step: this message suggests a reload, which would lose it.
+  if (status.isError && !making) {
     return (
       <Section>
         <p role="status">{t('vault.statusFailure')}</p>
       </Section>
     );
   }
-  if (accountId === undefined || !status.isSuccess) {
+  if (accountId === undefined || status.data === undefined) {
     // An open vault comes back as the wide page; otherwise the next screen is a step.
     return (
       <Section wide={unlocked !== undefined}>
@@ -144,15 +145,15 @@ function Vault() {
       </Section>
     );
   }
-  if (status.data.recipient === null) return <SetUp accountId={accountId} onSecret={setSecret} />;
+  if (status.data.recipient === null) return <SetUp accountId={accountId} issue={issue} />;
   if (unlocked === undefined) {
     return <Locked accountId={accountId} resealDue={status.data.resealDue} />;
   }
   const { resealDue, rotationDue } = status.data;
   if (resealDue) {
-    return <NewSecret vault={unlocked} rotationDue={rotationDue} onSecret={setSecret} />;
+    return <NewSecret vault={unlocked} rotationDue={rotationDue} issue={issue} />;
   }
-  return <Opened vault={unlocked} rotationDue={rotationDue} onSecret={setSecret} />;
+  return <Opened vault={unlocked} rotationDue={rotationDue} issue={issue} />;
 }
 
 function Section({
@@ -188,15 +189,9 @@ function StepStatus({ waiting, failure }: { waiting: boolean; failure: VaultFail
   );
 }
 
-function SetUp({
-  accountId,
-  onSecret,
-}: {
-  readonly accountId: string;
-  readonly onSecret: (secret: string) => void;
-}) {
+function SetUp({ accountId, issue }: { readonly accountId: string; readonly issue: IssueSecret }) {
   const { t } = useTranslation();
-  const { waiting, failure, runForSecret } = useSecretStep(onSecret);
+  const { waiting, failure, run } = useStep();
   return (
     <Section>
       <p>{t('vault.setUpLead')}</p>
@@ -204,7 +199,7 @@ function SetUp({
         disabled={waiting}
         aria-busy={waiting}
         onClick={() => {
-          runForSecret(() => setUpVault(vaultDevice, accountId));
+          run(() => issue(() => setUpVault(vaultDevice, accountId)));
         }}
       >
         {t('vault.setUp')}
@@ -277,7 +272,7 @@ function EnterSecret({ needed }: { readonly needed: SecretNeeded }) {
 interface VaultStepProps {
   readonly vault: UnlockedVault;
   readonly rotationDue: boolean;
-  readonly onSecret: (secret: string) => void;
+  readonly issue: IssueSecret;
 }
 
 /**
@@ -285,11 +280,11 @@ interface VaultStepProps {
  * secret sealed in before it is shown (spec 0003, R6). After a recovery, a rotation does that too
  * and is offered first (ADR-0018).
  */
-function NewSecret({ vault, rotationDue, onSecret }: VaultStepProps) {
+function NewSecret({ vault, rotationDue, issue }: VaultStepProps) {
   const { t } = useTranslation();
-  const { waiting, failure, runForSecret } = useSecretStep(onSecret);
+  const { waiting, failure, run } = useStep();
   const reseal = () => {
-    runForSecret(() => replaceVaultSecret(vaultDevice, vault));
+    run(() => issue(() => replaceVaultSecret(vaultDevice, vault)));
   };
   return (
     <Section>
@@ -300,7 +295,7 @@ function NewSecret({ vault, rotationDue, onSecret }: VaultStepProps) {
             disabled={waiting}
             aria-busy={waiting}
             onClick={() => {
-              runForSecret(() => rotateVault(vaultDevice, vault));
+              run(() => issue(() => rotateVault(vaultDevice, vault)));
             }}
           >
             {t('vault.rotate')}
@@ -354,9 +349,9 @@ function Opened(props: VaultStepProps) {
   );
 }
 
-function Rotate({ vault, rotationDue, onSecret }: VaultStepProps) {
+function Rotate({ vault, rotationDue, issue }: VaultStepProps) {
   const { t } = useTranslation();
-  const { waiting, failure, runForSecret } = useSecretStep(onSecret);
+  const { waiting, failure, run } = useStep();
   return (
     <div className="flex flex-col items-start gap-3">
       {rotationDue && <p className="text-warn-ink">{t('vault.rotationDue')}</p>}
@@ -366,7 +361,7 @@ function Rotate({ vault, rotationDue, onSecret }: VaultStepProps) {
         aria-busy={waiting}
         onClick={() => {
           // The kit comes first: the new secret is already the only one sealed in.
-          runForSecret(() => rotateVault(vaultDevice, vault));
+          run(() => issue(() => rotateVault(vaultDevice, vault)));
         }}
       >
         {t('vault.rotate')}
