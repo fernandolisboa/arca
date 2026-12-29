@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { newCredential, virtualAuthenticator, withoutAutofill } from './passkeys.js';
 import { seedAccount } from './postgres/accounts.js';
 import { reportViolations } from './problems.js';
@@ -17,12 +17,18 @@ export async function signedIn(page: Page) {
   return userId;
 }
 
+/** A person's button: its name is its visible words, which start with the person's. */
+export function personButton(scope: Page | Locator, name: string) {
+  const start = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return scope.getByRole('button', { name: new RegExp(`^${start}( |$)`) });
+}
+
 /** Opens a person in the family area and answers the panel that shows them. */
 export async function person(page: Page, name: string) {
   // On a phone the panel covers the people; going back shows them again.
   const back = page.getByRole('button', { name: 'Voltar para a família' });
   if (await back.isVisible()) await back.click();
-  await page.getByRole('button', { name, exact: true }).click();
+  await personButton(page, name).click();
   return panel(page, name);
 }
 

@@ -70,7 +70,7 @@ function Family() {
     );
   }
   if (session.data === undefined)
-    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="third" />;
+    return <PageLoading title={t('family.title')} lead={t('family.lead')} />;
   if (!session.data.confirmed) {
     return (
       <Page narrow title={t('family.title')}>
@@ -93,7 +93,7 @@ function Family() {
     );
   }
   if (!familyCase.isSuccess)
-    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="third" />;
+    return <PageLoading title={t('family.title')} lead={t('family.lead')} />;
   const view = familyCase.data.case;
   return (
     <Page
@@ -330,19 +330,7 @@ function FamilyCase({
     // One column holds the whole case, so on a phone the tabs stay at its foot from the first screen.
     <div className="flex flex-col gap-5">
       <FamilyNews view={view} accountId={accountId} />
-      <div className="grid gap-5 lg:grid-cols-12">
-        <FamilySummary
-          view={view}
-          invitesWaiting={invites.waiting}
-          adding={adding}
-          onAdd={() => {
-            setSection('people');
-            setSelected(undefined);
-            setAdding(true);
-          }}
-        />
-        <NextStep view={view} />
-      </div>
+      <NextStep view={view} />
       <Tabs
         label={t('family.sections.label')}
         idBase={sectionsId}
@@ -372,19 +360,39 @@ function FamilyCase({
         className={panelClass}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-display text-lead">
-            {t('family.peopleCount', { count: view.people.length })}
-          </h3>
-          <LayoutToggle
-            label={t('family.layout.label')}
-            options={familyLayouts.map((option) => ({
-              value: option,
-              label: t(`family.layout.${option}`),
-              icon: option,
-            }))}
-            value={layout}
-            onChange={onLayoutChange}
-          />
+          <div>
+            <h3 className="font-display text-lead">
+              {t('family.peopleCount', { count: view.people.length })}
+            </h3>
+            <p className="text-small text-muted">
+              {t('family.planning', {
+                count: view.people.filter((person) => person.caseMember).length,
+              })}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <LayoutToggle
+              label={t('family.layout.label')}
+              options={familyLayouts.map((option) => ({
+                value: option,
+                label: t(`family.layout.${option}`),
+                icon: option,
+              }))}
+              value={layout}
+              onChange={onLayoutChange}
+            />
+            <Button
+              aria-expanded={adding}
+              data-family-entry={addingKey}
+              onClick={() => {
+                setSelected(undefined);
+                setAdding(true);
+              }}
+            >
+              <Icon name="addPerson" />
+              <span className="max-sm:sr-only">{t('family.add.title')}</span>
+            </Button>
+          </div>
         </div>
         <div className={`grid items-start gap-5 ${split ? 'lg:grid-cols-12' : ''}`}>
           <div className={`min-w-0 ${viewSpan} ${picked ? 'max-lg:hidden' : ''}`}>
@@ -489,86 +497,6 @@ const peopleSection: FamilySection = 'people';
 /** The panel's focus key while it shows the form to add a person. */
 const addingKey = 'adding';
 
-/** How many people the summary shows by name before it counts the rest. */
-const summaryFaces = 8;
-
-/** Who is in the case at a glance, and the way to add someone. */
-function FamilySummary({
-  view,
-  invitesWaiting,
-  adding,
-  onAdd,
-}: {
-  readonly view: CaseView;
-  readonly invitesWaiting: number;
-  readonly adding: boolean;
-  readonly onAdd: () => void;
-}) {
-  const { t } = useTranslation();
-  const titleId = useId();
-  const figures = [
-    { key: 'people', icon: 'family', tone: 'bg-warn-bg text-warn-ink', count: view.people.length },
-    {
-      key: 'members',
-      icon: 'plan',
-      tone: 'bg-ok-bg text-ok-ink',
-      count: view.people.filter((person) => person.caseMember).length,
-    },
-    {
-      key: 'invites',
-      icon: 'invite',
-      tone: invitesWaiting > 0 ? 'bg-warn-bg text-warn-ink' : 'bg-soft text-muted',
-      count: invitesWaiting,
-    },
-  ] as const;
-  return (
-    <section
-      aria-labelledby={titleId}
-      className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6 lg:col-span-8"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id={titleId} className="font-display text-lead">
-          {t('family.summary.label')}
-        </h3>
-        <Button aria-expanded={adding} data-family-entry={addingKey} onClick={onAdd}>
-          <Icon name="addPerson" />
-          <span className="max-sm:sr-only">{t('family.add.title')}</span>
-        </Button>
-      </div>
-      {/* The names are listed in Pessoas; here they are a glance, so screen readers skip them. */}
-      <ul aria-hidden="true" className="flex flex-wrap gap-2">
-        {view.people.slice(0, summaryFaces).map((person) => (
-          <li
-            key={person.id}
-            className="flex items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1"
-          >
-            <Avatar person={person} isMe={person.id === view.me} size="small" />
-            <span className="text-small">
-              {shortName(person.displayName, othersNames(view.people, person))}
-            </span>
-          </li>
-        ))}
-        {view.people.length > summaryFaces && (
-          <li className="flex items-center rounded-full bg-soft px-3 text-small text-muted">
-            +{view.people.length - summaryFaces}
-          </li>
-        )}
-      </ul>
-      <ul className="mt-auto flex flex-wrap gap-2">
-        {figures.map(({ key, icon, tone, count }) => (
-          <li
-            key={key}
-            className={`flex items-center gap-2 rounded-full px-3 py-1.5 text-small font-medium ${tone}`}
-          >
-            <Icon name={icon} size={16} />
-            {t(`family.summary.${key}`, { count })}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** The one thing to do next: the guided questions while someone kept has answers to give. */
 function NextStep({ view }: { readonly view: CaseView }) {
   const { t, i18n } = useTranslation();
@@ -583,38 +511,40 @@ function NextStep({ view }: { readonly view: CaseView }) {
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-3 rounded-card border border-warn-bg bg-warn-bg p-4 text-ink sm:p-6 lg:col-span-4"
+      className="flex flex-col gap-3 rounded-card border border-warn-bg bg-warn-bg p-4 text-ink sm:p-6"
     >
-      <h3 id={titleId} className="font-display text-lead">
-        {t('family.nextStep')}
-      </h3>
-      <p className="text-small text-muted">
-        {questions
-          ? kept.some((person) => person.id === view.me)
-            ? t('family.nextQuestionsMine', {
-                count: others.length,
-                names: listFormat.format(others),
-              })
-            : t('family.nextQuestionsOthers', { names: listFormat.format(others) })
-          : t('family.nextResults')}
-      </p>
-      {waiting !== undefined && (
-        <p className="text-small font-medium">
-          {t('family.nextSuggestions', {
-            count: kept.reduce((total, person) => total + person.proposalsWaiting, 0),
-          })}{' '}
-          <Link to="/family/questions" search={{ person: waiting.id }} className={textLinkClass}>
-            {t('family.reviewSuggestions')}
-          </Link>
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3 id={titleId} className="font-display text-lead">
+          {t('family.nextStep')}
+        </h3>
+        <p className="text-muted">
+          {questions
+            ? kept.some((person) => person.id === view.me)
+              ? t('family.nextQuestionsMine', {
+                  count: others.length,
+                  names: listFormat.format(others),
+                })
+              : t('family.nextQuestionsOthers', { names: listFormat.format(others) })
+            : t('family.nextResults')}
         </p>
-      )}
-      <Link
-        to={questions ? '/family/questions' : '/family/results'}
-        className={`${buttonClass()} mt-auto py-2 text-center`}
-      >
-        {t(questions ? 'family.questions' : 'results.open')}
-      </Link>
-      <div className="flex flex-wrap gap-x-4">
+        {waiting !== undefined && (
+          <p className="text-small font-medium">
+            {t('family.nextSuggestions', {
+              count: kept.reduce((total, person) => total + person.proposalsWaiting, 0),
+            })}{' '}
+            <Link to="/family/questions" search={{ person: waiting.id }} className={textLinkClass}>
+              {t('family.reviewSuggestions')}
+            </Link>
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <Link
+          to={questions ? '/family/questions' : '/family/results'}
+          className={`${buttonClass()} py-2 text-center max-sm:w-full`}
+        >
+          {t(questions ? 'family.questions' : 'results.open')}
+        </Link>
         <Link to="/family/intake" className={textLinkClass}>
           {t('intake.open')}
         </Link>
@@ -643,7 +573,6 @@ const entryClass =
   'text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 const avatarSizes = {
-  small: 'size-7 text-caption',
   medium: 'size-10 text-small',
   large: 'size-14 text-lead',
 } as const;
@@ -668,10 +597,10 @@ function Avatar({
   return (
     <span
       aria-hidden="true"
-      className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${tone} ${avatarSizes[size]}`}
-    >
-      {initials(person.displayName)}
-    </span>
+      // Drawn by CSS: as text they would be visible words missing from a button's name (axe).
+      data-initials={initials(person.displayName)}
+      className={`flex shrink-0 items-center justify-center rounded-full font-semibold before:content-[attr(data-initials)] ${tone} ${avatarSizes[size]}`}
+    />
   );
 }
 
@@ -685,12 +614,10 @@ function useStanding() {
 }
 
 function PersonName({
-  id,
   person,
   isMe,
   clamped = false,
 }: {
-  readonly id: string;
   readonly person: CasePerson;
   readonly isMe: boolean;
   /** Two lines at most, for tiles too small for a long name; the panel shows it whole. */
@@ -698,7 +625,7 @@ function PersonName({
 }) {
   const { t } = useTranslation();
   return (
-    <span id={id} className={`font-medium break-words ${clamped ? 'line-clamp-2' : ''}`}>
+    <span className={`font-medium break-words ${clamped ? 'line-clamp-2' : ''}`}>
       {isMe ? t('family.me', { name: person.displayName }) : person.displayName}
     </span>
   );
@@ -718,15 +645,9 @@ function PersonCard({
   readonly sharing: string;
 }) {
   const { t } = useTranslation();
-  const nameId = useId();
-  const relationsId = useId();
-  const chipsId = useId();
-  const sharingId = useId();
   return (
     <button
       type="button"
-      aria-labelledby={nameId}
-      aria-describedby={`${relations === '' ? '' : `${relationsId} `}${chipsId} ${sharingId}`}
       aria-current={current}
       data-family-entry={person.id}
       onClick={onSelect}
@@ -735,15 +656,11 @@ function PersonCard({
       <span className="flex items-center gap-3">
         <Avatar person={person} isMe={isMe} />
         <span className="flex min-w-0 flex-col">
-          <PersonName id={nameId} person={person} isMe={isMe} />
-          {relations !== '' && (
-            <span id={relationsId} className="text-small text-muted">
-              {relations}
-            </span>
-          )}
+          <PersonName person={person} isMe={isMe} />
+          {relations !== '' && <span className="text-small text-muted">{relations}</span>}
         </span>
       </span>
-      <span id={chipsId} className="flex flex-wrap gap-1.5">
+      <span className="flex flex-wrap gap-1.5">
         <StatusChip
           tone={person.caseMember ? 'ok' : 'unknown'}
           label={t(person.caseMember ? 'family.member' : 'family.relative')}
@@ -754,9 +671,7 @@ function PersonCard({
         />
         {admin && <StatusChip tone="ok" label={t('family.admin.badge')} />}
       </span>
-      <span id={sharingId} className="border-t border-line pt-2 text-small text-muted">
-        {sharing}
-      </span>
+      <span className="border-t border-line pt-2 text-small text-muted">{sharing}</span>
     </button>
   );
 }
@@ -764,13 +679,9 @@ function PersonCard({
 function PersonRow({ person, isMe, current, onSelect }: EntryProps) {
   const { t } = useTranslation();
   const standing = useStanding();
-  const nameId = useId();
-  const detailsId = useId();
   return (
     <button
       type="button"
-      aria-labelledby={nameId}
-      aria-describedby={detailsId}
       aria-current={current}
       data-family-entry={person.id}
       onClick={onSelect}
@@ -778,8 +689,8 @@ function PersonRow({ person, isMe, current, onSelect }: EntryProps) {
     >
       <Avatar person={person} isMe={isMe} />
       <span className="flex min-w-0 flex-1 flex-col">
-        <PersonName id={nameId} person={person} isMe={isMe} />
-        <span id={detailsId} className="text-small text-muted">
+        <PersonName person={person} isMe={isMe} />
+        <span className="text-small text-muted">
           {t(person.caseMember ? 'family.member' : 'family.relative')} · {standing(person, isMe)}
         </span>
       </span>
@@ -790,13 +701,9 @@ function PersonRow({ person, isMe, current, onSelect }: EntryProps) {
 
 function PersonTile({ person, isMe, current, onSelect }: EntryProps) {
   const standing = useStanding();
-  const nameId = useId();
-  const detailsId = useId();
   return (
     <button
       type="button"
-      aria-labelledby={nameId}
-      aria-describedby={detailsId}
       aria-current={current}
       data-family-entry={person.id}
       onClick={onSelect}
@@ -804,10 +711,8 @@ function PersonTile({ person, isMe, current, onSelect }: EntryProps) {
     >
       <Avatar person={person} isMe={isMe} />
       <span className="flex min-w-0 flex-col">
-        <PersonName id={nameId} person={person} isMe={isMe} clamped />
-        <span id={detailsId} className="text-caption text-muted">
-          {standing(person, isMe)}
-        </span>
+        <PersonName person={person} isMe={isMe} clamped />
+        <span className="text-caption text-muted">{standing(person, isMe)}</span>
       </span>
     </button>
   );

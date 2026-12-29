@@ -1,4 +1,16 @@
 import { markPaths, markViewBox } from '../mark.js';
+import { NightSky } from './night-sky.js';
+
+const stars = [
+  [56, 48],
+  [150, 122],
+  [212, 34],
+  [268, 92],
+  [372, 70],
+  [396, 178],
+  [512, 56],
+  [590, 112],
+] as const;
 
 const width = 640;
 const height = 370;
@@ -36,7 +48,7 @@ const roundStroke = 'fill-none [stroke-linecap:round] [stroke-linejoin:round]';
  * The Diário de bordo home's scene (spec 0006, Illustrations). Each idle loop ends where it
  * starts, so with motion off the picture is complete and still.
  */
-export function SeaScene() {
+export function SeaScene({ night = false }: { readonly night?: boolean }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -47,9 +59,15 @@ export function SeaScene() {
       data-scene="sea"
       className="block size-full"
     >
-      <rect width={width} height={height} className="fill-il-sky" />
-      <circle cx="450" cy="120" r="38" className="fill-il-light" />
-      <g className="animate-drift fill-il-paper [animation-duration:26s]">
+      <rect width={width} height={height} className={night ? 'fill-band' : 'fill-il-sky'} />
+      {night ? (
+        <NightSky x={450} y={120} stars={stars} />
+      ) : (
+        <circle cx="450" cy="120" r="38" className="fill-il-light" />
+      )}
+      <g
+        className={`animate-drift fill-il-paper [animation-duration:26s] ${night ? 'opacity-20' : ''}`}
+      >
         <Cloud x={90} y={70} />
         <Cloud x={300} y={40} scale={0.8} />
         <Cloud x={520} y={150} scale={0.7} />
