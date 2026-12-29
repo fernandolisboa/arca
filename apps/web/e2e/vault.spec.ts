@@ -110,6 +110,8 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
   await expect(question).toBeHidden();
   await expect(secret).toBeVisible();
 
+  // Pressing Back while "Sair" is asking does not turn it into only leaving the page.
+
   // The secret leaves the screen with the account, not when the API confirms there is no session.
   const answerSession = Promise.withResolvers<undefined>();
   await page.route('**/v1/session', async (route) => {
@@ -117,6 +119,10 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
     await route.fallback();
   });
   await leave.click();
+  await page.evaluate(() => {
+    history.back();
+  });
+  await expect(page).not.toHaveURL(/\/vault$/);
   await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
   await expect(secret).toHaveCount(0);
   answerSession.resolve(undefined);
@@ -176,7 +182,7 @@ test('asks before leaving the page over a vault secret not saved yet', async ({ 
   await expect(question).toBeHidden();
   // Only the page was left, not the account, and nothing asks any more.
   await openVaultPage(page);
-  await expect(opened(page).or(page.getByRole('button', { name: 'Abrir o cofre' }))).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir o cofre' })).toBeVisible();
   expect(problems).toEqual([]);
 });
 
@@ -777,6 +783,47 @@ test('shows a secret the server stored when the answer to a set-up or a re-seal 
   await page.getByRole('button', { name: 'Abrir com o segredo' }).click();
   await expect(opened(page)).toBeVisible(scrypt);
   expect(withoutCutConnections(problems)).toEqual([]);
+});
+
+test('waits out a lost connection after a re-sent set-up was refused, on a device whose storage hangs', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential);
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await openVaultPage(page);
+  const create = page.getByRole('button', { name: 'Criar meu cofre' });
+  await expect(create).toBeVisible();
+  await page.evaluate(() => {
+    IDBFactory.prototype.open = () => new EventTarget() as IDBOpenDBRequest;
+  });
+
+  // The browser re-sends a request whose connection died, so the refusal is for a stored vault.
+  let connected = true;
+  await page.route(
+    (url) => url.pathname === '/v1/vault',
+    async (route) => {
+      if (route.request().method() === 'GET') {
+        return connected ? route.fallback() : route.abort('connectionreset');
+      }
+      await route.fetch();
+      const refused = await route.fetch();
+      expect(refused.status()).toBe(409);
+      connected = false;
+      return route.fulfill({ response: refused });
+    },
+  );
+  await create.click();
+  await expect(page.getByText(/^A conexão caiu enquanto o cofre era salvo\./)).toBeVisible(scrypt);
+  await expectAccessible(page);
+  connected = true;
+  await keepSecret(page);
+  // The refusal, and the hung storage reported to a tunnel this server does not have.
+  expect(
+    withoutCutConnections(problems).filter((problem) => !/status of (409|404)/.test(problem)),
+  ).toEqual([]);
 });
 
 test('without PRF, the recovery secret opens the vault and the device keeps it wrapped', async ({

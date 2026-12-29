@@ -2653,6 +2653,9 @@ export const ptBR = {
     unlockLead: 'O cofre está fechado. Para abrir, confirme com a sua chave de acesso.',
     unlock: 'Abrir o cofre',
     waiting: 'Confirme no seu dispositivo para continuar.',
+    /** A new secret was sent and no answer came back, so nobody knows yet if it was stored. */
+    unanswered:
+      'A conexão caiu enquanto o cofre era salvo. Deixe esta tela aberta: quando a conexão voltar, o Arca confere se deu certo e mostra aqui o segredo de recuperação.',
     secretLead:
       'Neste dispositivo, a sua chave de acesso ainda não abre o cofre. Digite o segredo de recuperação do cofre, o que está no seu kit de recuperação. Você só precisa fazer isso uma vez aqui.',
     secretSubmit: 'Abrir com o segredo',

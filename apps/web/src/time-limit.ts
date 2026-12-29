@@ -13,5 +13,5 @@ export async function within<T>(milliseconds: number, work: Promise<T>): Promise
   }
 }
 
-/** How long a sign-out on a shared computer waits for a stalled store, push service or network. */
+/** How long a sign-out on a shared computer, or a new vault secret, waits for a stalled store, push service or network. */
 export const signOutWaitMs = 3_000;

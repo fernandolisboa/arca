@@ -55,8 +55,13 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
     disabled: !held,
     withResolver: true,
   });
+  /** The open question answers "Sair", which wins over a page change asked for meanwhile. */
+  const signOutAskedRef = useRef(false);
+  const ask = () => {
+    if (questionRef.current?.open === false) questionRef.current.showModal();
+  };
   useEffect(() => {
-    if (blocked.status === 'blocked') questionRef.current?.showModal();
+    if (blocked.status === 'blocked') ask();
   }, [blocked.status]);
   // The question is about the secret and the account on screen, never what follows them.
   useEffect(() => {
@@ -84,8 +89,12 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
         busy,
         failed,
         leave: (then = 'home') => {
-          if (held) questionRef.current?.showModal();
-          else void leave(then);
+          if (!held) {
+            void leave(then);
+            return;
+          }
+          signOutAskedRef.current = true;
+          ask();
         },
       }}
     >
@@ -94,7 +103,10 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
         dialogRef={questionRef}
         name={{ labelledBy: questionId }}
         className="sm:w-[min(28rem,calc(100vw-2rem))]"
-        onClose={() => blocked.reset?.()}
+        onClose={() => {
+          signOutAskedRef.current = false;
+          blocked.reset?.();
+        }}
       >
         <div className="flex flex-col gap-4 overflow-y-auto p-5">
           <h2 id={questionId} className="font-display text-lead">
@@ -109,8 +121,8 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
             className={buttonClass('quiet')}
             onClick={() => {
               // Going on first: closing the question answers "stay" to a page change still waiting.
-              if (blocked.status === 'blocked') blocked.proceed();
-              else void leave('home');
+              if (signOutAskedRef.current) void leave('home');
+              else blocked.proceed?.();
               questionRef.current?.close();
             }}
           >

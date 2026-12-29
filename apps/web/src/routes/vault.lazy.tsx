@@ -1,10 +1,10 @@
-import type { ApiError } from '@arca/api-contract/client';
+import type { ApiError, VaultStatusResponse } from '@arca/api-contract/client';
 import { EnvelopeNotOpenedError, EnvelopeNotSealedError } from '@arca/platform';
 import { Button, buttonClass } from '@arca/ui';
 import { WrongRecoverySecret } from '@arca/vault';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyFileRoute } from '@tanstack/react-router';
-import { useState, type ReactNode, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { vaultStatusQuery } from '../api.js';
 import { DocumentsSection, OpenRetained } from '../documents-section.js';
@@ -23,6 +23,7 @@ import {
   unlockVault,
   WrongVaultIdentity,
   type SecretNeeded,
+  type SecretScreen,
 } from '../vault.js';
 import {
   lockVault,
@@ -83,7 +84,7 @@ function useStep() {
 }
 
 /** Runs a step that ends with a new vault recovery secret, then shows the secret. */
-type IssueSecret = (step: () => Promise<string>) => Promise<void>;
+type IssueSecret = (step: (screen: SecretScreen) => Promise<string>) => Promise<void>;
 
 /**
  * The vault (spec 0005, R2): set up on first use, opened with a passkey or, where the passkey
@@ -96,18 +97,30 @@ function Vault() {
   const status = useQuery({ ...vaultStatusQuery, enabled: session.data !== undefined });
   const unlocked = useUnlockedVault(accountId);
   const queryClient = useQueryClient();
-  const [making, setMaking] = useState(false);
+  /** While a secret is being made: the status its step started from, which stays on screen. */
+  const [making, setMaking] = useState<{ status: VaultStatusResponse; unanswered: boolean }>();
   const [secret, setSecret] = useState<string>();
-  useHoldLeaving(making || secret !== undefined);
+  useHoldLeaving(making !== undefined || secret !== undefined);
+  const leavingRef = useRef<AbortController>(undefined);
+  useEffect(() => () => leavingRef.current?.abort(), []);
   const issue: IssueSecret = async (step) => {
-    setMaking(true);
+    if (status.data === undefined) return;
+    const started = { status: status.data, unanswered: false };
+    leavingRef.current = new AbortController();
+    setMaking(started);
     try {
-      setSecret(await step());
+      const onUnanswered = () => {
+        setMaking({ ...started, unanswered: true });
+      };
+      setSecret(await step({ signal: leavingRef.current.signal, onUnanswered }));
     } finally {
-      setMaking(false);
+      setMaking(undefined);
     }
     await queryClient.invalidateQueries({ queryKey: vaultStatusQuery.queryKey });
   };
+
+  const current = making?.status ?? status.data;
+  const closedMeanwhile = current?.recipient != null && unlocked === undefined;
 
   if (session.problem !== undefined) {
     return (
@@ -129,15 +142,23 @@ function Vault() {
       </Section>
     );
   }
-  // A secret still being made keeps its step: this message suggests a reload, which would lose it.
-  if (status.isError && !making) {
+  if (making !== undefined && (making.unanswered || closedMeanwhile)) {
+    return (
+      <Section>
+        <p role="status">{t('vault.unanswered')}</p>
+      </Section>
+    );
+  }
+  // A secret being made keeps its step, whatever the status says: this message suggests a reload,
+  // which would lose the secret, and another step could start a second one.
+  if (status.isError && making === undefined) {
     return (
       <Section>
         <p role="status">{t('vault.statusFailure')}</p>
       </Section>
     );
   }
-  if (accountId === undefined || status.data === undefined) {
+  if (accountId === undefined || current === undefined) {
     // An open vault comes back as the wide page; otherwise the next screen is a step.
     return (
       <Section wide={unlocked !== undefined}>
@@ -145,11 +166,11 @@ function Vault() {
       </Section>
     );
   }
-  if (status.data.recipient === null) return <SetUp accountId={accountId} issue={issue} />;
+  if (current.recipient === null) return <SetUp accountId={accountId} issue={issue} />;
   if (unlocked === undefined) {
-    return <Locked accountId={accountId} resealDue={status.data.resealDue} />;
+    return <Locked accountId={accountId} resealDue={current.resealDue} />;
   }
-  const { resealDue, rotationDue } = status.data;
+  const { resealDue, rotationDue } = current;
   if (resealDue) {
     return <NewSecret vault={unlocked} rotationDue={rotationDue} issue={issue} />;
   }
@@ -199,7 +220,7 @@ function SetUp({ accountId, issue }: { readonly accountId: string; readonly issu
         disabled={waiting}
         aria-busy={waiting}
         onClick={() => {
-          run(() => issue(() => setUpVault(vaultDevice, accountId)));
+          run(() => issue((screen) => setUpVault(vaultDevice, accountId, screen)));
         }}
       >
         {t('vault.setUp')}
@@ -284,7 +305,7 @@ function NewSecret({ vault, rotationDue, issue }: VaultStepProps) {
   const { t } = useTranslation();
   const { waiting, failure, run } = useStep();
   const reseal = () => {
-    run(() => issue(() => replaceVaultSecret(vaultDevice, vault)));
+    run(() => issue((screen) => replaceVaultSecret(vaultDevice, vault, screen)));
   };
   return (
     <Section>
@@ -295,7 +316,7 @@ function NewSecret({ vault, rotationDue, issue }: VaultStepProps) {
             disabled={waiting}
             aria-busy={waiting}
             onClick={() => {
-              run(() => issue(() => rotateVault(vaultDevice, vault)));
+              run(() => issue((screen) => rotateVault(vaultDevice, vault, screen)));
             }}
           >
             {t('vault.rotate')}
@@ -361,7 +382,7 @@ function Rotate({ vault, rotationDue, issue }: VaultStepProps) {
         aria-busy={waiting}
         onClick={() => {
           // The kit comes first: the new secret is already the only one sealed in.
-          run(() => issue(() => rotateVault(vaultDevice, vault)));
+          run(() => issue((screen) => rotateVault(vaultDevice, vault, screen)));
         }}
       >
         {t('vault.rotate')}
