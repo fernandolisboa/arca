@@ -93,7 +93,7 @@ function ReportsBoard({
   const mineId = useId();
   const sharedId = useId();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-8">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <div className="flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
         <section aria-labelledby={mineId} className="flex flex-col gap-4">
           <h3 id={mineId} className="font-display text-lead">
@@ -181,7 +181,10 @@ function EmptyReports({ words }: { readonly words: KnowledgeWords }) {
   );
 }
 
-/** The reports as a table on a wide screen and as cards on a phone. */
+/**
+ * The reports as a table where its column is wide enough, and as cards where it is not, such as on
+ * a phone or beside the panel of a small desktop.
+ */
 function ReportList({
   reports,
   words,
@@ -196,31 +199,52 @@ function ReportList({
 }) {
   const { t } = words;
   const dates = useDateFormat();
-  const writtenAt = (report: FamilyReportListed) => dates.format(new Date(report.writtenAt));
-  return (
+  const meta = (report: FamilyReportListed) => (
     <>
-      <div className={`${cardClass} hidden overflow-x-auto md:block`}>
+      <p className="text-small text-muted">
+        {t('reports.byYouOn', { date: dates.format(new Date(report.writtenAt)) })} ·{' '}
+        {t('reports.style', { style: report.style })}
+      </p>
+      <p className="text-small text-muted">
+        <ReportReaders readers={report.sharedWith} words={words} />
+      </p>
+    </>
+  );
+  const open = (report: FamilyReportListed) => (
+    <Link
+      to="/report"
+      search={{ id: report.reportId }}
+      className={`${textLinkClass} font-medium break-words`}
+    >
+      {report.title}
+    </Link>
+  );
+  const state = (report: FamilyReportListed) => (
+    <div className="flex min-w-44 flex-col items-start gap-2 [&_button]:whitespace-nowrap">
+      <Freshness report={report} words={words} />
+      {report.outOfDate && !writing && (
+        <RewriteReport style={report.style} words={words} onStarted={onStarted} />
+      )}
+    </div>
+  );
+  const actions = (report: FamilyReportListed) => (
+    <div className="flex items-center gap-3">
+      <ShareReport reportId={report.reportId} title={report.title} words={words} />
+      <DeleteReport report={report} words={words} />
+    </div>
+  );
+  return (
+    <div className="@container">
+      <div className={`${cardClass} hidden @xl:block`}>
         <table className="w-full border-collapse text-small">
           <caption className="sr-only">{t('reports.listCaption')}</caption>
           <thead>
             <tr className="text-left text-muted">
-              <th scope="col" className="p-3 font-medium">
+              <th scope="col" className="w-full p-3 font-medium">
                 {t('reports.column.title')}
               </th>
               <th scope="col" className="p-3 font-medium">
-                {t('reports.column.author')}
-              </th>
-              <th scope="col" className="p-3 font-medium">
-                {t('reports.column.date')}
-              </th>
-              <th scope="col" className="p-3 font-medium">
-                {t('reports.column.style')}
-              </th>
-              <th scope="col" className="p-3 font-medium">
                 {t('reports.column.state')}
-              </th>
-              <th scope="col" className="p-3 font-medium">
-                {t('reports.readers')}
               </th>
               <th scope="col" className="p-3">
                 <span className="sr-only">{t('reports.column.actions')}</span>
@@ -231,67 +255,29 @@ function ReportList({
             {reports.map((report) => (
               <tr key={report.reportId} className="border-t border-line align-top">
                 <td className="p-3">
-                  <Link
-                    to="/report"
-                    search={{ id: report.reportId }}
-                    className={`${textLinkClass} font-medium`}
-                  >
-                    {report.title}
-                  </Link>
+                  {open(report)}
+                  {meta(report)}
                 </td>
-                <td className="p-3">{t('reports.you')}</td>
-                <td className="p-3 whitespace-nowrap">{writtenAt(report)}</td>
-                <td className="p-3">{t('reports.style', { style: report.style })}</td>
+                <td className="p-3">{state(report)}</td>
                 <td className="p-3">
-                  <Freshness report={report} words={words} />
-                </td>
-                <td className="p-3">
-                  <ReportReaders readers={report.sharedWith} words={words} />
-                </td>
-                <td className="p-3">
-                  <div className="flex flex-wrap items-start justify-end gap-3">
-                    {report.outOfDate && !writing && (
-                      <RewriteReport style={report.style} words={words} onStarted={onStarted} />
-                    )}
-                    <ShareReport reportId={report.reportId} title={report.title} words={words} />
-                    <DeleteReport report={report} words={words} />
-                  </div>
+                  <div className="flex justify-end">{actions(report)}</div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <ul className="flex flex-col gap-3 md:hidden">
+      <ul className="flex flex-col gap-3 @xl:hidden">
         {reports.map((report) => (
           <li key={report.reportId} className={`${cardClass} flex flex-col gap-2 p-4`}>
-            <Link
-              to="/report"
-              search={{ id: report.reportId }}
-              className={`${textLinkClass} font-medium`}
-            >
-              {report.title}
-            </Link>
-            <p className="text-small text-muted">
-              {t('reports.byYouOn', { date: writtenAt(report) })}
-            </p>
-            <p className="text-small text-muted">
-              <ReportReaders readers={report.sharedWith} words={words} />
-            </p>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Freshness report={report} words={words} />
-              <div className="flex flex-wrap items-center gap-3">
-                <ShareReport reportId={report.reportId} title={report.title} words={words} />
-                <DeleteReport report={report} words={words} />
-              </div>
-            </div>
-            {report.outOfDate && !writing && (
-              <RewriteReport style={report.style} words={words} onStarted={onStarted} />
-            )}
+            {open(report)}
+            {meta(report)}
+            {state(report)}
+            {actions(report)}
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -316,8 +302,8 @@ function SharedList({
     </Link>
   );
   return (
-    <>
-      <div className={`${cardClass} hidden overflow-x-auto md:block`}>
+    <div className="@container">
+      <div className={`${cardClass} hidden overflow-x-auto @xl:block`}>
         <table className="w-full border-collapse text-small">
           <caption className="sr-only">{t('reports.sharedCaption')}</caption>
           <thead>
@@ -348,7 +334,7 @@ function SharedList({
           </tbody>
         </table>
       </div>
-      <ul className="flex flex-col gap-3 md:hidden">
+      <ul className="flex flex-col gap-3 @xl:hidden">
         {reports.map((report) => (
           <li key={report.reportId} className={`${cardClass} flex flex-col gap-2 p-4`}>
             {open(report)}
@@ -358,7 +344,7 @@ function SharedList({
           </li>
         ))}
       </ul>
-    </>
+    </div>
   );
 }
 
@@ -418,7 +404,7 @@ function DeleteReport({
     <div
       role="group"
       aria-label={t('reports.deleteConfirm')}
-      className="flex flex-col items-end gap-2"
+      className="flex max-w-56 flex-col items-end gap-2"
     >
       <p className="text-small">{t('reports.deleteConfirm')}</p>
       <div className="flex flex-wrap justify-end gap-2">

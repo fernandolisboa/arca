@@ -82,7 +82,7 @@ function ReadReport({
           </>
         }
         notices={
-          <p role="status" className="rounded-card bg-soft p-3 text-small">
+          <p role="status" className="rounded-card bg-soft p-3 text-small text-ink">
             {t('reports.reader.notice', {
               author: report.author,
               date: dates.format(new Date(report.writtenAt)),

@@ -6,7 +6,13 @@ import { ProgressBar } from '../src/patterns/progress-bar.js';
 import { RankingRow } from '../src/patterns/ranking-row.js';
 import { ScaleChoice } from '../src/patterns/scale-choice.js';
 import { SectionIndex } from '../src/patterns/section-index.js';
-import { formatCalendarDate, SourceChip, SourceLine } from '../src/patterns/source-line.js';
+import {
+  formatCalendarDate,
+  groupSources,
+  SourceChip,
+  SourceGroups,
+  SourceLine,
+} from '../src/patterns/source-line.js';
 import { StarRating } from '../src/patterns/star-rating.js';
 import { StatusChip } from '../src/patterns/status-chip.js';
 import { nextTabIndex, tabPanelProps, Tabs } from '../src/patterns/tabs.js';
@@ -392,5 +398,69 @@ describe('Tabs', () => {
     ['Enter', 1, undefined],
   ])('moves %s from tab %i to %s', (key, from, to) => {
     expect(nextTabIndex(key, from, 3)).toBe(to);
+  });
+});
+
+describe('SourceGroups', () => {
+  const page = (url: string, verifiedAt: string, title: string) => ({ url, verifiedAt, title });
+  const sources = [
+    page('https://gov.example/visa', '2026-11-20', 'Art. 1'),
+    page('https://gov.example/visa', '2026-11-20', 'Art. 2'),
+    page('https://gov.example/visa', '2026-11-25', 'Art. 1'),
+    page('https://gov.example/fees', '2026-11-20', 'Fees'),
+    page('https://other.example/law', '2026-11-20', 'Law'),
+    page('http://insecure.example/law', '2026-11-20', 'Insecure'),
+  ];
+  const insecure = [page('http://insecure.example', '2026-11-20', 'x')];
+  const words = {
+    locale: 'pt-BR',
+    label: 'Fontes',
+    message: 'conferida em {date}',
+    pageLabel: (n: number) => `página ${String(n)}`,
+  };
+  const html = renderToStaticMarkup(<SourceGroups sources={sources} {...words} />);
+
+  it('keeps every distinct address of a host, with all its titles and dates', () => {
+    expect(
+      groupSources(sources).map(({ host, runs }) => [
+        host,
+        runs.map(({ dates, pages }) => [dates, pages.map(({ url, titles }) => [url, titles])]),
+      ]),
+    ).toEqual([
+      [
+        'gov.example',
+        [
+          [['2026-11-20', '2026-11-25'], [['https://gov.example/visa', ['Art. 1', 'Art. 2']]]],
+          [['2026-11-20'], [['https://gov.example/fees', ['Fees']]]],
+        ],
+      ],
+      ['other.example', [[['2026-11-20'], [['https://other.example/law', ['Law']]]]]],
+    ]);
+  });
+
+  it('numbers the pages of a host that has several and names a lone page by its host', () => {
+    expect(html).toMatch(/^<ul aria-label="Fontes"/);
+    expect(tabStops(html)).toEqual(['a', 'a', 'a']);
+    expect(html).toContain(
+      '>página 1<span class="sr-only">, gov.example</span><span class="sr-only">, Art. 1; Art. 2</span>',
+    );
+    expect(html).toContain('>página 2<');
+    expect(html).toContain('>other.example<span class="sr-only">, Law</span>');
+    expect(html).not.toContain('insecure.example');
+  });
+
+  it('stacks a host’s pages read on different days, each group with its own date', () => {
+    expect(html).toContain('<li class="flex min-w-0 gap-x-2 gap-y-1 flex-col items-start">');
+    expect(html).toContain('<li class="flex min-w-0 gap-x-2 gap-y-1 flex-wrap items-center">');
+  });
+
+  it('writes each verification date as a calendar date', () => {
+    expect(html).toContain(
+      'conferida em <time dateTime="2026-11-20">20/11/2026</time> e <time dateTime="2026-11-25">25/11/2026</time>',
+    );
+  });
+
+  it('renders nothing without an https source', () => {
+    expect(renderToStaticMarkup(<SourceGroups sources={insecure} {...words} />)).toBe('');
   });
 });

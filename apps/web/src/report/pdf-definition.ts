@@ -11,6 +11,7 @@ import {
   concernsOn,
   eligibleMoves,
   checklistTitle,
+  durationText,
   flaggedRoutes,
   moveOutline,
   moveRules,
@@ -230,14 +231,7 @@ function moveBlock(move: ReportMove, document: ReportDocument, words: DocumentWo
             words,
           ),
           ...result.durations.map((duration) =>
-            figure(
-              duration.title,
-              t('reports.durationRange', {
-                min: words.duration(duration.min),
-                max: words.duration(duration.max),
-              }),
-              words,
-            ),
+            figure(duration.title, durationText(duration, words), words),
           ),
         ],
         columnGap: 12,
