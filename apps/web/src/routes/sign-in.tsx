@@ -10,7 +10,10 @@ import { textLinkClass } from '../forms/text-link.js';
 import { passkeys } from '../platform.js';
 import { failureOf, signInWithPasskey, type SignInFailure } from '../sign-in.js';
 
-export const Route = createFileRoute('/sign-in')({ component: SignIn });
+export const Route = createFileRoute('/sign-in')({
+  component: SignIn,
+  staticData: { title: 'signIn.title' },
+});
 
 interface Support {
   readonly available: boolean;

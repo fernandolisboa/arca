@@ -24,7 +24,10 @@ import { useLinkToken } from '../use-link-token.js';
 import { forgetVault } from '../vault-guard.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
-export const Route = createFileRoute('/recover')({ component: Recover });
+export const Route = createFileRoute('/recover')({
+  component: Recover,
+  staticData: { title: 'recover.request.title' },
+});
 
 /**
  * Account recovery (spec 0003, R6): without a link token, the person asks for the link; with

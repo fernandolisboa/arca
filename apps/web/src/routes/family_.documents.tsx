@@ -20,18 +20,20 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { type ReactNode, createContext, use, useId, useMemo, useState } from 'react';
-import { caseQuery, routeDocumentsKey, routeDocumentsQuery, sessionQuery } from '../api.js';
+import { caseQuery, routeDocumentsKey, routeDocumentsQuery } from '../api.js';
 import { markFailure, setChecklistMark } from '../checklist-marks.js';
 import { CountryFlag, FlagLead } from '../country-flag.js';
 import { type OpenedDocument, documentsQuery } from '../documents.js';
 import { SelectField } from '../forms/select-field.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { passkeys } from '../platform.js';
 import { Sources } from '../results/route-detail.js';
 import { useMediaQuery } from '../use-media-query.js';
 import { type UnlockedVault, useUnlockedVault } from '../vault-session.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
 export function documentsSearch(search: Record<string, unknown>): {
   route?: string;
@@ -47,13 +49,14 @@ export function documentsSearch(search: Record<string, unknown>): {
 export const Route = createFileRoute('/family_/documents')({
   validateSearch: documentsSearch,
   component: Documents,
+  staticData: { title: 'shell.pages.documents' },
 });
 
 function Documents() {
   const words = useKnowledgeWords();
   const { t } = words;
   const { route = '', person = '' } = Route.useSearch();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const checklist = useQuery({
@@ -66,17 +69,10 @@ function Documents() {
       {t('checklist.back')}
     </Link>
   );
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('checklist.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('checklist.signIn')} />;
   }
-  if (!session.isSuccess) return <Page title={title} />;
+  if (session.data === undefined) return <PageLoading title={title} />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -135,11 +131,7 @@ function Documents() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || checklist.data === undefined) {
-    return (
-      <Page title={title}>
-        <p className="text-muted">{t('checklist.loading')}</p>
-      </Page>
-    );
+    return <PageLoading title={title} />;
   }
   const names = new Map(view.people.map((each) => [each.id, each.displayName]));
   const name = (id: string) => names.get(id) ?? t('results.someone');

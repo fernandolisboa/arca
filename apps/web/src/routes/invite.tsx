@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resetAccount, sessionQuery } from '../api.js';
+import { inviteKey, resetAccount, sessionQuery } from '../api.js';
 import { registerFromLink } from '../enrollment.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { acceptFailure, inviteFrom, type AcceptFailure } from '../invites.js';
@@ -14,7 +14,10 @@ import { SignedInNotice } from '../signed-in-notice.js';
 import { useLinkToken } from '../use-link-token.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
-export const Route = createFileRoute('/invite')({ component: AcceptInvite });
+export const Route = createFileRoute('/invite')({
+  component: AcceptInvite,
+  staticData: { title: 'acceptInvite.title' },
+});
 
 /** The invite's link shows who sent it, then creates the invitee's passkey and account. */
 function AcceptInvite() {
@@ -39,7 +42,7 @@ function Accept({ token }: { readonly token: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const invite = useQuery({
-    queryKey: ['invite', token],
+    queryKey: inviteKey(token),
     queryFn: () => inviteFrom(token),
     networkMode: 'always',
     retry: false,

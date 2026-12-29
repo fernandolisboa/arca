@@ -7,7 +7,7 @@ import { MenuToggle } from './menu-toggle.js';
 import { slideClass, useScrolledAway } from './shell/auto-hide.js';
 import { AreaTabs } from './shell/area-tabs.js';
 import { Dock } from './shell/dock.js';
-import { MenuPanel, type MenuGroup, type SignOut } from './shell/menu-panel.js';
+import { MenuPanel, type MenuGroup } from './shell/menu-panel.js';
 import {
   NavLink,
   NavList,
@@ -22,6 +22,7 @@ import {
   type ShellLayout,
   type ShellLink,
 } from './shell/nav.js';
+import { SignOutButton, type SignOut } from './shell/sign-out.js';
 
 export interface AppShellLabels {
   /** The accessible name of the navigation landmarks, such as "Navegação principal". */
@@ -53,6 +54,10 @@ export interface AppShellProps {
   readonly areas: readonly NavArea[];
   /** The Settings entry, once its page exists: last in a dock, a gear in the top bar. */
   readonly settings?: NavItem;
+  /**
+   * While someone is signed in: at the foot of the side column and of the menu, and an icon at the
+   * end of the top bar. A dock has no room for it, so the app offers it in Settings as well.
+   */
   readonly signOut?: SignOut;
   readonly layout?: Partial<ShellLayout>;
   /** Called when the person drags the floating dock to another edge. */
@@ -320,6 +325,7 @@ export function AppShell({
               {settings !== undefined && (
                 <NavLink item={settings} link={Link} place="bar" shape="row" iconOnly />
               )}
+              {signOut !== undefined && <SignOutButton signOut={signOut} shape="icon" />}
               {collapseToggle(false)}
             </nav>
           )}
@@ -385,17 +391,22 @@ export function AppShell({
               />
             )}
           </div>
-          {settings !== undefined && (
-            <NavLink
-              item={settings}
-              link={Link}
-              place="side"
-              shape="row"
-              hideLabel={collapsed}
-              {...(autoHide ? { onNavigate: leaveSide } : {})}
-            />
-          )}
-          {collapseToggle(true)}
+          <div className="flex flex-col gap-1">
+            {settings !== undefined && (
+              <NavLink
+                item={settings}
+                link={Link}
+                place="side"
+                shape="row"
+                hideLabel={collapsed}
+                {...(autoHide ? { onNavigate: leaveSide } : {})}
+              />
+            )}
+            {signOut !== undefined && (
+              <SignOutButton signOut={signOut} shape={collapsed ? 'icon' : 'row'} />
+            )}
+            {collapseToggle(true)}
+          </div>
         </nav>
       )}
 
@@ -455,7 +466,17 @@ export function AppShell({
           toggle={toggleRef}
           onClose={closeMenu}
           onNavigate={leaveMenu}
-          {...(signOut === undefined ? {} : { signOut })}
+          {...(signOut === undefined
+            ? {}
+            : {
+                signOut: {
+                  ...signOut,
+                  onSelect: () => {
+                    closeMenu();
+                    signOut.onSelect();
+                  },
+                },
+              })}
         />
       )}
     </div>

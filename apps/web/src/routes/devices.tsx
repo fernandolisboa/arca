@@ -27,8 +27,13 @@ import { textLinkClass } from '../forms/text-link.js';
 import { Page, PageColumns } from '../page.js';
 import { passkeys } from '../platform.js';
 import { useDateFormat } from '../use-date-format.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/devices')({ component: Devices });
+export const Route = createFileRoute('/devices')({
+  component: Devices,
+  staticData: { title: 'devices.title' },
+});
 
 type Done =
   | 'added'
@@ -47,26 +52,25 @@ interface Change {
 
 function Devices() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  const devices = useQuery({ ...devicesQuery, enabled: session.isSuccess });
+  const session = useSession();
+  const devices = useQuery({ ...devicesQuery, enabled: session.data !== undefined });
   // A session restricted by a pending recovery may not read the vault (spec 0003, R6).
   const vault = useQuery({
     ...vaultStatusQuery,
-    enabled: session.isSuccess && !session.data.recoveryPending,
+    enabled: session.data !== undefined && !session.data.recoveryPending,
   });
   const queryClient = useQueryClient();
   const [waiting, setWaiting] = useState(false);
   const [outcome, setOutcome] = useState<{ done: Done } | { failure: DeviceFailure }>();
   const statusRef = useRef<HTMLParagraphElement>(null);
 
-  if (session.isError) {
+  if (session.problem !== undefined) {
     return (
-      <Page narrow title={t('devices.title')}>
-        <p>{t('devices.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
+      <SessionProblemPage
+        title={t('devices.title')}
+        session={session}
+        signIn={t('devices.signIn')}
+      />
     );
   }
 

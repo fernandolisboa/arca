@@ -32,7 +32,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adminFailure, grantAdmin, removeAdmin, type AdminFailure } from '../admins.js';
-import { caseAdminsQuery, caseQuery, invitesQuery, sessionQuery } from '../api.js';
+import { caseAdminsQuery, caseQuery, invitesQuery } from '../api.js';
 import { caseFailure, handOverPerson, leaveCase, writeCase, type CaseFailure } from '../case.js';
 import { newsOf, readSeen, seenOf, writeSeen } from '../family-news.js';
 import {
@@ -47,29 +47,30 @@ import { nameInput } from '../forms/inputs.js';
 import { MembershipChoice, type Membership } from '../forms/membership-choice.js';
 import { TextField } from '../forms/text-field.js';
 import { textLinkClass } from '../forms/text-link.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { initials, shortName } from '../person-names.js';
 import { passkeys } from '../platform.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/family')({ component: Family });
+export const Route = createFileRoute('/family')({
+  component: Family,
+  staticData: { title: 'shell.pages.people' },
+});
 
 /** The family area (spec 0007, R2): the case's people, who sees what, invites and leaving. */
 function Family() {
   const { t } = useTranslation();
   const [layout, setLayout] = useState(readFamilyLayout);
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const familyCase = useQuery({ ...caseQuery, enabled: session.data?.confirmed === true });
-  if (session.isError) {
+  if (session.problem !== undefined) {
     return (
-      <Page narrow title={t('family.title')}>
-        <p>{t('family.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
+      <SessionProblemPage title={t('family.title')} session={session} signIn={t('family.signIn')} />
     );
   }
-  if (!session.isSuccess) return <Page narrow title={t('family.title')} />;
+  if (session.data === undefined)
+    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="end" />;
   if (!session.data.confirmed) {
     return (
       <Page narrow title={t('family.title')}>
@@ -91,7 +92,8 @@ function Family() {
       </Page>
     );
   }
-  if (!familyCase.isSuccess) return <Page narrow title={t('family.title')} />;
+  if (!familyCase.isSuccess)
+    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="end" />;
   const view = familyCase.data.case;
   return (
     <Page

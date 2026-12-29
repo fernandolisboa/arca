@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 
 /** The Journey's opening band reaches the shell's edges, past its main padding. */
 export const reportShellBleed = '-mx-4 -mt-6 sm:-mx-6 lg:-mx-8 lg:px-8';
@@ -55,6 +55,6 @@ export function StoredReportPage<Report>({
       </Page>
     );
   }
-  if (report.data === undefined) return <Page title={title} />;
+  if (report.data === undefined) return <PageLoading title={title} />;
   return children(report.data, back);
 }

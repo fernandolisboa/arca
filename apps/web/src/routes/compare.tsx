@@ -3,7 +3,7 @@ import { Button, cardClass, buttonClass } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useId, useState } from 'react';
-import { caseQuery, sessionQuery } from '../api.js';
+import { caseQuery } from '../api.js';
 import { FlagLead } from '../country-flag.js';
 import { ComparisonTable } from '../compare/comparison-table.js';
 import { CountryCard } from '../compare/country-card.js';
@@ -13,10 +13,15 @@ import { useComparison, type ComparisonEditor } from '../compare/use-comparison.
 import { OwnCriteriaPanel, WeightsPanel, weightsAnchor } from '../compare/weights-panel.js';
 import { useCompareWords, type CompareWords } from '../compare/words.js';
 import { textLinkClass } from '../forms/text-link.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { useMediaQuery } from '../use-media-query.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/compare')({ component: Compare });
+export const Route = createFileRoute('/compare')({
+  component: Compare,
+  staticData: { title: 'shell.pages.compare' },
+});
 
 /** Wide enough for the table, with a criterion per column, and a pointer for its small stars. */
 const tableQuery = '(min-width: 64rem) and (pointer: fine)';
@@ -25,22 +30,15 @@ const tableQuery = '(min-width: 64rem) and (pointer: fine)';
 function Compare() {
   const words = useCompareWords();
   const { t } = words;
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const { read, editor } = useComparison(confirmed && familyCase.data?.case != null);
   const title = t('compare.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('compare.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('compare.signIn')} />;
   }
-  if (!session.isSuccess) return <Page narrow title={title} />;
+  if (session.data === undefined) return <PageLoading title={title} lead={t('compare.lead')} />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -74,7 +72,7 @@ function Compare() {
       </Page>
     );
   }
-  if (editor === undefined) return <Page title={title} />;
+  if (editor === undefined) return <PageLoading title={title} lead={t('compare.lead')} />;
   return (
     <Page title={title} lead={t('compare.lead')}>
       <Comparison editor={editor} words={words} />

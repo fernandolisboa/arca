@@ -3,15 +3,14 @@ import { EnvelopeNotOpenedError, EnvelopeNotSealedError } from '@arca/platform';
 import { Button, buttonClass } from '@arca/ui';
 import { WrongRecoverySecret } from '@arca/vault';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, createLazyFileRoute } from '@tanstack/react-router';
+import { createLazyFileRoute } from '@tanstack/react-router';
 import { useState, type ReactNode, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { sessionQuery, vaultStatusQuery } from '../api.js';
+import { vaultStatusQuery } from '../api.js';
 import { DocumentsSection, OpenRetained } from '../documents-section.js';
 import { recoveryCodeInput } from '../forms/inputs.js';
 import { TextField } from '../forms/text-field.js';
-import { textLinkClass } from '../forms/text-link.js';
-import { Page, PageColumns } from '../page.js';
+import { Page, PageColumns, LoadingBlocks } from '../page.js';
 import { vaultDevice } from '../vault-device.js';
 import { RecoveryCodeSheet } from '../recovery-code.js';
 import { commonFailure, type CommonFailure } from '../requests.js';
@@ -31,6 +30,8 @@ import {
   vaultIdleMinutes,
   type UnlockedVault,
 } from '../vault-session.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
 export const Route = createLazyFileRoute('/vault')({ component: Vault });
 
@@ -99,20 +100,15 @@ function useSecretStep(onSecret: (secret: string) => void) {
  */
 function Vault() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const accountId = session.data?.accountId;
-  const status = useQuery({ ...vaultStatusQuery, enabled: session.isSuccess });
+  const status = useQuery({ ...vaultStatusQuery, enabled: session.data !== undefined });
   const unlocked = useUnlockedVault(accountId);
   const [secret, setSecret] = useState<string>();
 
-  if (session.isError) {
+  if (session.problem !== undefined) {
     return (
-      <Section>
-        <p>{t('vault.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Section>
+      <SessionProblemPage title={t('vault.title')} session={session} signIn={t('vault.signIn')} />
     );
   }
   if (status.isError) {
@@ -122,7 +118,14 @@ function Vault() {
       </Section>
     );
   }
-  if (accountId === undefined || !status.isSuccess) return <Section />;
+  if (accountId === undefined || !status.isSuccess) {
+    // An open vault comes back as the wide page; otherwise the next screen is a step.
+    return (
+      <Section step={unlocked === undefined} wide={unlocked !== undefined}>
+        <LoadingBlocks />
+      </Section>
+    );
+  }
   if (secret !== undefined) {
     return (
       <Section step lead={t('vault.kit.lead')}>

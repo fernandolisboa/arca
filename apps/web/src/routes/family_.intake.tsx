@@ -13,14 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  api,
-  casePlaybackQuery,
-  caseQuery,
-  caseQuestionsQuery,
-  familyBriefQuery,
-  sessionQuery,
-} from '../api.js';
+import { api, casePlaybackQuery, caseQuery, caseQuestionsQuery, familyBriefQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { CheckRow } from '../forms/check-row.js';
 import { nameInput } from '../forms/inputs.js';
@@ -42,15 +35,20 @@ import {
   wholeList,
 } from '../intake/plan.js';
 import { type IntakeProgress, freshProgress, saveIntake } from '../intake/save.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { passkeys } from '../platform.js';
 import { useNames } from '../questions/editors.js';
 import { useSentenceText } from '../questions/playback.js';
 import { commonFailure, reach, type CommonFailure } from '../requests.js';
 import { toggled } from '../sets.js';
 import { useDateFormat } from '../use-date-format.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/family_/intake')({ component: Intake });
+export const Route = createFileRoute('/family_/intake')({
+  component: Intake,
+  staticData: { title: 'shell.pages.brief' },
+});
 
 /**
  * The family brief's editor (ADR-0043): the member's own text about the family, kept for them
@@ -58,24 +56,18 @@ export const Route = createFileRoute('/family_/intake')({ component: Intake });
  */
 function Intake() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const inCase = familyCase.data?.case !== undefined && familyCase.data.case !== null;
   const questions = useQuery({ ...caseQuestionsQuery, enabled: confirmed && inCase });
   const brief = useQuery({ ...familyBriefQuery, enabled: confirmed && inCase });
   const title = t('intake.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('intake.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('intake.signIn')} />;
   }
-  if (!session.isSuccess) return <Page title={title} />;
+  if (session.data === undefined)
+    return <PageLoading title={title} lead={t('intake.lead')} side="end" />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -116,7 +108,7 @@ function Intake() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || questions.data === undefined || brief.data === undefined) {
-    return <Page title={title} />;
+    return <PageLoading title={title} lead={t('intake.lead')} side="end" />;
   }
   return (
     <Page title={title} lead={t('intake.lead')}>

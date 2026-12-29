@@ -21,7 +21,10 @@ import { SignedInNotice } from '../signed-in-notice.js';
 import { useLinkToken } from '../use-link-token.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
-export const Route = createFileRoute('/enroll')({ component: Enroll });
+export const Route = createFileRoute('/enroll')({
+  component: Enroll,
+  staticData: { title: 'enroll.request.title' },
+});
 
 /** The enrollment code as the owner types it: no autofill, no autocorrect. */
 const codeInput = {

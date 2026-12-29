@@ -14,15 +14,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { casePlaybackQuery, caseQuery, caseQuestionsQuery, sessionQuery } from '../api.js';
+import { casePlaybackQuery, caseQuery, caseQuestionsQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { SelectField } from '../forms/select-field.js';
 import { textLinkClass } from '../forms/text-link.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { passkeys } from '../platform.js';
 import { QuestionEditor, type QuestionContext, businessesOf } from '../questions/editors.js';
 import { sentAnswer } from '../questions/entry.js';
 import { CaseSummary } from '../questions/playback.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
 /** A link may open one person's question, such as a family report's next step. */
 export function questionsSearch(search: Record<string, unknown>): {
@@ -39,6 +41,7 @@ export function questionsSearch(search: Record<string, unknown>): {
 export const Route = createFileRoute('/family_/questions')({
   validateSearch: questionsSearch,
   component: Questions,
+  staticData: { title: 'shell.pages.questionnaire' },
 });
 
 type PersonQuestions = CaseQuestions['people'][number];
@@ -55,22 +58,16 @@ const answered = (value: unknown) => value !== undefined;
 /** The guided questions (spec 0007, R4): one step at a time, for each person the viewer keeps. */
 function Questions() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const questions = useQuery({ ...caseQuestionsQuery, enabled: confirmed });
   const title = t('questions.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('questions.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('questions.signIn')} />;
   }
-  if (!session.isSuccess) return <Page title={title} />;
+  if (session.data === undefined)
+    return <PageLoading title={title} lead={t('questions.lead')} side="start" />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -108,7 +105,7 @@ function Questions() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || view === null || questions.data === undefined) {
-    return <Page title={title} />;
+    return <PageLoading title={title} lead={t('questions.lead')} side="start" />;
   }
   return (
     <Page title={title} lead={t('questions.lead')}>

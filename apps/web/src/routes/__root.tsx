@@ -6,15 +6,20 @@ import {
   type NavCurrent,
   type ShellLinkProps,
 } from '@arca/ui';
-import { useQuery } from '@tanstack/react-query';
-import { Link, Outlet, createRootRoute, useLocation } from '@tanstack/react-router';
+import { Link, Outlet, createRootRoute, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { sessionQuery } from '../api.js';
 import { appearance, useAppearance } from '../appearance/store.js';
 import { areaCurrent, covers, listedPages, locate, menuAreas } from '../navigation.js';
+import { usePageTitle } from '../page-title.js';
+import { useSession } from '../session.js';
+import { useSignOut } from '../sign-out.js';
 import { TourGuide } from '../tour/guide.js';
 
-export const Route = createRootRoute({ component: Root });
+export const Route = createRootRoute({
+  component: Root,
+  // What the tab says when no route matches the path.
+  staticData: { title: 'notFound.title' },
+});
 
 const homePath = '/';
 /** Outside the five areas: an admin's Regras follows them (ADR-0047). */
@@ -32,7 +37,10 @@ function Root() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const { resolved } = useAppearance();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
+  const navigate = useNavigate();
+  const { state: leaving, leave } = useSignOut(() => navigate({ to: homePath }));
+  usePageTitle();
   const admin = session.data?.admin === true;
 
   const place = locate(pathname);
@@ -80,10 +88,20 @@ function Root() {
         settings={{
           id: settingsPage.id,
           label: t('shell.nav.settings'),
+          shortLabel: t('shell.nav.settingsShort'),
           icon: settingsPage.icon,
           href: settingsPage.href,
           current: isAt(settingsPage.href, pathname),
         }}
+        {...(session.data === undefined
+          ? {}
+          : {
+              signOut: {
+                label: t(leaving === 'signing-out' ? 'session.signingOut' : 'session.signOut'),
+                busy: leaving === 'signing-out',
+                onSelect: leave,
+              },
+            })}
         layout={{
           wide: resolved.navWide,
           narrow: resolved.navNarrow,
@@ -106,6 +124,11 @@ function Root() {
         }}
         link={ShellLink}
       >
+        {leaving === 'failed' && (
+          <p role="alert" className="mb-5 rounded-card bg-danger-bg p-4 text-danger-ink">
+            {t('session.signOutFailure')}
+          </p>
+        )}
         <Outlet />
       </AppShell>
       <TourGuide />

@@ -7,7 +7,6 @@ export const recognition = {
   title: 'Revalidação profissional',
   lead: 'O caminho para exercer sua profissão em outro país, etapa por etapa, com a página oficial de cada uma. Abra a fonte antes de agir: prazos, taxas e provas mudam.',
   signIn: 'Entre para ver o caminho da revalidação em cada país.',
-  loading: 'Carregando os caminhos…',
   failed: 'Não deu para carregar os caminhos agora. Tente de novo em instantes.',
   retry: 'Tentar de novo',
   empty: 'Ainda não há caminho de revalidação para nenhuma profissão.',

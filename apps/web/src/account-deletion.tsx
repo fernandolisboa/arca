@@ -10,6 +10,7 @@ import { passkeys } from './platform.js';
 import { commonFailure, reach, type CommonFailure } from './requests.js';
 import { stepUpFor } from './step-up.js';
 import { useDateFormat } from './use-date-format.js';
+import { useSession } from './session.js';
 
 /** Each call spends its own `account_deletion` step-up (spec 0004, R9). */
 async function requestDeletion(): Promise<string> {
@@ -45,7 +46,7 @@ type State =
  */
 function KeptPeopleWarning() {
   const { t, i18n } = useTranslation();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   // An unconfirmed account has no case to read yet (spec 0003, R2).
   const found = useQuery({ ...caseQuery, enabled: session.data?.confirmed === true });
   if (found.isError) {
@@ -80,12 +81,13 @@ export function AccountDeletionSection() {
   const { t } = useTranslation();
   const when = useDateFormat();
   const queryClient = useQueryClient();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const [state, setState] = useState<State>('idle');
   const statusRef = useRef<HTMLParagraphElement>(null);
   const requested = typeof state === 'object' && 'dueAt' in state;
   // Once requested, every session has ended, this one too; the result stays on screen.
-  if (!requested && (!session.isSuccess || session.data.deletionDueAt !== null)) return null;
+  if (!requested && (session.data === undefined || session.data.deletionDueAt !== null))
+    return null;
 
   const start = () => {
     setState('waiting');

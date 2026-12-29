@@ -16,7 +16,7 @@ import {
   buttonClass,
 } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -26,11 +26,9 @@ import {
   newRouteRequestsQuery,
   routeRequestsQuery,
   ruleReportsQuery,
-  sessionQuery,
   versionViewQuery,
 } from '../api.js';
 import { CountryFlag } from '../country-flag.js';
-import { textLinkClass } from '../forms/text-link.js';
 import { ComparisonPanel } from '../knowledge/comparison-panel.js';
 import { Fold, FoldsContext, useFolds, useFoldsContext } from '../knowledge/folds.js';
 import { OpenRouteVersionContext } from '../knowledge/corrections.js';
@@ -60,11 +58,16 @@ import {
   spanSummary,
 } from '../knowledge/version-lists.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { storedChoice } from '../stored-choice.js';
 import { useMediaQuery } from '../use-media-query.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/knowledge')({ component: Knowledge });
+export const Route = createFileRoute('/knowledge')({
+  component: Knowledge,
+  staticData: { title: 'shell.nav.knowledge' },
+});
 
 /** How a wide screen lays out the lists; a phone always gets the grid's tabs, countries folded. */
 const layouts = ['countries', 'grid', 'side'] as const;
@@ -94,7 +97,7 @@ const foldAllActions = ['expandAll', 'collapseAll'] as const;
 function Knowledge() {
   const words = useKnowledgeWords();
   const { t } = words;
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const admin = session.data?.admin === true;
   const versions = useQuery({ ...knowledgeVersionsQuery, enabled: admin });
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -108,18 +111,11 @@ function Knowledge() {
     setPicked((current) => (current?.subject === 'route' ? { ...current, number } : current));
   }, []);
   const title = t('knowledge.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('knowledge.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('knowledge.signIn')} />;
   }
   if (
-    (session.isSuccess && !admin) ||
+    (session.data !== undefined && !admin) ||
     (versions.error instanceof ApiError && versions.error.status === 403)
   ) {
     return (
@@ -136,7 +132,8 @@ function Knowledge() {
       </Page>
     );
   }
-  if (versions.data === undefined) return <Page narrow title={title} />;
+  if (versions.data === undefined)
+    return <PageLoading title={title} lead={t('knowledge.lead')} side="end" />;
   if (picked !== null) {
     return (
       <Page title={title}>

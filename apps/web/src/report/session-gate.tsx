@@ -1,10 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { sessionQuery } from '../api.js';
-import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
 /** The report screens' gate: a signed-in member with a confirmed account, or what is missing. */
 export function ReportSessionGate({
@@ -15,19 +13,12 @@ export function ReportSessionGate({
   readonly children: (session: { readonly admin: boolean }) => ReactNode;
 }) {
   const { t } = words;
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const title = t('reports.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('reports.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('reports.signIn')} />;
   }
-  if (!session.isSuccess) return <Page title={title} />;
+  if (session.data === undefined) return <PageLoading title={title} />;
   if (!session.data.confirmed) {
     return (
       <Page narrow title={title}>

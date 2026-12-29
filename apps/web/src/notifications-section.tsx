@@ -3,11 +3,12 @@ import { Button, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { notificationChannelsQuery, sessionQuery } from './api.js';
+import { notificationChannelsQuery } from './api.js';
 import { notifications, notificationsUnavailable, passkeys } from './platform.js';
 import { enablePush, pushFailure, stopPush, type PushFailure } from './push.js';
 import { thisDeviceChannel } from './push-device.js';
 import { useDateFormat } from './use-date-format.js';
+import { useSession } from './session.js';
 
 type Done = 'enabled' | 'removed';
 type Unavailable = 'install' | 'unsupported' | 'not_set_up' | 'denied';
@@ -33,19 +34,20 @@ function useUnavailable(pushKey: string | null | undefined): Unavailable | undef
 /** "Avisos de segurança" in the settings: the account's channels and this device's push. */
 export function NotificationsSection() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const restricted =
-    session.isSuccess && (session.data.recoveryPending || session.data.deletionDueAt !== null);
+    session.data !== undefined &&
+    (session.data.recoveryPending || session.data.deletionDueAt !== null);
   const channels = useQuery({
     ...notificationChannelsQuery,
-    enabled: session.isSuccess && !restricted,
+    enabled: session.data !== undefined && !restricted,
   });
   const queryClient = useQueryClient();
   const [waiting, setWaiting] = useState<'enabling' | 'waiting'>();
   const [outcome, setOutcome] = useState<{ done: Done } | { failure: PushFailure }>();
   const statusRef = useRef<HTMLParagraphElement>(null);
   const unavailable = useUnavailable(channels.data?.pushKey);
-  if (!session.isSuccess || restricted) return null;
+  if (session.data === undefined || restricted) return null;
 
   const change = (kind: 'enabling' | 'waiting', run: () => Promise<void>, done: Done) => {
     setOutcome(undefined);

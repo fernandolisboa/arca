@@ -18,17 +18,21 @@ import {
   casePlaybackQuery,
   caseQuery,
   caseQuestionsQuery,
-  sessionQuery,
 } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { confirmationOf, initialChoices, tally, type Choices } from '../finance-import/choices.js';
 import { Review } from '../finance-import/review.js';
 import { textLinkClass } from '../forms/text-link.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { filePicking, passkeys } from '../platform.js';
 import { reach } from '../requests.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/family_/import')({ component: FeudoImport });
+export const Route = createFileRoute('/family_/import')({
+  component: FeudoImport,
+  staticData: { title: 'feudoImport.title' },
+});
 
 /**
  * The Feudo summary file (ADR-0048): read on the person's device, each line checked against their
@@ -36,24 +40,17 @@ export const Route = createFileRoute('/family_/import')({ component: FeudoImport
  */
 function FeudoImport() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const inCase = familyCase.data?.case !== undefined && familyCase.data.case !== null;
   // The countries an income may come from are the ones the questionnaire offers.
   const questions = useQuery({ ...caseQuestionsQuery, enabled: confirmed && inCase });
   const title = t('feudoImport.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('feudoImport.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('feudoImport.signIn')} />;
   }
-  if (!session.isSuccess) return <Page title={title} />;
+  if (session.data === undefined) return <PageLoading title={title} lead={t('feudoImport.lead')} />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -89,7 +86,8 @@ function FeudoImport() {
       </Page>
     );
   }
-  if (questions.data === undefined) return <Page title={title} />;
+  if (questions.data === undefined)
+    return <PageLoading title={title} lead={t('feudoImport.lead')} />;
   return (
     <Page title={title} lead={t('feudoImport.lead')}>
       <Importing countries={questions.data.countries} />

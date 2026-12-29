@@ -20,7 +20,7 @@ import {
 } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
@@ -32,6 +32,7 @@ import { useDateFormat } from '../use-date-format.js';
 export const Route = createFileRoute('/reports')({
   validateSearch: reportsListSearch,
   component: ReportsPage,
+  staticData: { title: 'shell.pages.reports' },
 });
 
 /** "Relatórios": the member's family reports, asking for a new one and following its writing. */
@@ -65,7 +66,8 @@ function ReportsList({ words }: { readonly words: KnowledgeWords }) {
       </Page>
     );
   }
-  if (reports.data === undefined) return <Page title={title} />;
+  if (reports.data === undefined)
+    return <PageLoading title={title} lead={t('reports.lead')} side="end" />;
   return (
     <Page title={title} lead={t('reports.lead')}>
       <ReportsBoard reports={reports.data} words={words} />

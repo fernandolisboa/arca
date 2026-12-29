@@ -13,6 +13,8 @@ export type NavCurrent = 'page' | 'area' | false;
 export interface NavItem {
   readonly id: string;
   readonly label: string;
+  /** What a dock cell shows when the label is too long for it, such as "Ajustes". */
+  readonly shortLabel?: string;
   readonly icon: IconName;
   readonly href: string;
   readonly current: NavCurrent;
@@ -141,6 +143,7 @@ export function NavLink({
 }: NavLinkProps) {
   const tab = shape === 'tab';
   const tone = tab ? tabTone(item.current) : rowTone(item.current);
+  const shown = shape === 'cell' && !hideLabel ? (item.shortLabel ?? item.label) : item.label;
   return (
     <Link
       id={navLinkId(place, item.id)}
@@ -157,7 +160,7 @@ export function NavLink({
       {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
     >
       {!tab && <Icon name={item.icon} />}
-      {!iconOnly && <span className={labelClass(compact, hideLabel)}>{item.label}</span>}
+      {!iconOnly && <span className={labelClass(compact, hideLabel)}>{shown}</span>}
     </Link>
   );
 }
@@ -209,6 +212,14 @@ interface NavTreeProps {
   readonly onNavigate?: () => void;
 }
 
+/** A rule above an area with no pages, so it does not read as one more page of the group before it. */
+const afterGroup = 'mt-2 border-t border-line pt-2';
+
+const followsGroup = (areas: readonly NavArea[], index: number) => {
+  const before = areas[index - 1];
+  return before !== undefined && hasPages(before);
+};
+
 /**
  * The areas with their pages beneath (the expanded side column and the menu panel): an area with
  * pages is its name over their links, an area with one page is a link. The group carries the
@@ -218,7 +229,7 @@ export function NavTree({ areas, link, place, onNavigate }: NavTreeProps) {
   const navigate = onNavigate === undefined ? {} : { onNavigate };
   return (
     <ul className="flex flex-col gap-1">
-      {areas.map((area) =>
+      {areas.map((area, index) =>
         hasPages(area) ? (
           <li key={area.id} id={navLinkId(place, area.id)} className="pt-2">
             <span
@@ -239,7 +250,7 @@ export function NavTree({ areas, link, place, onNavigate }: NavTreeProps) {
             </ul>
           </li>
         ) : (
-          <li key={area.id}>
+          <li key={area.id} className={followsGroup(areas, index) ? afterGroup : undefined}>
             <NavLink item={area} link={link} place={place} shape="row" {...navigate} />
           </li>
         ),

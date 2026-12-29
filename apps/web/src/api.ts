@@ -38,6 +38,9 @@ export const invitesQuery = queryOptions({
   retry: false,
 });
 
+/** The invite a link opens, read before there is an account. */
+export const inviteKey = (token: string) => ['invite', token] as const;
+
 /** The family's case as the account sees it, null before it is in one (spec 0007, R3). */
 export const caseQuery = queryOptions({
   queryKey: ['case'],
@@ -336,23 +339,15 @@ export const versionReviewQuery = (routeId: string, number: number) =>
   });
 
 /**
- * Everything cached for one account, the session first; a new query that is the account's own
- * joins this list.
+ * What belongs to no account and stays cached across one: the service status, the public
+ * checklists and the invite a link opened. Everything else goes, so a new query is cleared unless
+ * it is listed here.
  */
-const accountQueries = [
-  sessionQuery,
-  recoveryKitQuery,
-  invitesQuery,
-  caseQuery,
-  comparisonQuery,
-  devicesQuery,
-  vaultStatusQuery,
-  notificationChannelsQuery,
-  caseAdminsQuery,
-  { queryKey: ['knowledge'] },
-  // The vault's documents, whatever identity opened them (documents.ts).
-  { queryKey: ['documents'] },
-];
+const publicKeys: ReadonlySet<unknown> = new Set([
+  healthQuery.queryKey[0],
+  departureChecklistsQuery.queryKey[0],
+  inviteKey('')[0],
+]);
 
 /**
  * After a sign-in, a registration or a sign-out, nothing cached for the previous account may
@@ -365,7 +360,10 @@ export async function resetAccount(queryClient: QueryClient): Promise<void> {
   } finally {
     // Only the session is fetched again; the rest goes, so a screen still open fetches its own
     // list after the session answers, never with the old one's cookie gone.
-    for (const { queryKey } of accountQueries.slice(1)) queryClient.removeQueries({ queryKey });
+    queryClient.removeQueries({
+      predicate: ({ queryKey: [subject] }) =>
+        subject !== sessionQuery.queryKey[0] && !publicKeys.has(subject),
+    });
     await queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
   }
 }

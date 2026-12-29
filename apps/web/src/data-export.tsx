@@ -1,13 +1,12 @@
 import { routes } from '@arca/api-contract/client';
 import { Button } from '@arca/ui';
-import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { sessionQuery } from './api.js';
 import { download } from './download.js';
 import { passkeys } from './platform.js';
 import { commonFailure, reach, type CommonFailure } from './requests.js';
 import { stepUpFor } from './step-up.js';
+import { useSession } from './session.js';
 
 /** The export after its own `data_export` step-up (spec 0004, R8), saved as a JSON file. */
 async function exportAccountData(fileName: (date: string) => string): Promise<void> {
@@ -30,11 +29,15 @@ type State = 'idle' | 'confirming' | 'waiting' | 'done' | { readonly failure: Co
 /** "Seus dados" in the settings, shown only to a signed-in account. */
 export function DataExportSection() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const [state, setState] = useState<State>('idle');
   const statusRef = useRef<HTMLParagraphElement>(null);
   // A session restricted by a pending recovery or deletion may not export.
-  if (!session.isSuccess || session.data.recoveryPending || session.data.deletionDueAt !== null) {
+  if (
+    session.data === undefined ||
+    session.data.recoveryPending ||
+    session.data.deletionDueAt !== null
+  ) {
     return null;
   }
 

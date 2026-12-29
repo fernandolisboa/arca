@@ -63,7 +63,7 @@ export {
   type SearchPickerOption,
   type SearchPickerProps,
 } from './patterns/search-picker.js';
-export type { SignOut } from './shell/menu-panel.js';
+export type { SignOut } from './shell/sign-out.js';
 export { StarRating, type StarRatingProps } from './patterns/star-rating.js';
 export {
   nextTabIndex,

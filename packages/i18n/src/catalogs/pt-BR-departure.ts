@@ -7,7 +7,6 @@ export const departure = {
   title: 'Saída do país',
   lead: 'O que resolver ao deixar o país e os papéis que mostram de onde veio o dinheiro. Cada item cita a página oficial: abra a fonte antes de agir, porque prazos e regras mudam. Planejamento de impostos fica de fora.',
   signIn: 'Entre para ver o que resolver antes de sair do país.',
-  loading: 'Carregando a lista…',
   failed: 'Não deu para carregar a lista agora. Tente de novo em instantes.',
   retry: 'Tentar de novo',
   empty: 'Ainda não há lista de saída para nenhum país.',

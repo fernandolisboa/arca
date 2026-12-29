@@ -53,6 +53,56 @@ export function Page({
   );
 }
 
+const loadingBlock = 'animate-stage-pulse rounded-card bg-soft';
+
+/** Quiet blocks where the content is about to be; the words are for screen readers. */
+export function LoadingBlocks({ side }: { readonly side?: 'start' | 'end' }) {
+  const { t } = useTranslation();
+  const blocks = (
+    <>
+      <div className={`${loadingBlock} h-40`} />
+      <div className={`${loadingBlock} h-64`} />
+    </>
+  );
+  return (
+    <>
+      <p role="status" className="sr-only">
+        {t('session.loading')}
+      </p>
+      <div aria-hidden="true" className="flex flex-col gap-5">
+        {side === undefined ? (
+          blocks
+        ) : (
+          <PageColumns sideAt={side} side={<div className={`${loadingBlock} h-48`} />}>
+            {blocks}
+          </PageColumns>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * A page while its data loads, already as wide and as divided as the page that replaces it, so
+ * nothing jumps. `side` is where that page keeps its side column, if it has one.
+ */
+export function PageLoading({
+  title,
+  lead,
+  side,
+}: {
+  readonly title: string;
+  /** Left out when the lead itself waits for the data. */
+  readonly lead?: string;
+  readonly side?: 'start' | 'end';
+}) {
+  return (
+    <Page title={title} {...(lead === undefined ? {} : { lead })}>
+      <LoadingBlocks {...(side === undefined ? {} : { side })} />
+    </Page>
+  );
+}
+
 /** On a wide screen, a column keeps its own scroll, so a long one never grows the page. */
 export const stickyColumnClass =
   'lg:sticky lg:top-20 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto';

@@ -45,6 +45,8 @@ const router = createRouter({
   defaultNotFoundComponent: NotFound,
   defaultErrorComponent: Failure,
   defaultOnCatch: reportCaught,
+  // Going back returns to where the page was; any other page opens at the top.
+  scrollRestoration: true,
   // Page changes cross-fade; motion off zeroes the animations in CSS (spec 0006, R6). The first load
   // and same-page updates skip the transition, which would block input while it runs. Browsers
   // without view-transition types transition every load instead.

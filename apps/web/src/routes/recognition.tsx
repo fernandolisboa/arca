@@ -1,15 +1,19 @@
 import type { RecognitionTrack } from '@arca/api-contract/client';
 import { Button, cardClass } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { caseQuery, recognitionTracksQuery, sessionQuery } from '../api.js';
+import { caseQuery, recognitionTracksQuery } from '../api.js';
 import { FlagLead } from '../country-flag.js';
-import { textLinkClass } from '../forms/text-link.js';
-import { Page } from '../page.js';
+import { Page, PageLoading } from '../page.js';
 import { SourceList } from '../source-list.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/recognition')({ component: Recognition });
+export const Route = createFileRoute('/recognition')({
+  component: Recognition,
+  staticData: { title: 'shell.pages.recognition' },
+});
 
 /**
  * Revalidação profissional (ADR-0041): how a profession is recognised in each destination, step by
@@ -17,19 +21,12 @@ export const Route = createFileRoute('/recognition')({ component: Recognition })
  */
 function Recognition() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  const tracks = useQuery({ ...recognitionTracksQuery, enabled: session.isSuccess });
+  const session = useSession();
+  const tracks = useQuery({ ...recognitionTracksQuery, enabled: session.data !== undefined });
   const familyCase = useQuery({ ...caseQuery, enabled: session.data?.confirmed === true });
   const title = t('recognition.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('recognition.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('recognition.signIn')} />;
   }
   if (tracks.isError) {
     return (
@@ -40,11 +37,7 @@ function Recognition() {
     );
   }
   if (!tracks.isSuccess) {
-    return (
-      <Page title={title}>
-        <p className="text-muted">{t('recognition.loading')}</p>
-      </Page>
-    );
+    return <PageLoading title={title} lead={t('recognition.lead')} />;
   }
   const names = new Map(
     (familyCase.data?.case?.people ?? []).map((person) => [person.id, person.displayName]),
