@@ -1,9 +1,8 @@
 import { CoachMark } from '@arca/ui';
-import { useQuery } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { sessionQuery } from '../api.js';
+import { useSession } from '../session.js';
 import { seenTours, useSeenTours } from './seen.js';
 import { nextTour, tourReady, type Tour } from './tours.js';
 
@@ -46,7 +45,7 @@ function ActiveTour({ tour }: { readonly tour: Tour }) {
 }
 
 export function useTourReady(): boolean {
-  return tourReady(useQuery(sessionQuery).data);
+  return tourReady(useSession().data);
 }
 
 /**

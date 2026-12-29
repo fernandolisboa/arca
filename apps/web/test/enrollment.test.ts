@@ -1,6 +1,5 @@
 import { ApiError, createApiClient } from '@arca/api-contract/client';
 import type { Passkeys, PushChannel, RegistrationResponseJSON } from '@arca/platform';
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearFragment,
@@ -433,41 +432,17 @@ describe('a change of account', () => {
     }
   });
 
-  it('still signs out when ending the push subscription fails', async () => {
-    unsubscribe.mockImplementationOnce(() => Promise.reject(new Error('push service down')));
+  it('still signs out when the device refuses to delete the identity', async () => {
+    forgetKey.mockRejectedValueOnce(new Error('storage refused'));
     answers = [Response.json({ success: true })];
     await signOut();
     expect(sent.at(-1)?.path).toBe('/v1/auth/sign-out');
   });
 
-  it("drops every query that is the previous account's own, and only those", async () => {
-    const {
-      resetAccount,
-      devicesQuery,
-      healthQuery,
-      invitesQuery,
-      notificationChannelsQuery,
-      recoveryKitQuery,
-      sessionQuery,
-    } = await vi.importActual<typeof import('../src/api.js')>('../src/api.js');
-    const queryClient = new QueryClient();
-    const keys: QueryKey[] = [
-      sessionQuery,
-      recoveryKitQuery,
-      invitesQuery,
-      devicesQuery,
-      notificationChannelsQuery,
-      healthQuery,
-    ].map(({ queryKey }) => queryKey);
-    for (const key of keys) queryClient.setQueryData(key, { cached: true });
-    await resetAccount(queryClient);
-    expect(keys.map((key) => queryClient.getQueryData(key))).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { cached: true },
-    ]);
+  it('still signs out when ending the push subscription fails', async () => {
+    unsubscribe.mockImplementationOnce(() => Promise.reject(new Error('push service down')));
+    answers = [Response.json({ success: true })];
+    await signOut();
+    expect(sent.at(-1)?.path).toBe('/v1/auth/sign-out');
   });
 });

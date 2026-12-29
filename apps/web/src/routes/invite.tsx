@@ -8,6 +8,7 @@ import { registerFromLink } from '../enrollment.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { acceptFailure, inviteFrom, type AcceptFailure } from '../invites.js';
 import { Page } from '../page.js';
+import { useSession } from '../session.js';
 import { passkeys } from '../platform.js';
 import { commonFailure } from '../requests.js';
 import { SignedInNotice } from '../signed-in-notice.js';
@@ -49,7 +50,7 @@ function Accept({ token }: { readonly token: string }) {
     // The link is single use: once accepted, nothing it showed may come back from a cache.
     gcTime: 0,
   });
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const available = usePasskeyAvailable();
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<AcceptFailure | 'unavailable'>();
@@ -72,7 +73,7 @@ function Accept({ token }: { readonly token: string }) {
   };
 
   // While waiting, a session that appears is this registration's own, on its way to the kit.
-  const signedIn = session.isSuccess && !waiting ? session.data.email : undefined;
+  const signedIn = waiting ? undefined : session.data?.email;
   const reason: AcceptFailure | 'unavailable' | undefined = invite.isError
     ? undefined
     : invite.data === null

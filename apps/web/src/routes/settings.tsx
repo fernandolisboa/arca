@@ -205,8 +205,7 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
 function AccountPanel() {
   const { t } = useTranslation();
   const session = useSession();
-  const navigate = useNavigate();
-  const { state, leave } = useSignOut(() => navigate({ to: '/' }));
+  const signOut = useSignOut();
   const deletionDueAt = session.data?.deletionDueAt;
   return (
     <>
@@ -218,14 +217,15 @@ function AccountPanel() {
           <p className="break-words">{t('session.signedIn', { email: session.data.email })}</p>
           <Button
             variant="secondary"
-            disabled={state === 'signing-out'}
-            aria-busy={state === 'signing-out'}
-            onClick={leave}
+            disabled={signOut.busy}
+            aria-busy={signOut.busy}
+            onClick={() => {
+              signOut.leave();
+            }}
           >
             <Icon name="signOut" size={18} />
-            {t(state === 'signing-out' ? 'session.signingOut' : 'session.signOut')}
+            {signOut.label}
           </Button>
-          <p role="status">{state === 'failed' ? t('session.signOutFailure') : ''}</p>
         </div>
       )}
       {typeof deletionDueAt === 'string' && <DeletionPendingNotice dueAt={deletionDueAt} />}
@@ -327,7 +327,7 @@ function Settings() {
         <nav aria-label={t('settings.sections.label')}>
           <ul className="flex flex-wrap gap-2 lg:sticky lg:top-4 lg:flex-col lg:gap-1">
             {visible.map((section) => (
-              <li key={section}>
+              <li key={section} className="max-w-full">
                 <Link
                   to="/settings"
                   search={{ section }}
@@ -336,7 +336,7 @@ function Settings() {
                   activeOptions={{ exact: true, includeSearch: true }}
                   aria-current={section === current ? 'page' : undefined}
                   data-current={section === current || undefined}
-                  className={menuItemClass}
+                  className={`${menuItemClass} max-lg:whitespace-normal`}
                 >
                   <Icon name={sectionIcons[section]} />
                   {sectionLabel(section)}

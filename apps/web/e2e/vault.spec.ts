@@ -87,6 +87,25 @@ test('with PRF, the passkey seals and opens the vault, which stays only in memor
   expect(problems).toEqual([]);
 });
 
+test('signing out from the menu closes the open vault', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  await setUp(page);
+
+  const menu = page.getByRole('navigation', { name: 'Navegação principal' });
+  await menu.getByRole('button', { name: 'Sair', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Entrar com chave de acesso' }).click();
+  await expect(page.getByText(`Você entrou como ${email}.`)).toBeVisible();
+  // The same document all along, so only the sign-out can have closed it.
+  await menu.getByRole('link', { name: 'Cofre', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Abrir o cofre' })).toBeVisible();
+  await expect(opened(page)).toHaveCount(0);
+});
+
 test('keeps documents encrypted on the server, and changes one only after a vault_write step-up', async ({
   page,
 }) => {

@@ -24,7 +24,7 @@ import {
   type DeviceFailure,
 } from '../devices.js';
 import { textLinkClass } from '../forms/text-link.js';
-import { Page, PageColumns } from '../page.js';
+import { LoadingBlocks, Page, PageColumns } from '../page.js';
 import { passkeys } from '../platform.js';
 import { useDateFormat } from '../use-date-format.js';
 import { useSession } from '../session.js';
@@ -170,6 +170,7 @@ function Devices() {
             </Button>
           </div>
         )}
+        {devices.isPending && <LoadingBlocks />}
         {devices.isSuccess && (
           <>
             <ul aria-label={t('devices.listTitle')} className="grid gap-3 xl:grid-cols-2">

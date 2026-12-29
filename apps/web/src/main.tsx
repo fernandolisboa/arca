@@ -10,7 +10,7 @@ import { reportCaught, reportUncaught, startMonitoring } from './monitoring.js';
 import { recoverOnce } from './pwa/recover.js';
 import { registerServiceWorker } from './pwa/register.js';
 import { routeTree } from './routeTree.gen.js';
-import { sessionQuery } from './api.js';
+import { endAccount, sessionQuery, switchAccount } from './api.js';
 import { startTourSync } from './tour/seen.js';
 import { guardVault } from './vault-guard.js';
 import './styles.css';
@@ -63,7 +63,14 @@ declare module '@tanstack/react-router' {
 }
 
 const queryClient = new QueryClient();
-guardVault(window, queryClient, sessionQuery.queryKey);
+guardVault(window, queryClient, sessionQuery.queryKey, {
+  onEnded: () => {
+    endAccount(queryClient);
+  },
+  onSwitched: () => {
+    switchAccount(queryClient);
+  },
+});
 
 startAppearance();
 startTourSync();

@@ -8,25 +8,20 @@ import { useSignOut } from './sign-out.js';
  */
 export function SignedInNotice({ email }: { readonly email: string }) {
   const { t } = useTranslation();
-  const { state, leave } = useSignOut();
+  const { busy, leave } = useSignOut();
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col items-start gap-3">
       <p>{t('linkSession.signedIn', { email })}</p>
       <Button
-        disabled={state === 'signing-out'}
-        aria-busy={state === 'signing-out'}
-        onClick={leave}
+        disabled={busy}
+        aria-busy={busy}
+        onClick={() => {
+          leave('here');
+        }}
       >
-        {t('linkSession.signOut')}
+        {t(busy ? 'session.signingOut' : 'linkSession.signOut')}
       </Button>
-      <p role="status" className={state === 'failed' ? 'text-ink' : 'text-muted'}>
-        {state === 'signing-out'
-          ? t('session.signingOut')
-          : state === 'failed'
-            ? t('session.signOutFailure')
-            : ''}
-      </p>
     </div>
   );
 }

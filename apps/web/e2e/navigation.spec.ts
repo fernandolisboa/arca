@@ -6,6 +6,7 @@ import { defaultLayout, horizontalOverflow, open } from './layouts.js';
 import { resetRateLimits } from './postgres/accounts.js';
 import { reportViolations, watchProblems } from './problems.js';
 import { databaseServer, signedOutOrigin } from './servers.js';
+import { expectAccessible } from './vault-steps.js';
 
 /** Every screen a person can open, with the name its browser tab shows (#635). */
 const screens = [
@@ -147,10 +148,10 @@ for (const [path, name] of tabbed) {
 }
 
 for (const narrow of ['fixed-dock', 'floating-dock'] as const) {
-  // The dyslexic font is half as wide again: seven labels only fit in the dock with no grip.
-  const fonts = axes.font.values.filter((font) => narrow === 'fixed-dock' || font !== 'dyslexic');
-  for (const font of fonts) {
-    test(`cuts no label of an admin's ${narrow} at 390 px in ${font}`, async ({ page }) => {
+  for (const font of axes.font.values) {
+    test(`cuts no label of an admin's ${narrow} at 390 px in ${font}, at any text size`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.route('**/v1/session', (route) => route.fulfill({ json: admin }));
       await open(page, { ...defaultLayout, narrow }, { path: '/settings', extra: { font } });
@@ -165,23 +166,78 @@ for (const narrow of ['fixed-dock', 'floating-dock'] as const) {
         'Ajustes',
       ]);
       await page.evaluate(() => document.fonts.ready);
-      const cut = await dock
-        .locator('a > span')
-        .evaluateAll((labels) =>
-          labels
-            .filter((label) => label.scrollWidth > label.clientWidth)
-            .map((label) => label.textContent),
+      for (const size of axes.textSize.values) {
+        await page.locator('html').evaluate(
+          (html, [attribute, value]) => {
+            html.setAttribute(attribute, value);
+          },
+          [axes.textSize.attribute, size] as const,
         );
-      expect(cut).toEqual([]);
+        const cut = await dock
+          .locator('a > span')
+          .evaluateAll((labels) =>
+            labels
+              .filter((label) => label.scrollWidth > label.clientWidth)
+              .map((label) => label.textContent),
+          );
+        expect(cut, `at ${size}%`).toEqual([]);
+        expect(await horizontalOverflow(page), `at ${size}%`).toBe(0);
+      }
     });
   }
 }
+
+test('recovers the account itself once the connection is back, without a reload', async ({
+  page,
+}) => {
+  let failing = true;
+  await page.route('**/v1/session', (route) =>
+    failing ? route.abort('internetdisconnected') : route.fulfill({ json: admin }),
+  );
+  await page.goto('/settings?section=account');
+  await expect(unreachable(page)).toBeVisible();
+  await expectAccessible(page);
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  failing = false;
+  await page.getByRole('main').getByRole('button', { name: 'Tentar de novo' }).click();
+  await expect(page.getByText(`Você entrou como ${admin.email}.`)).toBeVisible();
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+});
+
+test('does not bring an ended session back when the connection drops afterwards', async ({
+  page,
+}) => {
+  let answer: 'session' | 'ended' | 'offline' = 'session';
+  await page.route('**/v1/session', (route) => {
+    if (answer === 'offline') return route.abort('internetdisconnected');
+    return answer === 'session'
+      ? route.fulfill({ json: admin })
+      : route.fulfill({ status: 401, json: { error: { code: 'unauthorized' } } });
+  });
+  // Coming back to the tab reads the session again.
+  const comeBack = () =>
+    page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })));
+  await page.goto('/settings?section=account');
+  const email = page.getByText(`Você entrou como ${admin.email}.`);
+  await expect(email).toBeVisible();
+
+  answer = 'ended';
+  await comeBack();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible();
+  answer = 'offline';
+  await comeBack();
+  await expect(unreachable(page)).toBeVisible();
+  await expect(email).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Sair', exact: true })).toHaveCount(0);
+});
 
 test('offers the way home from a page that does not exist', async ({ page }) => {
   await page.goto('/pagina-que-nao-existe');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Página não encontrada' })).toBeVisible();
   await expect(main.locator('svg[data-spot]')).toHaveCount(1);
+  await expectAccessible(page);
   await main.getByRole('link', { name: 'Voltar ao início' }).click();
   await expect(page).toHaveURL(`${signedOutOrigin}/`);
 });
@@ -205,6 +261,7 @@ test('recovers from a screen that breaks, without a reload', async ({ page }) =>
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Algo deu errado' })).toBeVisible();
   await expect(page).toHaveTitle('Algo deu errado · Arca');
+  await expectAccessible(page);
   await breakScreens(false);
   await main.getByRole('link', { name: 'Voltar ao início' }).click();
   await expect(page).toHaveURL(`${signedOutOrigin}/`);
@@ -288,16 +345,69 @@ test.describe('signed in', () => {
     expect(problems).toEqual([]);
   });
 
-  test('says so when signing out fails, and keeps the person signed in', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+  test('says so when signing out fails, and forgets it once the person is out', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 500 });
     await signedIn(page);
+    await page.goto(`${databaseServer.origin}/settings?section=account`);
     await page.route('**/v1/auth/sign-out', (route) => route.abort('internetdisconnected'));
     const leave = page
       .getByRole('navigation', { name: 'Navegação principal' })
       .getByRole('button', { name: 'Sair', exact: true });
+    await expect(page.getByRole('button', { name: 'Excluir minha conta' })).toBeVisible();
+    await page.evaluate(() => {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
     await leave.click();
-    await expect(page.getByRole('alert')).toHaveText('Não deu para sair agora. Tente de novo.');
+    const alert = page.getByRole('alert');
+    await expect(alert).toHaveText('Não deu para sair agora. Tente de novo.');
+    await expect(alert).toBeInViewport({ ratio: 1 });
     await expect(leave).toBeEnabled();
+
+    await page.unroute('**/v1/auth/sign-out');
+    await page.getByRole('main').getByRole('button', { name: 'Sair', exact: true }).click();
+    await expectSignedOut(page);
+    await expect(alert).toHaveCount(0);
+  });
+
+  test('keeps the width and the columns of a page while it loads', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signedIn(page);
+    await family(page);
+    const main = page.getByRole('main');
+    const boxes = async () => {
+      const section = main.locator('> section');
+      const title = await section.getByRole('heading', { level: 2 }).first().boundingBox();
+      const columns = section.locator('div.grid').first().locator('> *');
+      const widths = await columns.evaluateAll((all) =>
+        all.map((column) => column.getBoundingClientRect().width).sort((a, b) => a - b),
+      );
+      return [(await section.boundingBox())?.width ?? 0, title?.x ?? 0, ...widths];
+    };
+    for (const path of ['/family', '/reports', '/invites', '/devices']) {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route('**/v1/session', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(databaseServer.origin + path);
+      await expect(main.locator('.animate-stage-pulse').first()).toBeVisible();
+      const loading = await boxes();
+      release();
+      await page.waitForLoadState('networkidle');
+      await expect(main.locator('.animate-stage-pulse')).toHaveCount(0);
+      const loaded = await boxes();
+      expect(loaded, path).toHaveLength(loading.length);
+      // Within a gap's width: nothing a person would see jump.
+      loading.forEach((size, index) => {
+        expect(Math.abs(size - (loaded[index] ?? 0)), path).toBeLessThan(20);
+      });
+      await page.unroute('**/v1/session');
+    }
   });
 
   test('keeps a page on screen when a later session check fails', async ({ page }) => {

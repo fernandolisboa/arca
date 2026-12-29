@@ -7,9 +7,12 @@ import { SessionProblemPage } from '../session-problem.js';
 /** The report screens' gate: a signed-in member with a confirmed account, or what is missing. */
 export function ReportSessionGate({
   words,
+  loading,
   children,
 }: {
   readonly words: KnowledgeWords;
+  /** What the page that follows keeps while it loads, so nothing jumps. */
+  readonly loading?: { readonly lead?: string; readonly side?: 'start' | 'end' };
   readonly children: (session: { readonly admin: boolean }) => ReactNode;
 }) {
   const { t } = words;
@@ -18,7 +21,7 @@ export function ReportSessionGate({
   if (session.problem !== undefined) {
     return <SessionProblemPage title={title} session={session} signIn={t('reports.signIn')} />;
   }
-  if (session.data === undefined) return <PageLoading title={title} />;
+  if (session.data === undefined) return <PageLoading title={title} {...loading} />;
   if (!session.data.confirmed) {
     return (
       <Page narrow title={title}>

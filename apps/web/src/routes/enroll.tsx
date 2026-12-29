@@ -1,5 +1,5 @@
 import { Button, buttonClass } from '@arca/ui';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,7 @@ import { emailInput } from '../forms/inputs.js';
 import { TextField } from '../forms/text-field.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { Page } from '../page.js';
+import { useSession } from '../session.js';
 import { passkeys } from '../platform.js';
 import { SignedInNotice } from '../signed-in-notice.js';
 import { useLinkToken } from '../use-link-token.js';
@@ -124,7 +125,7 @@ function Register({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const available = usePasskeyAvailable();
   const [code, setCode] = useState('');
   const [waiting, setWaiting] = useState(false);
@@ -156,7 +157,7 @@ function Register({
       : t('enroll.register.failure', { reason });
 
   // While waiting, a session that appears is this registration's own, on its way to the kit.
-  if (session.isSuccess && !waiting) {
+  if (session.data !== undefined && !waiting) {
     return (
       <Page narrow title={t('enroll.register.title')}>
         <SignedInNotice email={session.data.email} />

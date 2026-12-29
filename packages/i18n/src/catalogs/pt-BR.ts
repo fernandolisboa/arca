@@ -380,7 +380,7 @@ export const ptBR = {
       },
       settings: {
         title: 'Do seu jeito',
-        body: 'Em Configurações você muda as cores, a letra e o menu. Lá, em Ajuda, dá para rever este tour.',
+        body: 'Aqui você muda as cores, a letra e o menu. Em Ajuda, dá para rever este tour.',
       },
     },
     family: {

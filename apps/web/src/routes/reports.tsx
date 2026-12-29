@@ -38,10 +38,21 @@ export const Route = createFileRoute('/reports')({
 /** "Relatórios": the member's family reports, asking for a new one and following its writing. */
 function ReportsPage() {
   const words = useKnowledgeWords();
-  return <ReportSessionGate words={words}>{() => <ReportsList words={words} />}</ReportSessionGate>;
+  const loading = { lead: words.t('reports.lead'), side: 'end' } as const;
+  return (
+    <ReportSessionGate words={words} loading={loading}>
+      {() => <ReportsList words={words} loading={loading} />}
+    </ReportSessionGate>
+  );
 }
 
-function ReportsList({ words }: { readonly words: KnowledgeWords }) {
+function ReportsList({
+  words,
+  loading,
+}: {
+  readonly words: KnowledgeWords;
+  readonly loading: { readonly lead: string; readonly side: 'end' };
+}) {
   const { t } = words;
   const reports = useQuery(familyReportsQuery);
   const title = t('reports.title');
@@ -66,10 +77,9 @@ function ReportsList({ words }: { readonly words: KnowledgeWords }) {
       </Page>
     );
   }
-  if (reports.data === undefined)
-    return <PageLoading title={title} lead={t('reports.lead')} side="end" />;
+  if (reports.data === undefined) return <PageLoading title={title} {...loading} />;
   return (
-    <Page title={title} lead={t('reports.lead')}>
+    <Page title={title} lead={loading.lead}>
       <ReportsBoard reports={reports.data} words={words} />
     </Page>
   );

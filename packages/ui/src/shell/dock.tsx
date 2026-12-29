@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { slideClass } from './auto-hide.js';
 import { NavList, type DockEdge, type NavItem, type ShellLink } from './nav.js';
 
@@ -8,7 +8,7 @@ const placement = {
   fixed:
     'inset-x-0 bottom-0 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]',
   bottom:
-    'inset-x-3.5 bottom-[calc(14px+env(safe-area-inset-bottom))] md:inset-x-auto md:left-1/2 md:-translate-x-1/2',
+    'inset-x-[14px] bottom-[calc(14px+env(safe-area-inset-bottom))] md:inset-x-auto md:left-1/2 md:-translate-x-1/2',
   left: 'top-1/2 left-[calc(14px+env(safe-area-inset-left))] w-20 -translate-y-1/2',
   right: 'top-1/2 right-[calc(14px+env(safe-area-inset-right))] w-20 -translate-y-1/2',
 } as const;
@@ -22,6 +22,13 @@ const hiddenAt = {
   right:
     'translate-x-[calc(100%+14px+env(safe-area-inset-right))] has-[:focus-visible]:translate-x-0',
 } as const;
+
+/**
+ * A row of cells on a phone cannot grow with the text size, so the room around it is in px and its
+ * labels stop where all of them still fit: `--dock-em` is the average width of a cell in ems, larger for the dyslexic font.
+ */
+const fittedLabels =
+  'max-md:@container [--dock-em:3.6] in-data-[font=dyslexic]:[--dock-em:4.8] max-md:[--text-caption:min(0.75rem,calc(100cqi/(var(--dock-cells)*var(--dock-em))))]';
 
 /** How far, in px, the pointer moves before a press on the grip becomes a drag. */
 const dragThreshold = 10;
@@ -103,7 +110,7 @@ export function Dock({
     kind === 'fixed'
       ? // A shadow line instead of a border, so the dock is exactly the height content clears.
         'bg-surface shadow-[0_-1px_0_0_var(--arca-line)]'
-      : 'rounded-dock bg-surface p-1 shadow-lg ring-1 shadow-ink/15 ring-line';
+      : 'rounded-dock bg-surface px-[4px] py-1 shadow-lg ring-1 shadow-ink/15 ring-line';
   const where = kind === 'fixed' ? 'fixed' : edge;
   return (
     <nav
@@ -125,12 +132,15 @@ export function Dock({
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
-          className={`flex shrink-0 touch-none cursor-grab items-center justify-center active:cursor-grabbing ${vertical ? 'h-5' : 'w-5'}`}
+          className={`flex shrink-0 touch-none cursor-grab items-center justify-center active:cursor-grabbing ${vertical ? 'h-5' : 'w-[20px]'}`}
         >
           <span className={`rounded-full bg-line ${vertical ? 'h-1 w-8' : 'h-8 w-1'}`} />
         </span>
       )}
-      <div className={`min-w-0 flex-1 ${kind === 'fixed' ? 'p-1' : ''}`}>
+      <div
+        className={`min-w-0 flex-1 ${kind === 'fixed' ? 'px-[4px] py-1' : ''} ${vertical ? '' : fittedLabels}`}
+        style={{ '--dock-cells': items.length } as CSSProperties}
+      >
         <NavList
           items={items}
           link={link}
