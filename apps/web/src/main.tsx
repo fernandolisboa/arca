@@ -4,13 +4,13 @@ import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
+import { watchAccount } from './account.js';
 import { startAppearance } from './appearance/store.js';
 import { Failure, NotFound } from './fallbacks.js';
 import { reportCaught, reportUncaught, startMonitoring } from './monitoring.js';
 import { recoverOnce } from './pwa/recover.js';
 import { registerServiceWorker } from './pwa/register.js';
 import { routeTree } from './routeTree.gen.js';
-import { sessionQuery } from './api.js';
 import { startTourSync } from './tour/seen.js';
 import { guardVault } from './vault-guard.js';
 import './styles.css';
@@ -45,6 +45,8 @@ const router = createRouter({
   defaultNotFoundComponent: NotFound,
   defaultErrorComponent: Failure,
   defaultOnCatch: reportCaught,
+  // Going back returns to where the page was; any other page opens at the top.
+  scrollRestoration: true,
   // Page changes cross-fade; motion off zeroes the animations in CSS (spec 0006, R6). The first load
   // and same-page updates skip the transition, which would block input while it runs. Browsers
   // without view-transition types transition every load instead.
@@ -61,7 +63,8 @@ declare module '@tanstack/react-router' {
 }
 
 const queryClient = new QueryClient();
-guardVault(window, queryClient, sessionQuery.queryKey);
+guardVault(window);
+watchAccount(queryClient);
 
 startAppearance();
 startTourSync();

@@ -3,11 +3,11 @@ import { Button, cardClass } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { caseEvaluationsQuery, caseQuery, sessionQuery } from '../api.js';
+import { caseEvaluationsQuery, caseQuery } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { TextField } from '../forms/text-field.js';
 import { useKnowledgeWords, type KnowledgeWords } from '../knowledge/words.js';
-import { Page, stickyColumnClass } from '../page.js';
+import { columnsClass, Page, PageLoading, stickyColumnClass } from '../page.js';
 import { DecisiveQuestions } from '../results/decisive-questions.js';
 import {
   type Selection,
@@ -19,14 +19,19 @@ import {
 import { RouteDetail } from '../results/route-detail.js';
 import { RouteCards, RouteTable } from '../results/route-table.js';
 import { useMediaQuery } from '../use-media-query.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/family_/results')({ component: Results });
+export const Route = createFileRoute('/family_/results')({
+  component: Results,
+  staticData: { title: 'shell.pages.routes' },
+});
 
 /** The results screen (spec 0007, R6): every route for each member, and what would settle it. */
 function Results() {
   const words = useKnowledgeWords();
   const { t } = words;
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const evaluations = useQuery({ ...caseEvaluationsQuery, enabled: confirmed });
@@ -36,17 +41,10 @@ function Results() {
       {t('results.back')}
     </Link>
   );
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('results.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('results.signIn')} />;
   }
-  if (!session.isSuccess) return <Page title={title} />;
+  if (session.data === undefined) return <PageLoading title={title} side="detail" />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -83,7 +81,7 @@ function Results() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || evaluations.data === undefined) {
-    return <Page title={title} />;
+    return <PageLoading title={title} side="detail" />;
   }
   return (
     <Page title={title} lead={t('results.lead', { date: words.date(evaluations.data.rulesAsOf) })}>
@@ -167,7 +165,7 @@ function Evaluated({
       />
     );
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,32rem)] lg:gap-8">
+    <div className={`grid items-start gap-6 ${columnsClass.detail} lg:gap-8`}>
       <div className="flex min-w-0 flex-col gap-4">
         <h3 className="sr-only">{t('results.routesTitle')}</h3>
         <div className="w-full sm:w-80">

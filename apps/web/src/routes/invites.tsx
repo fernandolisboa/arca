@@ -1,14 +1,13 @@
 import { inviteLifetimeHours, maxOpenInvites, type Invite } from '@arca/api-contract/client';
 import { Button, ChoiceGroup, cardClass, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { caseQuery, invitesQuery, sessionQuery } from '../api.js';
+import { caseQuery, invitesQuery } from '../api.js';
 import { addToCase, caseFailure, type CaseFailure } from '../case.js';
 import { emailInput, nameInput } from '../forms/inputs.js';
 import { TextField } from '../forms/text-field.js';
-import { textLinkClass } from '../forms/text-link.js';
 import {
   decideInvite,
   decisionFailure,
@@ -18,28 +17,39 @@ import {
   type DecisionFailure,
   type SendFailure,
 } from '../invites.js';
-import { Page, PageColumns } from '../page.js';
+import { Page, PageColumns, PageLoading } from '../page.js';
 import { passkeys } from '../platform.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/invites')({ component: Invites });
+export const Route = createFileRoute('/invites')({
+  component: Invites,
+  staticData: { title: 'invites.title' },
+});
 
 /** Someone else's address: the browser should not offer the inviter's own. */
 const inviteeInput = { ...emailInput, autoComplete: 'off' } as const;
 
 function Invites() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  if (session.isError) {
+  const session = useSession();
+  if (session.problem !== undefined) {
     return (
-      <Page narrow title={t('invites.title')}>
-        <p>{t('invites.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
+      <SessionProblemPage
+        title={t('invites.title')}
+        session={session}
+        signIn={t('invites.signIn')}
+      />
     );
   }
-  if (!session.isSuccess) return <Page narrow title={t('invites.title')} />;
+  if (session.data === undefined)
+    return (
+      <PageLoading
+        title={t('invites.title')}
+        lead={t('invites.lead', { hours: inviteLifetimeHours })}
+        side="end"
+      />
+    );
   if (!session.data.confirmed) {
     return (
       <Page narrow title={t('invites.title')}>

@@ -16,6 +16,7 @@ import { useDateFormat } from '../use-date-format.js';
 export const Route = createFileRoute('/shared-report')({
   validateSearch: reportRouteSearch,
   component: SharedReportPage,
+  staticData: { title: 'pageTitle.sharedReport' },
 });
 
 /**

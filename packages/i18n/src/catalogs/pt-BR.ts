@@ -51,6 +51,8 @@ export const ptBR = {
     nav: {
       knowledge: 'Regras',
       settings: 'Configurações',
+      /** The same entry in a phone dock, whose cells hold about eight letters. */
+      settingsShort: 'Ajustes',
     },
   },
   /** The Settings page (spec 0006, R9). Option labels follow the axis identifiers. */
@@ -68,8 +70,6 @@ export const ptBR = {
       help: 'Ajuda',
       signIn:
         'Entre na sua conta para ver os avisos de segurança, baixar seus dados ou excluir a conta.',
-      loadFailure: 'Não deu para carregar sua conta agora.',
-      retry: 'Tentar de novo',
     },
     /** The account's notification channels (spec 0005, R7). */
     notifications: {
@@ -380,7 +380,7 @@ export const ptBR = {
       },
       settings: {
         title: 'Do seu jeito',
-        body: 'Em Configurações você muda as cores, a letra e o menu. Lá, em Ajuda, dá para rever este tour.',
+        body: 'Aqui você muda as cores, a letra e o menu. Em Ajuda, dá para rever este tour.',
       },
     },
     family: {
@@ -426,12 +426,21 @@ export const ptBR = {
       },
     },
   },
+  /** The browser tab's name; most screens use the name the menu gives them. */
+  pageTitle: {
+    format: '{page} · Arca',
+    report: 'Relatório da família',
+    sharedReport: 'Relatório compartilhado',
+  },
   notFound: {
     title: 'Página não encontrada',
+    body: 'O endereço pode ter mudado, ou o link veio incompleto.',
     home: 'Voltar ao início',
   },
   failure: {
-    title: 'Algo deu errado. Recarregue a página para tentar de novo.',
+    title: 'Algo deu errado',
+    body: 'Esta tela não abriu como devia. O que você já salvou continua guardado.',
+    retry: 'Tentar de novo',
   },
   health: {
     title: 'Status do serviço',
@@ -459,6 +468,23 @@ export const ptBR = {
   session: {
     signedIn: 'Você entrou como {email}.',
     signIn: 'Entrar',
+    signOut: 'Sair',
+    signingOut: 'Saindo…',
+    signOutFailure: 'Não deu para sair agora. Tente de novo.',
+    /** Signing out while the vault's new secret is on screen, or being made (ADR-0018). */
+    unsavedSecret: {
+      title: 'Você ainda não guardou o segredo do cofre',
+      body: 'Se você sair agora, este segredo some da tela e não aparece de novo. Sem ele, o cofre pode não abrir mais, nem neste dispositivo.',
+      stay: 'Voltar e guardar',
+      leave: 'Sair assim mesmo',
+    },
+    loading: 'Carregando…',
+    /** The session could not be read, which says nothing about being signed in. */
+    unreachable: {
+      title: 'Não conseguimos falar com o Arca',
+      body: 'Veja se a internet está funcionando e tente de novo. O que você já salvou continua guardado.',
+      retry: 'Tentar de novo',
+    },
     kitPending:
       'Falta guardar o seu kit de recuperação. Sem ele, perder todas as chaves de acesso deixa você fora da conta.',
     kitLink: 'Guardar o kit agora',
@@ -634,8 +660,6 @@ export const ptBR = {
     signedIn:
       'Este navegador já entrou no Arca como {email}. Este link cria outra conta, então saia desta conta primeiro.',
     signOut: 'Sair desta conta',
-    signingOut: 'Saindo…',
-    failure: 'Não deu para sair agora. Tente de novo.',
   },
   /** Sending invites and deciding on the accounts that accepted them (spec 0003, R2). */
   invites: {
@@ -1630,7 +1654,6 @@ export const ptBR = {
     loadFailure: 'Não conseguimos montar a lista de documentos agora.',
     tooMany: 'Você abriu esta tela muitas vezes na última hora. Espere um pouco e tente de novo.',
     retry: 'Tentar de novo',
-    loading: 'Montando a lista…',
     back: 'Voltar para as rotas',
     unavailable: 'Esta rota não tem uma regra em vigor no Arca.',
     pending:

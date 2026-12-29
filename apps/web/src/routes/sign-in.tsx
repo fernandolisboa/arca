@@ -4,13 +4,17 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { healthQuery, resetAccount } from '../api.js';
+import { enterAccount } from '../account.js';
+import { healthQuery } from '../api.js';
 import { TextField } from '../forms/text-field.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { passkeys } from '../platform.js';
 import { failureOf, signInWithPasskey, type SignInFailure } from '../sign-in.js';
 
-export const Route = createFileRoute('/sign-in')({ component: SignIn });
+export const Route = createFileRoute('/sign-in')({
+  component: SignIn,
+  staticData: { title: 'signIn.title' },
+});
 
 interface Support {
   readonly available: boolean;
@@ -73,7 +77,7 @@ function SignIn() {
     if (ceremony === 'autofill') restartAutofill(autofillRefreshMs);
     signInWithPasskey(passkeys, { autofill: ceremony === 'autofill', signal: controller.signal })
       .then(async () => {
-        await resetAccount(queryClient);
+        await enterAccount(queryClient);
         await navigate({ to: '/' });
       })
       .catch((error: unknown) => {

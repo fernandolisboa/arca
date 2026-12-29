@@ -1,6 +1,7 @@
 import { routes } from '@arca/api-contract/client';
 import { api } from './api.js';
 import { notifications, notificationsUnavailable } from './platform.js';
+import { signOutWaitMs, within } from './time-limit.js';
 
 /** Which listed channel is this browser's: the list never carries endpoints (spec 0005, R7). */
 const storageKey = 'arca.push-channel';
@@ -34,19 +35,8 @@ export async function forgetPush(): Promise<void> {
     // Nothing stored.
   }
   if (notificationsUnavailable !== undefined) return;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  // A stalled push service or network must not hold a sign-out on a shared computer.
-  const giveUp = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, forgetWaitMs);
-  });
-  try {
-    await Promise.race([endSubscription().catch(() => undefined), giveUp]);
-  } finally {
-    clearTimeout(timer);
-  }
+  await within(signOutWaitMs, endSubscription()).catch(() => undefined);
 }
-
-const forgetWaitMs = 3_000;
 
 async function endSubscription(): Promise<void> {
   const ended = await notifications.unsubscribe();

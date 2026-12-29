@@ -1,6 +1,6 @@
 import { axes, palettes } from '@arca/ui/theme';
 import { expect, test, type Page } from '@playwright/test';
-import { reportViolations, watchProblems } from './problems.js';
+import { reportViolations, signedOut, watchProblems } from './problems.js';
 
 test.beforeEach(async ({ page }) => {
   await reportViolations(page);
@@ -198,6 +198,7 @@ test('keeps the home style chosen in Settings across a reload', async ({ page })
       name: 'Mapa da travessia',
     }),
   ).toBeChecked();
+  await signedOut(page);
   await page.goto('/');
   await expect(page.locator('svg[data-scene="sea"]')).toHaveCount(1);
   expect(problems).toEqual([]);

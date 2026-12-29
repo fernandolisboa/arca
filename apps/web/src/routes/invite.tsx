@@ -3,18 +3,23 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resetAccount, sessionQuery } from '../api.js';
+import { enterAccount } from '../account.js';
+import { inviteKey, sessionQuery } from '../api.js';
 import { registerFromLink } from '../enrollment.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { acceptFailure, inviteFrom, type AcceptFailure } from '../invites.js';
 import { Page } from '../page.js';
+import { useSession } from '../session.js';
 import { passkeys } from '../platform.js';
 import { commonFailure } from '../requests.js';
 import { SignedInNotice } from '../signed-in-notice.js';
 import { useLinkToken } from '../use-link-token.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
-export const Route = createFileRoute('/invite')({ component: AcceptInvite });
+export const Route = createFileRoute('/invite')({
+  component: AcceptInvite,
+  staticData: { title: 'acceptInvite.title', fromLink: true },
+});
 
 /** The invite's link shows who sent it, then creates the invitee's passkey and account. */
 function AcceptInvite() {
@@ -39,14 +44,14 @@ function Accept({ token }: { readonly token: string }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const invite = useQuery({
-    queryKey: ['invite', token],
+    queryKey: inviteKey(token),
     queryFn: () => inviteFrom(token),
     networkMode: 'always',
     retry: false,
     // The link is single use: once accepted, nothing it showed may come back from a cache.
     gcTime: 0,
   });
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const available = usePasskeyAvailable();
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<AcceptFailure | 'unavailable'>();
@@ -56,7 +61,7 @@ function Accept({ token }: { readonly token: string }) {
     setWaiting(true);
     registerFromLink(passkeys, { token })
       .then(async () => {
-        await resetAccount(queryClient);
+        await enterAccount(queryClient);
         await navigate({ to: '/recovery-kit' });
       })
       .catch(async (error: unknown) => {
@@ -69,7 +74,7 @@ function Accept({ token }: { readonly token: string }) {
   };
 
   // While waiting, a session that appears is this registration's own, on its way to the kit.
-  const signedIn = session.isSuccess && !waiting ? session.data.email : undefined;
+  const signedIn = waiting ? undefined : session.data?.email;
   const reason: AcceptFailure | 'unavailable' | undefined = invite.isError
     ? undefined
     : invite.data === null

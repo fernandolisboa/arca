@@ -3,8 +3,7 @@ import type { Passkeys } from '@arca/platform';
 import { api } from './api.js';
 import { toAssertion, toRequestOptions } from './passkey-json.js';
 import { commonFailure, reach } from './requests.js';
-import { forgetPush } from './push-device.js';
-import { forgetVault } from './vault-guard.js';
+import { forgetDevice } from './vault-guard.js';
 
 export type SignInFailure =
   'cancelled' | 'closed' | 'refused' | 'limited' | 'unavailable' | 'unreachable' | 'other';
@@ -53,9 +52,6 @@ export function failureOf(error: unknown): SignInFailure {
  * identity wrapped on this device is deleted (spec 0005, R2), and its push subscription ends (R7).
  */
 export async function signOut(): Promise<void> {
-  try {
-    await Promise.all([forgetVault(), forgetPush()]);
-  } finally {
-    await reach(api.call(routes.signOut, {}));
-  }
+  await forgetDevice();
+  await reach(api.call(routes.signOut, {}));
 }

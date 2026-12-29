@@ -20,6 +20,7 @@ import { StoredReportPage, reportShellBleed } from '../report/stored.js';
 export const Route = createFileRoute('/report')({
   validateSearch: reportRouteSearch,
   component: ReportPage,
+  staticData: { title: 'pageTitle.report' },
 });
 
 /** One family report as it was written, for its author. */

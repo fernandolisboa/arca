@@ -22,9 +22,14 @@ import {
 } from '../recovery.js';
 import { useLinkToken } from '../use-link-token.js';
 import { forgetVault } from '../vault-guard.js';
+import { reportCaught } from '../monitoring.js';
+import { signOutWaitMs, within } from '../time-limit.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
-export const Route = createFileRoute('/recover')({ component: Recover });
+export const Route = createFileRoute('/recover')({
+  component: Recover,
+  staticData: { title: 'recover.request.title', fromLink: true },
+});
 
 /**
  * Account recovery (spec 0003, R6): without a link token, the person asks for the link; with
@@ -211,7 +216,7 @@ function CreatePasskey({ token }: { readonly token: string }) {
     setState('waiting');
     createRecoveryPasskey(passkeys, token)
       // A recovery forgets the vault identity wrapped on this device (ADR-0018), best effort.
-      .then(() => forgetVault().catch(() => undefined))
+      .then(() => within(signOutWaitMs, forgetVault()).catch(reportCaught))
       .then(() => {
         setState('done');
       })

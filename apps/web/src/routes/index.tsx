@@ -10,7 +10,6 @@ import {
   familyBriefQuery,
   healthQuery,
   recoveryKitQuery,
-  sessionQuery,
 } from '../api.js';
 import { DeletionPendingNotice } from '../account-deletion.js';
 import { useAppearance } from '../appearance/store.js';
@@ -23,8 +22,14 @@ import { heroTitle } from '../home/parts.js';
 import { MapHome } from '../home/map.js';
 import { homeSummary } from '../home/summary.js';
 import { useDateFormat } from '../use-date-format.js';
+import { useSession } from '../session.js';
+import { SessionNotice } from '../session-problem.js';
+import { LoadingBlocks } from '../page.js';
 
-export const Route = createFileRoute('/')({ component: Home });
+export const Route = createFileRoute('/')({
+  component: Home,
+  staticData: { title: 'shell.areas.home' },
+});
 
 const column = 'mx-auto flex w-full max-w-[1120px] flex-col gap-6 sm:gap-8';
 const noticeLink = `${textLinkClass} text-warn-ink decoration-warn-ink`;
@@ -39,9 +44,23 @@ const homeStyles = {
 /** The home (spec 0006, Home): where the case stands, then the way into each area. */
 function Home() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  if (session.isPending) return null;
-  if (!session.isSuccess) return <SignedOut />;
+  const session = useSession();
+  if (session.problem === 'signed-out') return <SignedOut />;
+  if (session.problem !== undefined) {
+    return (
+      <div className={column}>
+        <SessionNotice session={session} signIn={t('home.signedOut')} headingLevel={2} />
+        <Footer email={undefined} />
+      </div>
+    );
+  }
+  if (session.data === undefined) {
+    return (
+      <div className={column}>
+        <LoadingBlocks />
+      </div>
+    );
+  }
   const { data } = session;
   if (data.deletionDueAt !== null || data.recoveryPending) {
     return (

@@ -20,7 +20,7 @@ import {
 } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page } from '../page.js';
+import { columnsClass, Page, PageLoading, type PageLoadingProps } from '../page.js';
 import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
@@ -32,15 +32,27 @@ import { useDateFormat } from '../use-date-format.js';
 export const Route = createFileRoute('/reports')({
   validateSearch: reportsListSearch,
   component: ReportsPage,
+  staticData: { title: 'shell.pages.reports' },
 });
 
 /** "Relatórios": the member's family reports, asking for a new one and following its writing. */
 function ReportsPage() {
   const words = useKnowledgeWords();
-  return <ReportSessionGate words={words}>{() => <ReportsList words={words} />}</ReportSessionGate>;
+  const loading = { lead: words.t('reports.lead'), side: 'end' } as const;
+  return (
+    <ReportSessionGate words={words} loading={loading}>
+      {() => <ReportsList words={words} loading={loading} />}
+    </ReportSessionGate>
+  );
 }
 
-function ReportsList({ words }: { readonly words: KnowledgeWords }) {
+function ReportsList({
+  words,
+  loading,
+}: {
+  readonly words: KnowledgeWords;
+  readonly loading: Omit<PageLoadingProps, 'title'>;
+}) {
   const { t } = words;
   const reports = useQuery(familyReportsQuery);
   const title = t('reports.title');
@@ -65,7 +77,7 @@ function ReportsList({ words }: { readonly words: KnowledgeWords }) {
       </Page>
     );
   }
-  if (reports.data === undefined) return <Page title={title} />;
+  if (reports.data === undefined) return <PageLoading title={title} {...loading} />;
   return (
     <Page title={title} lead={t('reports.lead')}>
       <ReportsBoard reports={reports.data} words={words} />
@@ -91,7 +103,7 @@ function ReportsBoard({
   const mineId = useId();
   const sharedId = useId();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+    <div className={`grid items-start gap-6 ${columnsClass.end} lg:gap-8`}>
       <div className="flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
         <section aria-labelledby={mineId} className="flex flex-col gap-4">
           <h3 id={mineId} className="font-display text-lead">

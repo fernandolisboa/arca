@@ -1,4 +1,4 @@
-import i18next, { type i18n } from 'i18next';
+import i18next, { type i18n, type ParseKeys } from 'i18next';
 import ICU from 'i18next-icu';
 import { ptBR } from './catalogs/pt-BR.js';
 
@@ -17,6 +17,9 @@ declare module 'i18next' {
     resources: { translation: Messages };
   }
 }
+
+/** The key of a message in the catalog, for data that names one. */
+export type MessageKey = ParseKeys;
 
 export interface I18nOptions {
   /** Called with the key whenever a message is missing, so tests and e2e can fail on it. */

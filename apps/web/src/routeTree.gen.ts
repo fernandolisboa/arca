@@ -8,8 +8,6 @@
 // You should NOT make any changes in this file as it will be overwritten.
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
-import { createFileRoute } from '@tanstack/react-router'
-
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CompareRouteImport } from './routes/compare'
@@ -28,14 +26,13 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SharedReportRouteImport } from './routes/shared-report'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as VaultRouteImport } from './routes/vault'
 import { Route as FamilyDocumentsRouteImport } from './routes/family_.documents'
 import { Route as FamilyImportRouteImport } from './routes/family_.import'
 import { Route as FamilyIntakeRouteImport } from './routes/family_.intake'
 import { Route as FamilyPlanRouteImport } from './routes/family_.plan'
 import { Route as FamilyQuestionsRouteImport } from './routes/family_.questions'
 import { Route as FamilyResultsRouteImport } from './routes/family_.results'
-
-const VaultLazyRouteImport = createFileRoute('/vault')()
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -122,7 +119,7 @@ const SignInRoute = SignInRouteImport.update({
   path: '/sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
-const VaultLazyRoute = VaultLazyRouteImport.update({
+const VaultRoute = VaultRouteImport.update({
   id: '/vault',
   path: '/vault',
   getParentRoute: () => rootRouteImport,
@@ -176,7 +173,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shared-report': typeof SharedReportRoute
   '/sign-in': typeof SignInRoute
-  '/vault': typeof VaultLazyRoute
+  '/vault': typeof VaultRoute
   '/family/documents': typeof FamilyDocumentsRoute
   '/family/import': typeof FamilyImportRoute
   '/family/intake': typeof FamilyIntakeRoute
@@ -202,7 +199,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shared-report': typeof SharedReportRoute
   '/sign-in': typeof SignInRoute
-  '/vault': typeof VaultLazyRoute
+  '/vault': typeof VaultRoute
   '/family/documents': typeof FamilyDocumentsRoute
   '/family/import': typeof FamilyImportRoute
   '/family/intake': typeof FamilyIntakeRoute
@@ -229,7 +226,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shared-report': typeof SharedReportRoute
   '/sign-in': typeof SignInRoute
-  '/vault': typeof VaultLazyRoute
+  '/vault': typeof VaultRoute
   '/family_/documents': typeof FamilyDocumentsRoute
   '/family_/import': typeof FamilyImportRoute
   '/family_/intake': typeof FamilyIntakeRoute
@@ -336,7 +333,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SharedReportRoute: typeof SharedReportRoute
   SignInRoute: typeof SignInRoute
-  VaultLazyRoute: typeof VaultLazyRoute
+  VaultRoute: typeof VaultRoute
   FamilyDocumentsRoute: typeof FamilyDocumentsRoute
   FamilyImportRoute: typeof FamilyImportRoute
   FamilyIntakeRoute: typeof FamilyIntakeRoute
@@ -470,7 +467,7 @@ declare module '@tanstack/react-router' {
       id: '/vault'
       path: '/vault'
       fullPath: '/vault'
-      preLoaderRoute: typeof VaultLazyRouteImport
+      preLoaderRoute: typeof VaultRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/family_/documents': {
@@ -536,7 +533,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SharedReportRoute: SharedReportRoute,
   SignInRoute: SignInRoute,
-  VaultLazyRoute: VaultLazyRoute,
+  VaultRoute: VaultRoute,
   FamilyDocumentsRoute: FamilyDocumentsRoute,
   FamilyImportRoute: FamilyImportRoute,
   FamilyIntakeRoute: FamilyIntakeRoute,

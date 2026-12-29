@@ -1,3 +1,4 @@
+import { leaveAccount } from '../account.js';
 import {
   pendingPasskeyHours,
   type DevicePasskey,
@@ -8,13 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  devicesQuery,
-  recoveryKitQuery,
-  resetAccount,
-  sessionQuery,
-  vaultStatusQuery,
-} from '../api.js';
+import { devicesQuery, recoveryKitQuery, sessionQuery, vaultStatusQuery } from '../api.js';
 import {
   addPasskey,
   deviceFailure,
@@ -24,11 +19,16 @@ import {
   type DeviceFailure,
 } from '../devices.js';
 import { textLinkClass } from '../forms/text-link.js';
-import { Page, PageColumns } from '../page.js';
+import { LoadingBlocks, Page, PageColumns } from '../page.js';
 import { passkeys } from '../platform.js';
 import { useDateFormat } from '../use-date-format.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/devices')({ component: Devices });
+export const Route = createFileRoute('/devices')({
+  component: Devices,
+  staticData: { title: 'devices.title' },
+});
 
 type Done =
   | 'added'
@@ -47,26 +47,25 @@ interface Change {
 
 function Devices() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  const devices = useQuery({ ...devicesQuery, enabled: session.isSuccess });
+  const session = useSession();
+  const devices = useQuery({ ...devicesQuery, enabled: session.data !== undefined });
   // A session restricted by a pending recovery may not read the vault (spec 0003, R6).
   const vault = useQuery({
     ...vaultStatusQuery,
-    enabled: session.isSuccess && !session.data.recoveryPending,
+    enabled: session.data !== undefined && !session.data.recoveryPending,
   });
   const queryClient = useQueryClient();
   const [waiting, setWaiting] = useState(false);
   const [outcome, setOutcome] = useState<{ done: Done } | { failure: DeviceFailure }>();
   const statusRef = useRef<HTMLParagraphElement>(null);
 
-  if (session.isError) {
+  if (session.problem !== undefined) {
     return (
-      <Page narrow title={t('devices.title')}>
-        <p>{t('devices.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
+      <SessionProblemPage
+        title={t('devices.title')}
+        session={session}
+        signIn={t('devices.signIn')}
+      />
     );
   }
 
@@ -79,7 +78,7 @@ function Devices() {
         // The control that had focus may leave with its card, so focus moves to the result.
         statusRef.current?.focus();
         await (endsThisSession
-          ? resetAccount(queryClient)
+          ? leaveAccount(queryClient)
           : Promise.all([
               queryClient.invalidateQueries({ queryKey: devicesQuery.queryKey }),
               queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }),
@@ -166,6 +165,7 @@ function Devices() {
             </Button>
           </div>
         )}
+        {devices.isPending && <LoadingBlocks />}
         {devices.isSuccess && (
           <>
             <ul aria-label={t('devices.listTitle')} className="grid gap-3 xl:grid-cols-2">

@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { family, signedIn } from './case-accounts.js';
 import { resetRateLimits } from './postgres/accounts.js';
-import { reportViolations, watchProblems } from './problems.js';
+import { reportViolations, signedOut, watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
 
 test.beforeEach(async ({ page }) => {
@@ -28,7 +28,7 @@ test('renders the home page in pt-BR with the API status', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
-  await expect(page).toHaveTitle('Arca');
+  await expect(page).toHaveTitle('Início · Arca');
   await expect(page.getByRole('heading', { level: 1, name: 'Arca' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Status do serviço' })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText('Funcionando com limitações');
@@ -44,6 +44,7 @@ test('opens on the Diário de bordo scene, beside the words on a desktop and abo
   page,
 }) => {
   const problems = watchProblems(page);
+  await signedOut(page);
   await page.goto('/');
   const hero = page.getByRole('region', {
     name: 'Assessoria de imigração para a sua família, do planejamento até a chegada.',
@@ -319,7 +320,9 @@ test('never caches /v1 responses', async ({ page, context }) => {
   await expect(page.getByRole('status')).toHaveText(
     'Não conseguimos falar com o serviço agora. Tente de novo em instantes.',
   );
-  const retry = page.getByRole('button', { name: 'Tentar de novo' });
+  const retry = page
+    .getByRole('region', { name: 'Status do serviço' })
+    .getByRole('button', { name: 'Tentar de novo' });
   const box = await retry.boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(44);
 });

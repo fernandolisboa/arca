@@ -18,7 +18,8 @@ import {
 } from './postgres/accounts.js';
 import { reportViolations, watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
-import { addFile, expectAccessible, keepSecret, opened, scrypt, setUp } from './vault-steps.js';
+import { expectAccessible } from './accessible.js';
+import { addFile, keepSecret, opened, scrypt, setUp } from './vault-steps.js';
 
 test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see README)');
 test.beforeAll(async () => {
@@ -85,6 +86,56 @@ test('with PRF, the passkey seals and opens the vault, which stays only in memor
   await page.getByRole('button', { name: 'Abrir o cofre' }).click();
   await expect(opened(page)).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test('asks before signing out over a vault secret not saved yet', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  await page.getByRole('button', { name: 'Criar meu cofre' }).click();
+  const secret = page.getByRole('group', { name: 'Segredo de recuperação do cofre' });
+  await expect(secret).toBeVisible(scrypt);
+
+  const leave = page
+    .getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('button', { name: 'Sair', exact: true });
+  const question = page.getByRole('dialog', {
+    name: 'Você ainda não guardou o segredo do cofre',
+  });
+  await leave.click();
+  await expect(question).toBeVisible();
+  await expectAccessible(page);
+  await question.getByRole('button', { name: 'Voltar e guardar' }).click();
+  await expect(question).toBeHidden();
+  await expect(secret).toBeVisible();
+
+  await leave.click();
+  await question.getByRole('button', { name: 'Sair assim mesmo' }).click();
+  await expect(
+    page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true }),
+  ).toBeVisible();
+  await expect(secret).toHaveCount(0);
+});
+
+test('signing out from the menu closes the open vault', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  await setUp(page);
+
+  const menu = page.getByRole('navigation', { name: 'Navegação principal' });
+  await menu.getByRole('button', { name: 'Sair', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Entrar com chave de acesso' }).click();
+  await expect(page.getByText(`Você entrou como ${email}.`)).toBeVisible();
+  // The same document all along, so only the sign-out can have closed it.
+  await menu.getByRole('link', { name: 'Cofre', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Abrir o cofre' })).toBeVisible();
+  await expect(opened(page)).toHaveCount(0);
 });
 
 test('keeps documents encrypted on the server, and changes one only after a vault_write step-up', async ({

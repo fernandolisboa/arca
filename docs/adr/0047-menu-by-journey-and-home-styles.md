@@ -25,6 +25,13 @@ The owner asked for a review of structure, fonts and layout and for images and m
 - **The map's band is one ground per theme.** Its `band-*` tokens are the same in light and dark and need no high-contrast override: the band's text pairs reach 7:1 on its ground, which the contrast test checks.
 - **The Painel sereno may read the queries of the pages it summarizes** (comparison, family plan, reports), each block loading and failing on its own, still with no new endpoint. The shared summary keeps the facts every style shows.
 
+### Amendment, 2026-12-29 ([#635](https://github.com/fernandolisboa/arca/issues/635))
+
+- **A dock entry may carry a short label.** Seven cells do not hold "Configurações" at 390 px, so docks show "Ajustes"; every other place keeps the full name.
+- **Areas with one page stand apart in the grouped lists,** under a rule, so Cofre does not read as part of Plano.
+- **Sign-out is in the top bar, the side column and the menu, not in the docks,** which have no room for an eighth cell: with any dock it is in Configurações › Conta.
+- **A phone's dock labels stop growing where all of them still fit.** Seven cells at 390 px leave no room for a larger text size or a wide font, and a smaller whole label reads better than a cut one. Everything else keeps following the text size.
+
 ## Alternatives
 
 - **Keep the flat menu and add the three missing pages.** Rejected: eleven items do not fit a phone dock or a top bar, and the order would still say nothing about the journey.

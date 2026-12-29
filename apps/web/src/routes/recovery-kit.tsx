@@ -1,36 +1,39 @@
 import { routes } from '@arca/api-contract/client';
 import { Button } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, recoveryKitQuery, sessionQuery, vaultStatusQuery } from '../api.js';
+import { api, recoveryKitQuery, vaultStatusQuery } from '../api.js';
 import { newRecoveryCode } from '../enrollment.js';
-import { textLinkClass } from '../forms/text-link.js';
-import { Page } from '../page.js';
+import { Page, LoadingBlocks } from '../page.js';
 import { RecoveryCodeSheet } from '../recovery-code.js';
 import { passkeys } from '../platform.js';
 import { commonFailure, reach, type CommonFailure } from '../requests.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/recovery-kit')({ component: RecoveryKit });
+export const Route = createFileRoute('/recovery-kit')({
+  component: RecoveryKit,
+  staticData: { title: 'recoveryKit.title' },
+});
 
 function RecoveryKit() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  const status = useQuery({ ...recoveryKitQuery, enabled: session.isSuccess });
+  const session = useSession();
+  const status = useQuery({ ...recoveryKitQuery, enabled: session.data !== undefined });
   // The code lives only in this screen's state: it is shown once and never cached.
   const [code, setCode] = useState<string>();
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<CommonFailure>();
 
-  if (session.isError) {
+  if (session.problem !== undefined) {
     return (
-      <Section>
-        <p>{t('recoveryKit.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Section>
+      <SessionProblemPage
+        title={t('recoveryKit.title')}
+        session={session}
+        signIn={t('recoveryKit.signIn')}
+      />
     );
   }
   if (code !== undefined) {
@@ -47,7 +50,13 @@ function RecoveryKit() {
       </Section>
     );
   }
-  if (!status.isSuccess) return <Section />;
+  if (!status.isSuccess) {
+    return (
+      <Section>
+        <LoadingBlocks />
+      </Section>
+    );
+  }
 
   const replace = status.data.status !== 'none';
   const issue = () => {

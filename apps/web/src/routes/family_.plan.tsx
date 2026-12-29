@@ -9,11 +9,11 @@ import { Button, StatusChip, cardClass, buttonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { api, caseEvaluationsQuery, caseQuery, familyPlanQuery, sessionQuery } from '../api.js';
+import { api, caseEvaluationsQuery, caseQuery, familyPlanQuery } from '../api.js';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page, stickyColumnClass } from '../page.js';
+import { columnsClass, Page, PageLoading, stickyColumnClass } from '../page.js';
 import { type PlanPerson, MoveEditor } from '../plan/move-editor.js';
 import { type WrittenMove, stagesOf, withMove, withoutMove, writtenMoves } from '../plan/moves.js';
 import { reach, UnreachableError } from '../requests.js';
@@ -22,6 +22,8 @@ import { type RouteRow, resultRows } from '../results/group.js';
 import { RouteDetail, totalShort } from '../results/route-detail.js';
 import { statusTones } from '../results/status-tone.js';
 import { useMediaQuery } from '../use-media-query.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
 export function planSearch(search: Record<string, unknown>): {
   route?: string;
@@ -37,13 +39,14 @@ export function planSearch(search: Record<string, unknown>): {
 export const Route = createFileRoute('/family_/plan')({
   validateSearch: planSearch,
   component: FamilyPlanPage,
+  staticData: { title: 'shell.pages.familyPlan' },
 });
 
 /** The family plan (ADR-0040): each person's route, who goes along, and who goes first. */
 function FamilyPlanPage() {
   const words = useKnowledgeWords();
   const { t } = words;
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const confirmed = session.data?.confirmed === true;
   const familyCase = useQuery({ ...caseQuery, enabled: confirmed });
   const plan = useQuery({ ...familyPlanQuery, enabled: confirmed });
@@ -54,17 +57,10 @@ function FamilyPlanPage() {
       {t('plan.back')}
     </Link>
   );
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('plan.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('plan.signIn')} />;
   }
-  if (!session.isSuccess) return <Page title={title} />;
+  if (session.data === undefined) return <PageLoading title={title} side="detail" />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -101,7 +97,7 @@ function FamilyPlanPage() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || plan.data === undefined || evaluations.data === undefined) {
-    return <Page title={title} />;
+    return <PageLoading title={title} side="detail" />;
   }
   return (
     <Page title={title} lead={t('plan.lead', { date: words.date(plan.data.rulesAsOf) })}>
@@ -220,7 +216,7 @@ function PlanBoard({
       <Guide words={words} />
     );
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)] lg:gap-8">
+    <div className={`grid items-start gap-6 ${columnsClass.detail} lg:gap-8`}>
       <div className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           <Button

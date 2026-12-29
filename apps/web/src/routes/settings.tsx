@@ -1,12 +1,9 @@
-import { ApiError } from '@arca/api-contract/client';
 import { Button, ChoiceGroup, Icon, menuItemClass, PageHeader, type Choice } from '@arca/ui';
 import { axes, type AxisName, type AxisValue } from '@arca/ui/theme/ids';
-import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccountDeletionSection, DeletionPendingNotice } from '../account-deletion.js';
-import { sessionQuery } from '../api.js';
 import { lookIds, lookInUse, looks, type LookId } from '../appearance/looks.js';
 import { appearance, useAppearance } from '../appearance/store.js';
 import { DataExportSection } from '../data-export.js';
@@ -25,10 +22,14 @@ import { useTourReady } from '../tour/guide.js';
 import { useMediaQuery } from '../use-media-query.js';
 import { seenTours } from '../tour/seen.js';
 import { appTour, screenHints } from '../tour/tours.js';
+import { useSession } from '../session.js';
+import { SessionNotice } from '../session-problem.js';
+import { useSignOut } from '../sign-out.js';
 
 export const Route = createFileRoute('/settings')({
   validateSearch: settingsSearch,
   component: Settings,
+  staticData: { title: 'settings.title' },
 });
 
 /** Stands for "no choice": clears the axis, so it follows the default. */
@@ -203,27 +204,29 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
 /** The account's own settings; a signed-out visitor is asked to sign in. */
 function AccountPanel() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  const signedOut = session.error instanceof ApiError && session.error.status === 401;
+  const session = useSession();
+  const signOut = useSignOut();
   const deletionDueAt = session.data?.deletionDueAt;
   return (
     <>
-      {signedOut ? (
-        <div className="flex flex-col items-start gap-2">
-          <p>{t('settings.sections.signIn')}</p>
-          <Link to="/sign-in" className={textLinkClass}>
-            {t('session.signIn')}
-          </Link>
+      {session.problem !== undefined && (
+        <SessionNotice session={session} signIn={t('settings.sections.signIn')} headingLevel={4} />
+      )}
+      {session.data !== undefined && (
+        <div className="flex flex-col items-start gap-3">
+          <p className="break-words">{t('session.signedIn', { email: session.data.email })}</p>
+          <Button
+            variant="secondary"
+            disabled={signOut.busy}
+            aria-busy={signOut.busy}
+            onClick={() => {
+              signOut.leave();
+            }}
+          >
+            <Icon name="signOut" size={18} />
+            {signOut.label}
+          </Button>
         </div>
-      ) : (
-        session.isError && (
-          <div className="flex flex-col items-start gap-2">
-            <p>{t('settings.sections.loadFailure')}</p>
-            <Button variant="secondary" onClick={() => void session.refetch()}>
-              {t('settings.sections.retry')}
-            </Button>
-          </div>
-        )
       )}
       {typeof deletionDueAt === 'string' && <DeletionPendingNotice dueAt={deletionDueAt} />}
       <NotificationsSection />
@@ -308,7 +311,7 @@ const panels: Record<SettingsSection, PanelEntry> = {
 function Settings() {
   const { t } = useTranslation();
   const { section: asked } = Route.useSearch();
-  const session = useQuery(sessionQuery);
+  const session = useSession();
   const visible = settingsSections.filter(
     (section) => panels[section].adminOnly !== true || session.data?.admin === true,
   );
@@ -324,15 +327,16 @@ function Settings() {
         <nav aria-label={t('settings.sections.label')}>
           <ul className="flex flex-wrap gap-2 lg:sticky lg:top-4 lg:flex-col lg:gap-1">
             {visible.map((section) => (
-              <li key={section}>
+              <li key={section} className="max-w-full">
                 <Link
                   to="/settings"
                   search={{ section }}
                   replace
+                  resetScroll={false}
                   activeOptions={{ exact: true, includeSearch: true }}
                   aria-current={section === current ? 'page' : undefined}
                   data-current={section === current || undefined}
-                  className={menuItemClass}
+                  className={`${menuItemClass} max-lg:whitespace-normal`}
                 >
                   <Icon name={sectionIcons[section]} />
                   {sectionLabel(section)}

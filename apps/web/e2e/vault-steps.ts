@@ -1,11 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, type Request } from '@playwright/test';
+import { expectAccessible } from './accessible.js';
 
 /** Steps the vault's journeys share: creating the vault and adding a file to it. */
-
-export async function expectAccessible(page: Page) {
-  expect(await new AxeBuilder({ page }).analyze().then(({ violations }) => violations)).toEqual([]);
-}
 
 export const opened = (page: Page) => page.getByText(/^O cofre está aberto neste dispositivo\./);
 

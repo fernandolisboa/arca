@@ -1,14 +1,18 @@
 import type { DepartureChecklist, DepartureSource } from '@arca/api-contract/client';
 import { Button, cardClass, formatCalendarDate, SectionIndex, SourceChip } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { departureChecklistsQuery, sessionQuery } from '../api.js';
+import { departureChecklistsQuery } from '../api.js';
 import { FlagLead } from '../country-flag.js';
-import { textLinkClass } from '../forms/text-link.js';
-import { Page, PageColumns } from '../page.js';
+import { Page, PageColumns, PageLoading } from '../page.js';
+import { useSession } from '../session.js';
+import { SessionProblemPage } from '../session-problem.js';
 
-export const Route = createFileRoute('/departure')({ component: Departure });
+export const Route = createFileRoute('/departure')({
+  component: Departure,
+  staticData: { title: 'shell.pages.departure' },
+});
 
 /**
  * Saída do país (ADR-0038): what to do when leaving a country, and the documents that trace where
@@ -16,18 +20,11 @@ export const Route = createFileRoute('/departure')({ component: Departure });
  */
 function Departure() {
   const { t } = useTranslation();
-  const session = useQuery(sessionQuery);
-  const checklists = useQuery({ ...departureChecklistsQuery, enabled: session.isSuccess });
+  const session = useSession();
+  const checklists = useQuery({ ...departureChecklistsQuery, enabled: session.data !== undefined });
   const title = t('departure.title');
-  if (session.isError) {
-    return (
-      <Page narrow title={title}>
-        <p>{t('departure.signIn')}</p>
-        <Link to="/sign-in" className={textLinkClass}>
-          {t('session.signIn')}
-        </Link>
-      </Page>
-    );
+  if (session.problem !== undefined) {
+    return <SessionProblemPage title={title} session={session} signIn={t('departure.signIn')} />;
   }
   if (checklists.isError) {
     return (
@@ -38,11 +35,7 @@ function Departure() {
     );
   }
   if (!checklists.isSuccess) {
-    return (
-      <Page title={title}>
-        <p className="text-muted">{t('departure.loading')}</p>
-      </Page>
-    );
+    return <PageLoading title={title} lead={t('departure.lead')} side="start" />;
   }
   const all = checklists.data.checklists;
   return (

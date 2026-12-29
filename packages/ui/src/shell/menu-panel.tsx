@@ -1,16 +1,11 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { Icon } from '../icon.js';
 import { NavList, NavTree, type NavArea, type NavItem, type ShellLink } from './nav.js';
+import { SignOutButton, type SignOut } from './sign-out.js';
 
 export interface MenuGroup {
   readonly id: string;
   readonly label: string;
   readonly items: readonly NavItem[];
-}
-
-export interface SignOut {
-  readonly label: string;
-  readonly onSelect: () => void;
 }
 
 interface MenuPanelProps {
@@ -111,14 +106,9 @@ export function MenuPanel({
           </section>
         ))}
         {signOut !== undefined && (
-          <button
-            type="button"
-            onClick={signOut.onSelect}
-            className="flex min-h-touch w-full items-center gap-3 rounded-control border-t border-line px-3 text-danger-ink hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <Icon name="signOut" />
-            {signOut.label}
-          </button>
+          <div className="border-t border-line pt-2">
+            <SignOutButton signOut={signOut} />
+          </div>
         )}
       </div>
     </>

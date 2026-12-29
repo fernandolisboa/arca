@@ -1,10 +1,29 @@
 import { ApiError, createApiClient, routes } from '@arca/api-contract/client';
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { forgetPush } from './push-device.js';
-import { forgetVault } from './vault-guard.js';
+import { queryOptions } from '@tanstack/react-query';
+
+const refusedListeners = new Set<() => void>();
+
+/** Runs when the API answers 401 to any call but the session's own, whose answer says it itself. */
+export function onRefused(listener: () => void): () => void {
+  refusedListeners.add(listener);
+  return () => {
+    refusedListeners.delete(listener);
+  };
+}
+
+const send = globalThis.fetch;
 
 /** The web build talks to the API on its own origin (spec 0001, R4). */
-export const api = createApiClient({ origin: '' });
+export const api = createApiClient({
+  origin: '',
+  fetch: async (input, init) => {
+    const response = await send(input, init);
+    if (response.status === 401 && !input.endsWith(routes.session.path)) {
+      for (const listener of refusedListeners) listener();
+    }
+    return response;
+  },
+});
 
 export const healthQuery = queryOptions({
   queryKey: ['health'],
@@ -37,6 +56,11 @@ export const invitesQuery = queryOptions({
   networkMode: 'always',
   retry: false,
 });
+
+export const inviteSubject = 'invite';
+
+/** The invite a link opens, read before there is an account. */
+export const inviteKey = (token: string) => [inviteSubject, token] as const;
 
 /** The family's case as the account sees it, null before it is in one (spec 0007, R3). */
 export const caseQuery = queryOptions({
@@ -334,38 +358,3 @@ export const versionReviewQuery = (routeId: string, number: number) =>
     networkMode: 'always',
     retry: false,
   });
-
-/**
- * Everything cached for one account, the session first; a new query that is the account's own
- * joins this list.
- */
-const accountQueries = [
-  sessionQuery,
-  recoveryKitQuery,
-  invitesQuery,
-  caseQuery,
-  comparisonQuery,
-  devicesQuery,
-  vaultStatusQuery,
-  notificationChannelsQuery,
-  caseAdminsQuery,
-  { queryKey: ['knowledge'] },
-  // The vault's documents, whatever identity opened them (documents.ts).
-  { queryKey: ['documents'] },
-];
-
-/**
- * After a sign-in, a registration or a sign-out, nothing cached for the previous account may
- * show: reset, not invalidated, so no screen renders the old data while the new one loads. Its
- * vault closes and is forgotten on this device, and its push subscription ends.
- */
-export async function resetAccount(queryClient: QueryClient): Promise<void> {
-  try {
-    await Promise.all([forgetVault(), forgetPush()]);
-  } finally {
-    // Only the session is fetched again; the rest goes, so a screen still open fetches its own
-    // list after the session answers, never with the old one's cookie gone.
-    for (const { queryKey } of accountQueries.slice(1)) queryClient.removeQueries({ queryKey });
-    await queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
-  }
-}

@@ -1,9 +1,6 @@
 import { Button } from '@arca/ui';
-import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resetAccount } from './api.js';
-import { signOut } from './sign-in.js';
+import { useSignOut } from './sign-out.js';
 
 /**
  * A link creates a new account, which a browser signed in to another one cannot do (the API
@@ -11,38 +8,20 @@ import { signOut } from './sign-in.js';
  */
 export function SignedInNotice({ email }: { readonly email: string }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const [state, setState] = useState<'idle' | 'signing-out' | 'failed'>('idle');
-
-  const leave = () => {
-    setState('signing-out');
-    signOut()
-      .then(async () => {
-        await resetAccount(queryClient);
-        setState('idle');
-      })
-      .catch(() => {
-        setState('failed');
-      });
-  };
+  const { busy, leave } = useSignOut();
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col items-start gap-3">
       <p>{t('linkSession.signedIn', { email })}</p>
       <Button
-        disabled={state === 'signing-out'}
-        aria-busy={state === 'signing-out'}
-        onClick={leave}
+        disabled={busy}
+        aria-busy={busy}
+        onClick={() => {
+          leave('here');
+        }}
       >
-        {t('linkSession.signOut')}
+        {t(busy ? 'session.signingOut' : 'linkSession.signOut')}
       </Button>
-      <p role="status" className={state === 'failed' ? 'text-ink' : 'text-muted'}>
-        {state === 'signing-out'
-          ? t('linkSession.signingOut')
-          : state === 'failed'
-            ? t('linkSession.failure')
-            : ''}
-      </p>
     </div>
   );
 }

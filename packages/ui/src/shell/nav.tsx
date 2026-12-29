@@ -13,6 +13,8 @@ export type NavCurrent = 'page' | 'area' | false;
 export interface NavItem {
   readonly id: string;
   readonly label: string;
+  /** What a dock cell shows when the label is too long for it, such as "Ajustes". */
+  readonly shortLabel?: string;
   readonly icon: IconName;
   readonly href: string;
   readonly current: NavCurrent;
@@ -64,8 +66,11 @@ export const navRowClass = 'flex min-h-touch min-w-touch items-center gap-3 roun
 const shapes = {
   /** A row in a bar, the side column or the menu: icon beside the label. */
   row: navRowClass,
-  /** A dock cell: icon over the label. */
-  cell: 'flex min-h-dock-cell min-w-touch flex-1 flex-col items-center justify-center gap-0.5 rounded-control px-1 text-caption',
+  /**
+   * A dock cell: icon over the label. A phone has no room to spare, so a longer label takes more of
+   * it, and the smallest cell stays at 44 px whatever the text size.
+   */
+  cell: 'flex min-h-dock-cell min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-caption md:px-1',
   /** A page in the area's tab row: the label alone, underlined while it is the page on screen. */
   tab: 'flex min-h-touch min-w-touch items-center justify-center border-b-2 px-3 whitespace-nowrap',
 } as const;
@@ -141,6 +146,7 @@ export function NavLink({
 }: NavLinkProps) {
   const tab = shape === 'tab';
   const tone = tab ? tabTone(item.current) : rowTone(item.current);
+  const shown = shape === 'cell' && !hideLabel ? (item.shortLabel ?? item.label) : item.label;
   return (
     <Link
       id={navLinkId(place, item.id)}
@@ -157,7 +163,7 @@ export function NavLink({
       {...(onNavigate === undefined ? {} : { onClick: onNavigate })}
     >
       {!tab && <Icon name={item.icon} />}
-      {!iconOnly && <span className={labelClass(compact, hideLabel)}>{item.label}</span>}
+      {!iconOnly && <span className={labelClass(compact, hideLabel)}>{shown}</span>}
     </Link>
   );
 }
@@ -184,9 +190,11 @@ export function NavList({
   onNavigate,
 }: NavListProps) {
   return (
-    <ul className={`flex gap-1 ${direction === 'row' ? 'flex-row' : 'flex-col'}`}>
+    <ul
+      className={`flex ${shape === 'cell' ? 'md:gap-1' : 'gap-1'} ${direction === 'row' ? 'flex-row' : 'flex-col'}`}
+    >
       {items.map((item) => (
-        <li key={item.id} className={shape === 'cell' ? 'flex min-w-0 flex-1' : undefined}>
+        <li key={item.id} className={shape === 'cell' ? 'flex min-w-0 flex-auto' : undefined}>
           <NavLink
             item={item}
             link={link}
@@ -209,6 +217,14 @@ interface NavTreeProps {
   readonly onNavigate?: () => void;
 }
 
+/** A rule above an area with no pages, so it does not read as one more page of the group before it. */
+const afterGroup = 'mt-2 border-t border-line pt-2';
+
+const followsGroup = (areas: readonly NavArea[], index: number) => {
+  const before = areas[index - 1];
+  return before !== undefined && hasPages(before);
+};
+
 /**
  * The areas with their pages beneath (the expanded side column and the menu panel): an area with
  * pages is its name over their links, an area with one page is a link. The group carries the
@@ -218,7 +234,7 @@ export function NavTree({ areas, link, place, onNavigate }: NavTreeProps) {
   const navigate = onNavigate === undefined ? {} : { onNavigate };
   return (
     <ul className="flex flex-col gap-1">
-      {areas.map((area) =>
+      {areas.map((area, index) =>
         hasPages(area) ? (
           <li key={area.id} id={navLinkId(place, area.id)} className="pt-2">
             <span
@@ -239,7 +255,7 @@ export function NavTree({ areas, link, place, onNavigate }: NavTreeProps) {
             </ul>
           </li>
         ) : (
-          <li key={area.id}>
+          <li key={area.id} className={followsGroup(areas, index) ? afterGroup : undefined}>
             <NavLink item={area} link={link} place={place} shape="row" {...navigate} />
           </li>
         ),

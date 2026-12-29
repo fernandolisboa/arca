@@ -92,7 +92,7 @@ const count = (html: string, pattern: RegExp) => [...html.matchAll(pattern)].len
 
 const inPlan = (layout: Partial<ShellLayout>) => render(layout, { areas: [away(home), plan] });
 const tabRow = (html: string) =>
-  /<nav aria-label="Páginas de Plano"[^>]*class="([^"]*)"[^]*?<\/nav>/.exec(html);
+  /<div class="([^"]*)"><nav aria-label="Páginas de Plano"[^]*?<\/nav>/.exec(html);
 
 describe('navigation areas', () => {
   it('shows the areas, not their pages, in the top bar and marks the area of the page on screen', () => {
@@ -162,6 +162,17 @@ describe('navigation areas', () => {
       'data-area-tabs',
     );
     expect(navTargetIds('knowledge').some((id) => side.includes(`id="${id}"`))).toBe(true);
+  });
+
+  it('sets an area with no pages apart from the group before it', () => {
+    const vault: NavArea = { ...away(home), id: 'vault', label: 'Cofre', href: '/vault' };
+    const html = render(
+      { wide: 'side' },
+      { areas: [away(home), plan, vault, { ...vault, id: 'x' }] },
+    );
+    const column = /<nav[^>]*class="[^"]*w-\[calc\(240px[^]*?<\/nav>/.exec(html)?.[0] ?? '';
+    expect(count(column, /<li class="[^"]*border-t[^"]*">/g)).toBe(1);
+    expect(column).toMatch(/<li class="[^"]*border-t[^"]*"><a[^>]*href="\/vault"/);
   });
 
   it('shows no tabs for an area with one page', () => {
@@ -357,5 +368,54 @@ describe('nearestEdge', () => {
     [10, 795, 'bottom'],
   ] as const)('snaps (%i, %i) to %s', (x, y, edge) => {
     expect(nearestEdge(x, y, 390, 800)).toBe(edge);
+  });
+});
+
+describe('short labels', () => {
+  const short = { settings: { ...settings, shortLabel: 'Ajustes' } };
+
+  it('shows the short label in a dock cell only', () => {
+    const html = render({ narrow: 'fixed-dock', wide: 'side' }, short);
+    const dock = /<nav[^>]*data-dock="fixed"[^]*?<\/nav>/.exec(html)?.[0] ?? '';
+    expect(dock).toContain('>Ajustes<');
+    expect(dock).not.toContain('Configurações');
+    expect(html.replace(dock, '')).toContain('>Configurações<');
+    expect(html.replace(dock, '')).not.toContain('Ajustes');
+  });
+
+  it('reads the whole label where a collapsed dock hides it', () => {
+    const dock = render({ narrow: 'fixed-dock', wide: 'top', collapse: 'collapsed' }, short);
+    expect(dock).not.toContain('Ajustes');
+  });
+});
+
+describe('signing out', () => {
+  const signOut = { label: 'Sair', busy: false, onSelect: () => undefined };
+  const buttons = (layout: Partial<ShellLayout>, busy = false) =>
+    [
+      ...render(layout, { signOut: { ...signOut, busy } }).matchAll(
+        /<button(?:(?!<\/button>)[^])*>Sair<\/span><\/button>/g,
+      ),
+    ].map(([button]) => button);
+
+  it('shows nothing without a session', () => {
+    expect(render({ wide: 'side', narrow: 'menu' })).not.toContain('Sair');
+  });
+
+  it.each([
+    ['the side column', { wide: 'side', narrow: 'fixed-dock' }],
+    ['the top bar', { wide: 'top', narrow: 'fixed-dock' }],
+  ] as const)('offers the way out once in %s', (_, layout) => {
+    expect(buttons(layout)).toHaveLength(1);
+  });
+
+  it('keeps its name as a tooltip in the collapsed side column', () => {
+    const [button] = buttons({ wide: 'side', narrow: 'fixed-dock', collapse: 'collapsed' });
+    expect(button).toContain('title="Sair"');
+  });
+
+  it('waits while the session ends', () => {
+    const [button] = buttons({ wide: 'side', narrow: 'fixed-dock' }, true);
+    expect(button).toMatch(/disabled=""[^>]*aria-busy="true"|aria-busy="true"[^>]*disabled=""/);
   });
 });

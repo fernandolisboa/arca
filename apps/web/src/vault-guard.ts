@@ -1,7 +1,7 @@
-import { ApiError } from '@arca/api-contract/client';
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { reportCaught } from './monitoring.js';
 import { keyStorage } from './platform.js';
 import { forgetPush } from './push-device.js';
+import { signOutWaitMs, within } from './time-limit.js';
 import { lockVault, watchVaultActivity } from './vault-session.js';
 
 /**
@@ -14,24 +14,19 @@ export async function forgetVault(): Promise<void> {
 }
 
 /**
- * Wires the vault's closing rules into the page: activity and visibility restart its 15 minutes,
- * leaving the page closes it, and a signed-in session that turns into a 401 forgets it, with this
- * browser's push subscription.
+ * What this device keeps of the account outside the page: the vault's identity and the push
+ * subscription. Never rejects: the vault is locked first, and a store that refuses to delete,
+ * or never answers, is reported and does not hold a sign-out back.
  */
-export function guardVault(page: Window, queryClient: QueryClient, sessionKey: QueryKey): void {
+export async function forgetDevice(): Promise<void> {
+  await Promise.all([within(signOutWaitMs, forgetVault()).catch(reportCaught), forgetPush()]);
+}
+
+/**
+ * Wires the vault's closing rules into the page: activity and visibility restart its 15 minutes
+ * and leaving the page closes it.
+ */
+export function guardVault(page: Window): void {
   watchVaultActivity(page);
   page.addEventListener('pagehide', lockVault);
-  let signedIn = false;
-  queryClient.getQueryCache().subscribe(({ query }) => {
-    if (JSON.stringify(query.queryKey) !== JSON.stringify(sessionKey)) return;
-    const { status } = query.state;
-    const error: unknown = query.state.error;
-    if (status === 'success') {
-      signedIn = true;
-    } else if (signedIn && error instanceof ApiError && error.status === 401) {
-      signedIn = false;
-      void forgetVault();
-      void forgetPush();
-    }
-  });
 }
