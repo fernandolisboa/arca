@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { CaseView, WriteFamilyPlanRequest } from '@arca/api-contract/client';
 import { expect, test, type Page } from '@playwright/test';
+import { expectAccessible } from './accessible.js';
 import { family, signedIn } from './case-accounts.js';
 import { horizontalOverflow } from './layouts.js';
 import { resetRateLimits } from './postgres/accounts.js';
@@ -123,9 +124,19 @@ test('puts a route in the family plan with who goes along, in a stage (ADR-0040)
 
   await page.getByRole('link', { name: 'Montar o plano da família' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Plano da família' })).toBeVisible();
-  await expect(page.getByText('Ainda sem etapa: Ana e Criança.')).toBeVisible();
+  // An empty plan shows one next step and no totals (#641); the way back follows the menu.
+  const empty = page.getByRole('region', { name: 'O plano ainda está vazio' });
+  await expect(empty.locator('svg[data-spot="bags"]')).toBeVisible();
+  await expect(page.getByText('Nenhum custo anotado ainda')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Voltar para as rotas' })).toHaveAttribute(
+    'href',
+    '/family/results',
+  );
+  await expect(page.getByRole('button', { name: 'Adicionar mudança' })).toHaveCount(1);
+  expect(await horizontalOverflow(page)).toBe(0);
+  await expectAccessible(page);
 
-  await page.getByRole('button', { name: 'Adicionar mudança' }).click();
+  await empty.getByRole('button', { name: 'Adicionar mudança' }).click();
   const editor = page.getByRole('form', { name: 'Nova mudança' });
   await editor.getByLabel('Quem pede o visto').selectOption({ label: 'Ana' });
   await editor.getByLabel('Rota').selectOption({ label: `Portugal · ${route.title}` });
@@ -162,9 +173,16 @@ test('puts a route in the family plan with who goes along, in a stage (ADR-0040)
     [],
   );
 
+  // From Documentos, a route in the plan is one step from its checklist (#641).
+  await page.goto(`${databaseServer.origin}/family/documents`);
+  const planned = page.getByRole('region', { name: 'No plano da família' });
+  await expect(planned.getByRole('link')).toContainText(['Ana pede o visto']);
+  await planned.getByRole('link', { name: new RegExp(route.title) }).click();
+  await expect(page).toHaveURL(new RegExp(`route=${routeId}&person=${id('Ana')}`));
+  await expect(page.getByLabel('Quem pede o visto')).toHaveValue(id('Ana'));
+
+  await page.goto(`${databaseServer.origin}/family/plan`);
   await card.getByRole('button', { name: 'Tirar do plano' }).click();
-  await expect(
-    page.getByText('O plano ainda está vazio. Comece por quem vai primeiro.'),
-  ).toBeVisible();
+  await expect(empty).toBeVisible();
   expect(problems).toEqual([]);
 });

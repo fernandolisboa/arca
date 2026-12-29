@@ -300,6 +300,38 @@ test('opens a route’s document checklist from the results and reads two people
   expect(problems).toEqual([]);
 });
 
+test('opens a route’s checklist from Documentos in two steps (#641)', async ({ page }) => {
+  const problems = watchProblems(page);
+  await signedIn(page);
+  await family(page);
+  const view = (await (await page.request.get(`${databaseServer.origin}/v1/case`)).json()) as {
+    case: CaseView;
+  };
+  const id = (name: string) =>
+    view.case.people.find(({ displayName }) => displayName === name)?.id ?? '';
+  await fixtureRoute(page, { ana: id('Ana'), child: id('Criança') });
+  await page.goto(`${databaseServer.origin}/family/documents`);
+
+  await page.getByRole('button', { name: 'Buscar uma rota' }).click();
+  const picker = page.getByRole('dialog', { name: 'Escolher uma rota' });
+  await picker.getByRole('searchbox', { name: 'Buscar por país ou rota' }).fill('portugal');
+  await picker.getByRole('button', { name: `Portugal · ${route.title}` }).click();
+
+  await expect(page.getByRole('heading', { level: 3, name: route.title })).toBeVisible();
+  const principal = page.getByLabel('Quem pede o visto');
+  await expect(principal).toHaveValue(id('Ana'));
+  // Another person can apply, and the choice keeps the focus while their list loads.
+  await principal.focus();
+  await principal.selectOption({ label: 'Criança' });
+  await expect(page).toHaveURL(new RegExp(`person=${id('Criança')}`));
+  await expect(principal).toBeFocused();
+  expect(await horizontalOverflow(page)).toBe(0);
+
+  await page.getByRole('link', { name: 'Voltar para Documentos' }).click();
+  await expect(page.getByRole('button', { name: 'Buscar uma rota' })).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test('marks an item, links a vault document and finds it under the route’s country in the vault (spec #519)', async ({
   page,
 }, testInfo) => {
@@ -392,7 +424,7 @@ test('shows an illustrated empty state, still and complete with reduced motion, 
   await family(page);
   await page.goto(`${databaseServer.origin}/family/documents`);
 
-  const empty = page.getByRole('region', { name: 'Escolha uma rota primeiro' });
+  const empty = page.getByRole('region', { name: 'Escolha uma rota' });
   await expect(empty).toBeVisible();
   // The page header names the area the route belongs to, from the navigation map.
   const header = page
@@ -400,7 +432,7 @@ test('shows an illustrated empty state, still and complete with reduced motion, 
     .locator('header')
     .first();
   await expect(header.getByText('Plano', { exact: true })).toBeVisible();
-  await expect(empty.getByRole('link', { name: 'Ver as rotas da família' })).toBeVisible();
+  await expect(empty.getByRole('button', { name: 'Buscar uma rota' })).toBeVisible();
   // The drawing is decoration: hidden from screen readers, never a tab stop.
   const drawing = empty.locator('svg[data-spot="documents"]');
   await expect(drawing).toHaveAttribute('aria-hidden', 'true');

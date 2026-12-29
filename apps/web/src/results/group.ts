@@ -54,6 +54,16 @@ function standingFor({ results }: RouteRow): Standing {
   return best === undefined ? 'out' : standingOf[best];
 }
 
+/** Routes by their country's name and then their title, as the screen's language orders them. */
+export function byCountryThenTitle(countryName: (code: string) => string, locale: string) {
+  return (
+    { route: left }: { readonly route: NamedRoute },
+    { route: right }: { readonly route: NamedRoute },
+  ) =>
+    countryName(left.country).localeCompare(countryName(right.country), locale) ||
+    left.title.localeCompare(right.title, locale);
+}
+
 /**
  * The results screen's rows: a route per row, by where it stands, then by country and title. A
  * route no active version names gets no row, only a count under its country, so its ID never
@@ -77,12 +87,12 @@ export function resultRows(
     rows.push({ routeId, route, results: routeResults });
   }
   const byName = (left: string, right: string) => left.localeCompare(right, locale);
+  const byPlace = byCountryThenTitle(countryName, locale);
   return {
     rows: rows.sort(
       (left, right) =>
         standings.indexOf(standingFor(left)) - standings.indexOf(standingFor(right)) ||
-        byName(countryName(left.route.country), countryName(right.route.country)) ||
-        byName(left.route.title, right.route.title),
+        byPlace(left, right),
     ),
     unnamed: [...unnamed]
       .map(([country, count]) => ({ country, count }))

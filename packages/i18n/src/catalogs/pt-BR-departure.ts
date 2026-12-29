@@ -13,8 +13,6 @@ export const departure = {
   index: 'Seções da lista',
   indexEntry: '{country} · {section}',
   items: '{count, plural, one {# item} other {# itens}}',
-  sources: 'Fontes oficiais',
-  verified: 'conferida em {date}',
   section: {
     tax: 'Receita Federal',
     money: 'Bancos e bens no exterior',
