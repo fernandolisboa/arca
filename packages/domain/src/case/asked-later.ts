@@ -23,6 +23,15 @@ export const unionQuestions: ReadonlySet<QuestionId> = new Set<QuestionId>([
 const belowUnionAge = (birthDate: DateValue | undefined, at: CalendarDate) =>
   birthDate !== undefined && elapsedSinceValue(birthDate, unionAge, at) === false;
 
+interface Link {
+  readonly kind: 'spouse' | 'partner' | 'parent';
+  readonly from: string;
+  readonly to: string;
+}
+
+const hasUnionOrChild = (personId: string, links: readonly Link[]) =>
+  links.some(({ kind, from, to }) => from === personId || (kind !== 'parent' && to === personId));
+
 /**
  * Whether an unanswered question of the person waits apart instead of being asked first. Someone
  * with a union or a child already recorded is asked like an adult.
@@ -36,8 +45,10 @@ export function askedLater(
   return (
     unionQuestions.has(questionId) &&
     belowUnionAge(facts.birthDate, at) &&
-    // The state holds only the person's own relationships: here, all of them to their parents.
-    relationships.every(({ relationship: { kind, to } }) => kind === 'parent' && to === personId)
+    !hasUnionOrChild(
+      personId,
+      relationships.map(({ relationship }) => relationship),
+    )
   );
 }
 
@@ -47,13 +58,15 @@ export function peopleAskedLater({
   relationships,
   recordedOn,
 }: Pick<CaseSnapshot, 'people' | 'relationships' | 'recordedOn'>): ReadonlySet<string> {
-  const withUnionOrChild = new Set(
-    relationships.flatMap((edge) => (edge.kind === 'parent' ? [edge.parent] : edge.people)),
+  const links = relationships.map((edge): Link =>
+    edge.kind === 'parent'
+      ? { kind: edge.kind, from: edge.parent, to: edge.child }
+      : { kind: edge.kind, from: edge.people[0], to: edge.people[1] },
   );
   return new Set(
     people
       .filter(
-        ({ id, birthDate }) => !withUnionOrChild.has(id) && belowUnionAge(birthDate, recordedOn),
+        ({ id, birthDate }) => !hasUnionOrChild(id, links) && belowUnionAge(birthDate, recordedOn),
       )
       .map(({ id }) => id),
   );

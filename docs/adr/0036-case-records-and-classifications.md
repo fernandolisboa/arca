@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-25
-- Amends: [ADR-0031](0031-rule-updates-on-request.md) (the repository keeps the classification datasets beside the country dataset, bundled into the API like it), [spec 0002](../specs/0002-rules-engine-and-knowledge-base.md) (route versions may pin two classification files, R4 and R7; R3's fact catalog gains record collections with #509 and the tickets after it), [spec 0007](../specs/0007-case-model-and-guided-intake.md) (the case snapshot gains person records, amended with #509 and the tickets after it)
+- Amends: [ADR-0031](0031-rule-updates-on-request.md) (the repository keeps the classification datasets beside the country dataset, bundled into the API like it), [spec 0002](../specs/0002-rules-engine-and-knowledge-base.md) (route versions may pin two classification files, R4 and R7; R3's fact catalog gains record collections with #509 and the tickets after it), [spec 0007](../specs/0007-case-model-and-guided-intake.md) (the case snapshot gains person records, amended with #509 and the tickets after it; R4 and R6 ask some questions of a small child later, #637)
 
 ## Context
 

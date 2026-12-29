@@ -670,7 +670,7 @@ function ItemFields({
   questionId,
   fields,
   item,
-  kept,
+  storedFields,
   onChange,
   context,
 }: {
@@ -678,13 +678,13 @@ function ItemFields({
   readonly fields: readonly QuestionField[];
   readonly item: Record_;
   /** Fields that stay whatever the others say, such as a relationship's date stored before. */
-  readonly kept?: ReadonlySet<string>;
+  readonly storedFields?: ReadonlySet<string>;
   readonly onChange: (item: Record_) => void;
   readonly context: QuestionContext;
 }) {
   const names = useNames();
   const asked = (field: QuestionField, values: Record_) =>
-    kept?.has(field.key) === true || isAsked(field, values);
+    storedFields?.has(field.key) === true || isAsked(field, values);
   return (
     <>
       {fields
@@ -975,6 +975,7 @@ export function QuestionEditor({
   legend,
   hint,
   value,
+  stored,
   related,
   canBeUnknown,
   onChange,
@@ -985,6 +986,8 @@ export function QuestionEditor({
   readonly legend: string;
   readonly hint?: string;
   readonly value: unknown;
+  /** The answer as saved, which `value` may have changed since. */
+  readonly stored: unknown;
   readonly related?: readonly string[];
   readonly canBeUnknown: boolean;
   readonly onChange: (value: unknown) => void;
@@ -1060,6 +1063,7 @@ export function QuestionEditor({
           {...hinted}
           input={input}
           value={value}
+          stored={stored}
           onChange={onChange}
           context={context}
         />
@@ -1145,6 +1149,7 @@ function RelationshipsEditor({
   hint,
   input,
   value,
+  stored,
   onChange,
   context,
 }: {
@@ -1153,13 +1158,13 @@ function RelationshipsEditor({
   readonly hint?: string;
   readonly input: Extract<QuestionInput, { kind: 'relationships' }>;
   readonly value: unknown;
+  readonly stored: unknown;
   readonly onChange: (value: unknown) => void;
   readonly context: QuestionContext;
 }) {
   const { t } = useTranslation();
   const hintId = useId();
-  const [stored] = useState(value);
-  const storedKeys = (id: unknown) => {
+  const storedFieldsOf = (id: unknown) => {
     const row = (Array.isArray(stored) ? stored.filter(isRecord) : []).find(
       (entry) => entry['id'] === id,
     );
@@ -1197,7 +1202,7 @@ function RelationshipsEditor({
             questionId={questionId}
             fields={row['kind'] === 'parent' ? input.parent : input.couple}
             item={row}
-            kept={storedKeys(row['id'])}
+            storedFields={storedFieldsOf(row['id'])}
             context={context}
             onChange={(next) => {
               onChange(rows.map((entry) => (entry['id'] === row['id'] ? next : entry)));

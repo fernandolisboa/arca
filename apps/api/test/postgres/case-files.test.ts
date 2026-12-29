@@ -766,6 +766,25 @@ describe('guided questions (spec 0007, R4)', () => {
     expect(await later()).toEqual([]);
   });
 
+  it('tells nobody a child is small without a share of the profile', async () => {
+    const { alice, bruno, people } = await family();
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.child,
+        answers: [{ questionId: 'birthDate', answer: '2018' }],
+      }),
+    );
+    const seen = async () => ({
+      flagged: [...(await answersOf(bruno, people.child)).values()].filter(
+        ({ later }) => later === true,
+      ).length,
+      left: CaseEvaluations.parse(await files.evaluations(bruno)).laterQuestions.filter(
+        ({ personId }) => personId === people.child,
+      ).length,
+    });
+    expect(await seen()).toEqual({ flagged: 0, left: 0 });
+  });
+
   it('adds, changes and drops the assets a person holds, and edits relationship details', async () => {
     const { alice, people } = await family();
     viewOf(

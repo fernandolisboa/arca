@@ -345,7 +345,7 @@ function Answering({
         name={names.get(person.personId) ?? ''}
         me={view.me}
         step={current}
-        opened={person === linked ? search.question : undefined}
+        opened={person === first ? search.question : undefined}
         position={at + 1}
         steps={person.steps.length}
         context={context}
@@ -471,6 +471,7 @@ function StepForm({
             legend={legend}
             {...(hint === undefined ? {} : { hint })}
             value={drafts.get(asked.id)}
+            stored={asked.answer}
             {...(asked.related === undefined ? {} : { related: asked.related })}
             canBeUnknown={answerCanBeUnknown(definition)}
             context={context}
@@ -531,6 +532,7 @@ function StepForm({
                           question: legend,
                         })}
                         value={suggestion.answer}
+                        stored={suggestion.answer}
                         {...(asked.related === undefined ? {} : { related: asked.related })}
                         canBeUnknown={false}
                         context={context}
@@ -613,7 +615,9 @@ function StepForm({
           <Disclosure
             title={t('questions.later.title', { name: ownerName })}
             level={4}
-            defaultOpen={later.some(({ id, suggestions }) => id === opened || suggestions)}
+            defaultOpen={later.some(
+              ({ id, suggestions }) => id === opened || suggestions !== undefined,
+            )}
             className="py-2 *:px-4 md:*:px-6"
           >
             <p className="max-w-prose text-small text-muted">

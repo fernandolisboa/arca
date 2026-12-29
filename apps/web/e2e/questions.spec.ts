@@ -246,6 +246,16 @@ test.describe('with a browser in English', () => {
     await kind.getByRole('radio', { name: 'Biológica' }).check();
     await expect(relatives.getByRole('group', { name: 'Desde quando' })).toHaveCount(0);
 
+    // A date already saved stays to edit, even right after saving, when the link turns biological.
+    await kind.getByRole('radio', { name: 'Adotiva' }).check();
+    const since = relatives.getByRole('group', { name: 'Desde quando', exact: true });
+    await since.getByLabel('Ano').fill('2019');
+    await relatives.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(page.getByText('Respostas salvas.')).toBeVisible();
+    await kind.getByRole('radio', { name: 'Biológica' }).check();
+    await expect(since.getByLabel('Ano')).toHaveValue('2019');
+    await expect(relatives.getByRole('group', { name: 'Guarda desde quando' })).toHaveCount(0);
+
     const people = page.getByRole('navigation', { name: 'Respostas de' });
     const child = people.getByRole('button', { name: /^Criança/ });
     const total = async () => Number(/\/(\d+)/.exec((await child.textContent()) ?? '')?.[1]);
@@ -257,7 +267,7 @@ test.describe('with a browser in English', () => {
     await expect(step(page, 'Estudos e idiomas')).toBeVisible();
     expect(await total()).toBe(asked - 3);
 
-    // Folded apart, still there to answer, and open when a link asks for one of them.
+    // Folded apart, still there to answer.
     const steps = page.getByRole('navigation', { name: 'Etapas' });
     if ((page.viewportSize()?.width ?? 0) >= 1024) {
       await steps.getByRole('button', { name: /Família/ }).click();
@@ -289,6 +299,12 @@ test.describe('with a browser in English', () => {
       page.getByRole('heading', { level: 4, name: /^Perguntas que mudam o resultado/ }),
     ).toBeVisible();
     await expect(page.locator('main')).not.toContainText('casamentos de Criança');
+    // Another test may leave no version active, so nothing would wait for these answers.
+    const open = page.getByRole('link', { name: 'Ver no questionário' });
+    if ((await open.count()) > 0) {
+      await open.click();
+      await expect(marriages).toBeVisible();
+    }
     expect(problems).toEqual([]);
   });
 });

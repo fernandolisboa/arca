@@ -1109,7 +1109,7 @@ export const ptBR = {
     /** Questions about unions and own children of someone too young for them (ADR-0036). */
     later: {
       title: 'Casamentos, uniões e filhos de {name}',
-      body: '{name} tem menos de {age} anos, então estas respostas não contam no progresso. Algumas rotas só confirmam {name} como dependente depois delas.',
+      body: '{name} tem menos de {age} anos, então estas perguntas só contam no progresso depois de respondidas. Algumas rotas só confirmam {name} como dependente com essas respostas.',
     },
     people: {
       some: 'Sim, de alguém',

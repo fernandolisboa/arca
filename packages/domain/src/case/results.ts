@@ -210,7 +210,7 @@ const unionFacts: ReadonlySet<FactKey> = new Set<FactKey>([
 
 /**
  * The decisive questions, with those about the unions and own children of someone too young for
- * them set apart (ADR-0036). Both lists still decide the results: only the order of asking changes.
+ * them set apart (ADR-0036). Only the order of asking changes, never a result.
  */
 export function orderedDecisiveQuestions(
   results: readonly { readonly missingFacts: readonly MissingFact[] }[],
