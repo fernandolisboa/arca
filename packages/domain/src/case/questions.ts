@@ -98,7 +98,10 @@ export interface QuestionField<Key extends string = string> {
   readonly input: FieldInput;
   /** Whether "Não sei" may leave it out. */
   readonly optional: boolean;
-  /** Asked only while another field of the item holds this value; otherwise left out. */
+  /**
+   * Asked only while another field of the item holds this value; otherwise left out, but for a
+   * relationship's detail stored before, which stays.
+   */
   readonly onlyWhen?: { readonly key: string; readonly value: string };
 }
 
@@ -145,6 +148,7 @@ const onlyWhen =
   <Field extends QuestionField>(field: Field) =>
     ({ ...field, onlyWhen: { key, value } }) as const;
 const businessOnly = onlyWhen('kind', 'business');
+const adoptionOnly = onlyWhen('parentKind', 'adoptive');
 const fact = (key: FactKey) => ({ kind: 'fact', key }) as const;
 const marker = <Id extends string>(id: Id, value: ProfileMarker) =>
   ({
@@ -339,8 +343,8 @@ export const questionFlow = [
       parent: [
         maybe('parentKind', { kind: 'choice', set: 'parentKind' }),
         maybe('custody', { kind: 'choice', set: 'custody' }),
-        maybe('start', partialDate),
-        maybe('custodyStart', partialDate),
+        adoptionOnly(maybe('start', partialDate)),
+        adoptionOnly(maybe('custodyStart', partialDate)),
       ],
     },
   },

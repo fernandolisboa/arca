@@ -11,6 +11,7 @@ import type { Duration } from '../calendar/duration.js';
 import type { FactKey } from './facts.js';
 import { type CaseSnapshot, endpoints } from './snapshot.js';
 import { type QuestionId, questionIds } from './questions.js';
+import { peopleAskedLater, unionQuestions } from './asked-later.js';
 
 /** The guided question that sets each fact the rules read (spec 0007, R4 and R6). */
 export const questionForFact = {
@@ -199,6 +200,42 @@ export function decisiveQuestions(
         (flowOrder.get(left.question) ?? 0) - (flowOrder.get(right.question) ?? 0) ||
         left.personId.localeCompare(right.personId),
     );
+}
+
+/** Facts that only a union marks: without one recorded, its completeness question settles them. */
+const unionFacts: ReadonlySet<FactKey> = new Set<FactKey>([
+  'person.hasSpouse',
+  'person.hasPartner',
+]);
+
+/**
+ * The decisive questions, with those about the unions and own children of someone too young for
+ * them set apart (ADR-0036). Only the order of asking changes, never a result.
+ */
+export function orderedDecisiveQuestions(
+  results: readonly { readonly missingFacts: readonly MissingFact[] }[],
+  kept: ReadonlySet<string>,
+  snapshot: Pick<CaseSnapshot, 'people' | 'relationships' | 'recordedOn'>,
+): { readonly first: DecisiveQuestion[]; readonly later: DecisiveQuestion[] } {
+  const young = peopleAskedLater(snapshot);
+  const waits = (missing: MissingFact) => {
+    if (missing.kind === 'marker') {
+      return young.has(missing.personId) && unionQuestions.has(questionForMarker[missing.marker]);
+    }
+    if (missing.kind !== 'fact' || !young.has(missing.personId)) return false;
+    const key = resolveFactReference(missing.reference)?.key;
+    return key !== undefined && unionFacts.has(key);
+  };
+  const ask = (picked: (missing: MissingFact) => boolean) =>
+    decisiveQuestions(
+      results.map(({ missingFacts }) => ({ missingFacts: missingFacts.filter(picked) })),
+      kept,
+      bornOnOf(snapshot),
+    );
+  return {
+    first: ask((missing) => !waits(missing)),
+    later: ask((missing) => missing.kind === 'marker' && waits(missing)),
+  };
 }
 
 /** An amount in the currency's units, as a decimal. */

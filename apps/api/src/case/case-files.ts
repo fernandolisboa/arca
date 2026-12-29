@@ -1119,7 +1119,14 @@ export function createCaseFiles({
         const rows = await readEffective(tx, accountId);
         if (rows === undefined) return null;
         const own = await readOwnProposals(tx, rows, accountId);
-        return caseQuestions(rows, countries, { occupations, studyFields }, own, known);
+        return caseQuestions(
+          rows,
+          countries,
+          { occupations, studyFields },
+          own,
+          known,
+          evaluation.today(),
+        );
       }),
 
     playback: (accountId) =>

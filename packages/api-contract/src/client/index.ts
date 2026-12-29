@@ -30,6 +30,7 @@ export {
   languageCodes,
   questionFlow,
   questionSteps,
+  unionQuestionsFromAge,
   reportLocales,
   reportStyles,
   apiPathSegments,

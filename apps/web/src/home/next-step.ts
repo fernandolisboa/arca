@@ -1,4 +1,5 @@
 import type { CaseQuestions, CaseView } from '@arca/api-contract/client';
+import { questionProgress } from '../questions/progress.js';
 
 /** The case's stages as the home screen lists them, in order. */
 export const stages = ['family', 'questions', 'routes'] as const;
@@ -7,12 +8,12 @@ export type Stage = (typeof stages)[number];
 export interface NextStep {
   /** The stage the family is on; the ones before it are done. */
   readonly stage: Stage;
-  /** Guided questions answered so far, "Não sei" included, over all the questions shown. */
+  /** Guided questions answered so far, "Não sei" included, over all the questions asked first. */
   readonly answered: number;
   readonly total: number;
 }
 
-/** One kept person's questionnaire: questions answered, "Não sei" included, over those shown. */
+/** One kept person's questionnaire: questions answered, "Não sei" included, over those asked first. */
 export interface PersonAnswers {
   readonly personId: string;
   readonly answered: number;
@@ -26,14 +27,10 @@ export interface PersonAnswers {
 export function keptAnswers(questions: CaseQuestions | undefined): readonly PersonAnswers[] {
   return (questions?.people ?? [])
     .filter((person) => person.kept)
-    .map((person) => {
-      const asked = person.steps.flatMap((step) => step.questions);
-      return {
-        personId: person.personId,
-        answered: asked.filter((question) => question.answer !== undefined).length,
-        total: asked.length,
-      };
-    });
+    .map((person) => ({
+      personId: person.personId,
+      ...questionProgress(person.steps.flatMap((step) => step.questions)),
+    }));
 }
 
 /**

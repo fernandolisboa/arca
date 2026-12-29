@@ -59,6 +59,7 @@ async function fixturePlan(page: Page, people: { ana: string; child: string }) {
     engineCommit: 'e2e',
     results: [result(people.ana, [people.child])],
     questions: [],
+    laterQuestions: [],
   };
   // The answers as JSON on the wire, before the client's schema reads them.
   let plan: Record<string, unknown> = {
