@@ -662,22 +662,29 @@ function MoneyEditor({
   );
 }
 
+/** Whether an item asks the field, by the other field it hangs on. */
+const isAsked = ({ onlyWhen }: QuestionField, item: Record_) =>
+  onlyWhen === undefined || item[onlyWhen.key] === onlyWhen.value;
+
 function ItemFields({
   questionId,
   fields,
   item,
+  kept,
   onChange,
   context,
 }: {
   readonly questionId: string;
   readonly fields: readonly QuestionField[];
   readonly item: Record_;
+  /** Fields that stay whatever the others say, such as a relationship's date stored before. */
+  readonly kept?: ReadonlySet<string>;
   readonly onChange: (item: Record_) => void;
   readonly context: QuestionContext;
 }) {
   const names = useNames();
   const asked = (field: QuestionField, values: Record_) =>
-    field.onlyWhen === undefined || values[field.onlyWhen.key] === field.onlyWhen.value;
+    kept?.has(field.key) === true || isAsked(field, values);
   return (
     <>
       {fields
@@ -769,12 +776,7 @@ function useItemSummary(questionId: string, fields: readonly QuestionField[]) {
 
 /** Whether an item still lacks an answer its question needs, so it opens for editing. */
 const lacksNeeded = (fields: readonly QuestionField[], item: Record_) =>
-  fields.some(
-    (field) =>
-      !field.optional &&
-      (field.onlyWhen === undefined || item[field.onlyWhen.key] === field.onlyWhen.value) &&
-      item[field.key] === undefined,
-  );
+  fields.some((field) => !field.optional && isAsked(field, item) && item[field.key] === undefined);
 
 /**
  * A list question: each item a row that opens to edit, a button to add one, and, while nothing is
@@ -988,7 +990,7 @@ export function QuestionEditor({
   readonly onChange: (value: unknown) => void;
   readonly context: QuestionContext;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const hinted = hint === undefined ? {} : { hint };
   switch (input.kind) {
     case 'list':
@@ -1009,25 +1011,39 @@ export function QuestionEditor({
     case 'complete': {
       const names = (related ?? []).map((id) => context.names.get(id) ?? '');
       const listed =
-        names.length === 0
-          ? t('questions.relatedNone')
-          : t('questions.related', {
-              names: new Intl.ListFormat(undefined, { type: 'conjunction' }).format(names),
-            });
+        related === undefined
+          ? undefined
+          : names.length === 0
+            ? t('questions.relatedNone', { question: questionId })
+            : t('questions.related', {
+                question: questionId,
+                names: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(names),
+              });
+      // With nobody listed, "yes" says there is none.
+      const nobody = listed !== undefined && names.length === 0;
       return (
         <ChoiceGroup
           inline
           legendHidden
           legend={legend}
-          description={listed}
-          before={
-            <p aria-hidden className="text-muted">
-              {listed}
-            </p>
-          }
+          {...(listed === undefined
+            ? {}
+            : {
+                description: listed,
+                before: (
+                  <p aria-hidden className="text-muted">
+                    {listed}
+                  </p>
+                ),
+              })}
           choices={[
-            { value: 'yes', label: t('questions.complete.yes') },
-            { value: 'no', label: t('questions.complete.no') },
+            {
+              value: 'yes',
+              label: nobody
+                ? t('questions.complete.nobody', { question: questionId })
+                : t('questions.complete.yes', { question: questionId }),
+            },
+            { value: 'no', label: t('questions.complete.no', { question: questionId }) },
           ]}
           value={value === true ? 'yes' : value === false ? 'no' : ''}
           onChange={(chosen) => {
@@ -1142,6 +1158,13 @@ function RelationshipsEditor({
 }) {
   const { t } = useTranslation();
   const hintId = useId();
+  const [stored] = useState(value);
+  const storedKeys = (id: unknown) => {
+    const row = (Array.isArray(stored) ? stored.filter(isRecord) : []).find(
+      (entry) => entry['id'] === id,
+    );
+    return new Set(Object.keys(row ?? {}));
+  };
   const rows = Array.isArray(value) ? value.filter(isRecord) : [];
   const name = (id: unknown) => (typeof id === 'string' ? (context.names.get(id) ?? '') : '');
   const title = (row: Record_) => {
@@ -1174,6 +1197,7 @@ function RelationshipsEditor({
             questionId={questionId}
             fields={row['kind'] === 'parent' ? input.parent : input.couple}
             item={row}
+            kept={storedKeys(row['id'])}
             context={context}
             onChange={(next) => {
               onChange(rows.map((entry) => (entry['id'] === row['id'] ? next : entry)));

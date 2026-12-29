@@ -1,10 +1,12 @@
 import type { CaseQuestions } from '@arca/api-contract/routes';
 import {
+  type CalendarDate,
   type KnownCodes,
   type ProposalStatus,
   type QuestionId,
   type QuestionState,
   answerOf,
+  askedLater,
   proposable,
   proposalFits,
   shownProposal,
@@ -63,6 +65,8 @@ export function caseQuestions(
   },
   own: readonly OwnProposal[],
   known: KnownCodes,
+  /** Today in São Paulo, which the person's age is read at. */
+  today: CalendarDate,
 ): CaseQuestions {
   const personOf = new Map(
     rows.people.flatMap(({ id, accountId }) => (accountId === null ? [] : [[accountId, id]])),
@@ -133,6 +137,9 @@ export function caseQuestions(
               return {
                 id: question.id,
                 ...(answer === undefined ? {} : { answer }),
+                ...(answer === undefined && askedLater(question.id, state, person.id, today)
+                  ? { later: true as const }
+                  : {}),
                 ...(suggestions.length === 0 ? {} : { suggestions }),
                 ...(mine === undefined ? {} : { proposal: { id: mine.id, status: mine.status } }),
                 ...(question.target.kind === 'marker'

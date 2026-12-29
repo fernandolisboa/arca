@@ -747,6 +747,25 @@ describe('guided questions (spec 0007, R4)', () => {
     ).toEqual(['children']);
   });
 
+  it("leaves a small child's union questions for later until they are answered", async () => {
+    const { alice, people } = await family();
+    const later = async () =>
+      [...(await answersOf(alice, people.child)).values()].flatMap((question) =>
+        question.later === true ? [question.id] : [],
+      );
+    const answer = (questionId: QuestionId, value: unknown) =>
+      files.answerQuestions(alice, {
+        personId: people.child,
+        answers: [{ questionId, answer: value }],
+      });
+    viewOf(await answer('birthDate', '2018'));
+    expect(await later()).toEqual(['allSpouses', 'allPartners', 'allChildren']);
+    viewOf(await answer('allSpouses', true));
+    expect(await later()).toEqual(['allPartners', 'allChildren']);
+    viewOf(await answer('birthDate', '1990'));
+    expect(await later()).toEqual([]);
+  });
+
   it('adds, changes and drops the assets a person holds, and edits relationship details', async () => {
     const { alice, people } = await family();
     viewOf(

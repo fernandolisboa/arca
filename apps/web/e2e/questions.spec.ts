@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { family, signedIn } from './case-accounts.js';
+import { addPerson, family, signedIn } from './case-accounts.js';
 import { pickCountry } from './country-picker.js';
 import { resetRateLimits } from './postgres/accounts.js';
 import { watchProblems } from './problems.js';
@@ -123,7 +123,7 @@ test('fills a family in step by step, with "Não sei", and reads it back', async
   await radio(finances, 'Tipo', 'De trabalho, como salário ou serviços');
   await pickCountry(finances, 'País de onde vem', 'Brasil');
   await radio(finances, 'Ana depende do dinheiro de alguém do caso?', 'Não depende de ninguém');
-  await radio(finances, 'Esses são todos os bens de Ana?', 'Sim, são todos');
+  await radio(finances, 'Todos os bens de Ana estão anotados?', 'Sim, todos');
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
     .analyze();
@@ -140,9 +140,9 @@ test('fills a family in step by step, with "Não sei", and reads it back', async
   await saveAndGo(history, 'Família');
 
   const relatives = step(page, 'Família');
-  const children = group(relatives, 'Esses são todos os filhos de Ana?');
-  await expect(children.getByText('Anotados: Criança.').first()).toBeVisible();
-  await children.getByRole('radio', { name: 'Sim, são todos' }).check();
+  const children = group(relatives, 'Todos os filhos de Ana estão anotados?');
+  await expect(children.getByText('No caso até agora: Criança.').first()).toBeVisible();
+  await children.getByRole('radio', { name: 'Sim, todos' }).check();
   await radio(relatives, 'Filiação', 'Biológica');
   await relatives.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('Respostas salvas.')).toBeVisible();
@@ -208,6 +208,89 @@ test('fills a family in step by step, with "Não sei", and reads it back', async
   await expect(step(page, 'Dados básicos')).toBeVisible();
   await expect(group(step(page, 'Dados básicos'), 'Quando Criança nasceu?')).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test.describe('with a browser in English', () => {
+  test.use({ locale: 'en-US' });
+
+  test('asks a small child only what makes sense, and every count agrees', async ({ page }) => {
+    const problems = watchProblems(page);
+    await signedIn(page);
+    await family(page);
+    const second = await addPerson(page, 'Davi');
+    await second
+      .getByLabel('Vínculo', { exact: true })
+      .selectOption({ label: 'Davi é filha ou filho de' });
+    await second.getByLabel('Com quem').selectOption({ label: 'Ana' });
+    await second.getByRole('button', { name: 'Anotar vínculo' }).click();
+    await expect(second.getByText('Ana é mãe ou pai de Davi')).toBeVisible();
+
+    await page.goto(`${databaseServer.origin}/family/questions?question=allChildren`);
+    const relatives = step(page, 'Família');
+    await expect(
+      group(relatives, 'Todos os filhos de Ana estão anotados?')
+        .getByText('No caso até agora: Criança e Davi.')
+        .first(),
+    ).toBeVisible();
+    const unions = group(relatives, 'Todas as uniões estáveis de Ana estão anotadas?');
+    await expect(unions.getByText('Nenhuma união estável anotada ainda.').first()).toBeVisible();
+    await expect(unions.getByRole('radio', { name: 'Pode faltar alguma' })).toBeVisible();
+
+    // The adoption's dates show only once the link is an adoption, and go when it no longer is.
+    const kind = group(relatives, 'Filiação').first();
+    await kind.getByRole('radio', { name: 'Biológica' }).check();
+    await expect(relatives.getByRole('group', { name: 'Desde quando' })).toHaveCount(0);
+    await expect(relatives.getByRole('group', { name: 'Guarda desde quando' })).toHaveCount(0);
+    await kind.getByRole('radio', { name: 'Adotiva' }).check();
+    await expect(relatives.getByRole('group', { name: 'Desde quando' })).toHaveCount(2);
+    await kind.getByRole('radio', { name: 'Biológica' }).check();
+    await expect(relatives.getByRole('group', { name: 'Desde quando' })).toHaveCount(0);
+
+    const people = page.getByRole('navigation', { name: 'Respostas de' });
+    const child = people.getByRole('button', { name: /^Criança/ });
+    const total = async () => Number(/\/(\d+)/.exec((await child.textContent()) ?? '')?.[1]);
+    await child.click();
+    const asked = await total();
+    const born = group(step(page, 'Dados básicos'), 'Quando Criança nasceu?');
+    await born.getByLabel('Ano').fill(String(new Date().getFullYear() - 8));
+    await saveAndGo(step(page, 'Dados básicos'), 'Estudos e idiomas');
+    await expect(step(page, 'Estudos e idiomas')).toBeVisible();
+    expect(await total()).toBe(asked - 3);
+
+    // Folded apart, still there to answer, and open when a link asks for one of them.
+    const steps = page.getByRole('navigation', { name: 'Etapas' });
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      await steps.getByRole('button', { name: /Família/ }).click();
+    } else {
+      await steps.getByRole('combobox').selectOption('family');
+    }
+    const childStep = step(page, 'Família');
+    const marriages = group(
+      childStep,
+      'Todos os casamentos de Criança estão anotados, inclusive os que acabaram?',
+    );
+    await expect(marriages).toHaveCount(0);
+    await childStep.getByRole('button', { name: 'Casamentos, uniões e filhos de Criança' }).click();
+    await expect(marriages).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+      .analyze();
+    expect(violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)])).toEqual([]);
+    const progress = /\d+\/\d+/.exec((await child.textContent()) ?? '')?.[0] ?? '';
+
+    await page.goto(`${databaseServer.origin}/`);
+    await expect(page.getByRole('progressbar', { name: 'Criança' })).toHaveAttribute(
+      'aria-valuetext',
+      progress.replace('/', ' de '),
+    );
+
+    await page.goto(`${databaseServer.origin}/family/results`);
+    await expect(
+      page.getByRole('heading', { level: 4, name: /^Perguntas que mudam o resultado/ }),
+    ).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('casamentos de Criança');
+    expect(problems).toEqual([]);
+  });
 });
 
 test('lists every route for the family by its status, with nothing hidden behind it', async ({
