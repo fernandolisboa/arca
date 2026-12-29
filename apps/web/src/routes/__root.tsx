@@ -6,7 +6,7 @@ import {
   type NavCurrent,
   type ShellLinkProps,
 } from '@arca/ui';
-import { Link, Outlet, createRootRoute, useLocation } from '@tanstack/react-router';
+import { Link, Outlet, createRootRoute, useLocation, useMatches } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useScreensKey } from '../account.js';
 import { appearance, useAppearance } from '../appearance/store.js';
@@ -59,6 +59,9 @@ function Shell() {
   const place = locate(pathname);
 
   const screensKey = useScreensKey();
+  const fromLink = useMatches({
+    select: (matches) => matches.at(-1)?.staticData.fromLink === true,
+  });
   const areas: NavArea[] = menuAreas.map((area) => ({
     id: area.id,
     label: t(`shell.areas.${area.id}`),
@@ -147,7 +150,7 @@ function Shell() {
           {t('session.signOutFailure')}
         </p>
       )}
-      <Outlet key={screensKey} />
+      <Outlet key={fromLink ? 'link' : screensKey} />
     </AppShell>
   );
 }

@@ -57,7 +57,6 @@ export {
   routes,
   bestRouteStatus,
   routeCountry,
-  routeStatusOrder,
   ownCriteriaLimit,
   ownCriterionNameLimit,
   maxDismissedSuggestions,

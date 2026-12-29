@@ -53,13 +53,19 @@ export function Page({
   );
 }
 
-/** Where a page keeps its side column; `detail` is a wider one at the end, for what is picked. */
-type SideAt = 'start' | 'end' | 'detail';
+/**
+ * Where a page keeps its side column: at the `start` for an index, or a `list` that already fits
+ * beside its content on a tablet; at the `end`, or wider there as a `third` of the page or for the
+ * `detail` of what is picked.
+ */
+type SideAt = 'start' | 'list' | 'end' | 'third' | 'detail';
 
 /** The columns of a page with a side column, shared with its loading state so nothing jumps. */
 export const columnsClass: Readonly<Record<SideAt, string>> = {
   start: 'lg:grid-cols-[17rem_minmax(0,1fr)]',
+  list: 'md:grid-cols-[17rem_minmax(0,1fr)]',
   end: 'lg:grid-cols-[minmax(0,1fr)_22rem]',
+  third: 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]',
   detail: 'lg:grid-cols-[minmax(0,1fr)_minmax(24rem,32rem)]',
 };
 
@@ -129,7 +135,7 @@ export function PageColumns({
   readonly sideAt?: SideAt;
   readonly children: ReactNode;
 }) {
-  const atStart = sideAt === 'start';
+  const atStart = sideAt === 'start' || sideAt === 'list';
   return (
     <div
       className={`grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:gap-8 ${columnsClass[sideAt]}`}

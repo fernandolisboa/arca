@@ -52,21 +52,37 @@ export function useScreensKey(): number {
   );
 }
 
+/** Changes of account under way in this tab, which end by asking for the session themselves. */
+let changing = 0;
+
 /**
- * After a sign-in, a registration or a sign-out in this tab, nothing cached for the previous
- * account may show: reset, not invalidated, so no screen renders the old data while the new one
- * loads. Its vault closes and is forgotten on this device, and its push subscription ends. The
- * screen that asked stays, since it leads on from here.
+ * This tab changed the account, so nothing cached for the previous one may show: reset, not
+ * invalidated, so no screen renders the old data while the new one loads. Its vault closes and is
+ * forgotten on this device, and its push subscription ends. The screen that asked stays, since it
+ * leads on from here.
  */
-export async function resetAccount(queryClient: QueryClient): Promise<void> {
-  await forgetDevice();
-  shown = undefined;
+async function resetAccount(queryClient: QueryClient): Promise<void> {
   otherTabs.postMessage(null);
+  changing += 1;
+  try {
+    await forgetDevice();
+  } finally {
+    changing -= 1;
+  }
   // Only the session is fetched again; the rest goes, so a screen still open fetches its own
   // list after the session answers, never with the old one's cookie gone.
   queryClient.removeQueries({ predicate: isAccountQuery });
   await queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
 }
+
+/** After a sign-in or a registration in this tab. */
+export async function enterAccount(queryClient: QueryClient): Promise<void> {
+  shown = undefined;
+  await resetAccount(queryClient);
+}
+
+/** After the session ended in this tab: by signing out, or with the account or this device. */
+export const leaveAccount = resetAccount;
 
 /**
  * The session ended elsewhere, such as in another tab. Its last answer goes too, so a later check
@@ -97,19 +113,20 @@ function switchAccount(queryClient: QueryClient): void {
  * signs in or out and when the API refuses any call; a session that ended or now belongs to
  * someone else takes everything the page held of the last one with it.
  */
-export function watchAccount(queryClient: QueryClient): void {
+export function watchAccount(queryClient: QueryClient): () => void {
   const { queryKey } = sessionQuery;
   const askAgain = () => {
-    if (queryClient.getQueryData(queryKey) === undefined) return;
+    if (changing > 0 || queryClient.getQueryData(queryKey) === undefined) return;
     void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
   };
-  onRefused(askAgain);
-  otherTabs.addEventListener('message', () => {
+  const onOtherTab = () => {
     void queryClient.invalidateQueries({ queryKey });
-  });
-  queryClient.getQueryCache().subscribe(({ query }) => {
+  };
+  const stopRefused = onRefused(askAgain);
+  otherTabs.addEventListener('message', onOtherTab);
+  const stopSession = queryClient.getQueryCache().subscribe(({ query }) => {
     const [subject] = query.queryKey as QueryKey;
-    if (subject !== queryKey[0]) return;
+    if (changing > 0 || subject !== queryKey[0]) return;
     const { data, error, status } = query.state as QueryState<SessionResponse>;
     if (data === undefined) return;
     if (isSignedOut(error)) {
@@ -120,4 +137,9 @@ export function watchAccount(queryClient: QueryClient): void {
       if (previous !== undefined) switchAccount(queryClient);
     }
   });
+  return () => {
+    stopRefused();
+    otherTabs.removeEventListener('message', onOtherTab);
+    stopSession();
+  };
 }

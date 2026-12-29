@@ -4,8 +4,11 @@ import { queryOptions } from '@tanstack/react-query';
 const refusedListeners = new Set<() => void>();
 
 /** Runs when the API answers 401 to any call but the session's own, whose answer says it itself. */
-export function onRefused(listener: () => void): void {
+export function onRefused(listener: () => void): () => void {
   refusedListeners.add(listener);
+  return () => {
+    refusedListeners.delete(listener);
+  };
 }
 
 const send = globalThis.fetch;

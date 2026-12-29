@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resetAccount } from './account.js';
+import { leaveAccount } from './account.js';
 import { caseQuery, sessionQuery } from './api.js';
 import { textLinkClass } from './forms/text-link.js';
 import { passkeys } from './platform.js';
@@ -94,7 +94,7 @@ export function AccountDeletionSection() {
     requestDeletion()
       .then(async (dueAt) => {
         setState({ dueAt });
-        await resetAccount(queryClient);
+        await leaveAccount(queryClient);
       })
       .catch((error: unknown) => {
         setState({ failure: commonFailure(error) });

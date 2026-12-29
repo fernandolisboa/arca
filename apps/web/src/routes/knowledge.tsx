@@ -58,7 +58,7 @@ import {
   spanSummary,
 } from '../knowledge/version-lists.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page, PageLoading } from '../page.js';
+import { columnsClass, Page, PageLoading } from '../page.js';
 import { storedChoice } from '../stored-choice.js';
 import { useMediaQuery } from '../use-media-query.js';
 import { useSession } from '../session.js';
@@ -74,7 +74,7 @@ const layouts = ['countries', 'grid', 'side'] as const;
 type Layout = (typeof layouts)[number];
 const storedLayout = storedChoice<Layout>('arca.knowledge-layout', layouts, 'countries');
 /** Where each layout keeps its side column, for the page while it loads. */
-const loadingSides = { countries: { side: 'start' }, grid: {}, side: { side: 'end' } } as const;
+const loadingSides = { countries: { side: 'list' }, grid: {}, side: { side: 'third' } } as const;
 const layoutIcons = { countries: 'sideList', grid: 'cards', side: 'sidePanel' } as const;
 
 type Section = 'rules' | 'requests';
@@ -323,7 +323,7 @@ function VersionLists({
   if (layout === 'side') {
     const requestsTitle = t('knowledge.lists.requestsTitle');
     return (
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className={`grid items-start gap-8 ${columnsClass.third}`}>
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex items-end justify-between gap-4">
             {statusTabs}
@@ -443,7 +443,7 @@ function CountryLayout({
   const country =
     shown === undefined || shown.country === comparisonsKey ? undefined : shown.country;
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className={`grid items-start gap-6 ${columnsClass.list}`}>
       <nav aria-label={countriesLabel} className={`overflow-hidden ${cardClass}`}>
         <ul className="flex flex-col divide-y divide-line">
           {entries.map((entry) => (

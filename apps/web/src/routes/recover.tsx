@@ -22,11 +22,14 @@ import {
 } from '../recovery.js';
 import { useLinkToken } from '../use-link-token.js';
 import { forgetVault } from '../vault-guard.js';
+import { reportCaught } from '../monitoring.js';
+import { useHoldSignOut } from '../sign-out.js';
+import { signOutWaitMs, within } from '../time-limit.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
 export const Route = createFileRoute('/recover')({
   component: Recover,
-  staticData: { title: 'recover.request.title' },
+  staticData: { title: 'recover.request.title', fromLink: true },
 });
 
 /**
@@ -128,6 +131,8 @@ function RedeemCode({
   const [code, setCode] = useState('');
   const [waiting, setWaiting] = useState(false);
   const [failure, setFailure] = useState<RedeemFailure>();
+  // The answer replaces the old code with one not seen yet.
+  useHoldSignOut('recoveryCode', waiting);
 
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -176,6 +181,7 @@ function RedeemCode({
 
 function NewCode({ code, onKept }: { readonly code: string; readonly onKept: () => void }) {
   const { t } = useTranslation();
+  useHoldSignOut('recoveryCode', true);
   return (
     <Page narrow title={t('recover.newCode.title')} lead={t('recover.newCode.lead')}>
       <RecoveryCodeSheet
@@ -214,7 +220,7 @@ function CreatePasskey({ token }: { readonly token: string }) {
     setState('waiting');
     createRecoveryPasskey(passkeys, token)
       // A recovery forgets the vault identity wrapped on this device (ADR-0018), best effort.
-      .then(() => forgetVault().catch(() => undefined))
+      .then(() => within(signOutWaitMs, forgetVault()).catch(reportCaught))
       .then(() => {
         setState('done');
       })

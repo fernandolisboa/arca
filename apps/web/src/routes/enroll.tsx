@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resetAccount } from '../account.js';
+import { enterAccount } from '../account.js';
 import { sessionQuery } from '../api.js';
 import {
   linkRequestFailure,
@@ -25,7 +25,7 @@ import { usePasskeyAvailable } from '../use-passkey-available.js';
 
 export const Route = createFileRoute('/enroll')({
   component: Enroll,
-  staticData: { title: 'enroll.request.title' },
+  staticData: { title: 'enroll.request.title', fromLink: true },
 });
 
 /** The enrollment code as the owner types it: no autofill, no autocorrect. */
@@ -138,7 +138,7 @@ function Register({
     setWaiting(true);
     registerFromLink(passkeys, { token, code })
       .then(async () => {
-        await resetAccount(queryClient);
+        await enterAccount(queryClient);
         await navigate({ to: '/recovery-kit' });
       })
       .catch(async (error: unknown) => {

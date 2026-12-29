@@ -39,24 +39,8 @@ async function signedInOwner(page: Page) {
   return { credential, userId, email, code, authenticator };
 }
 
-/**
- * Recovery in a browser with no session and an empty authenticator, as on a new phone: the link
- * from the outbox, the code typed loosely, the new code kept, then the new passkey.
- */
-async function recoverIn(browser: Browser, page: Page, email: string, code: string) {
-  const context = await browser.newContext({
-    viewport: page.viewportSize(),
-    isMobile: test.info().project.name === 'phone',
-    hasTouch: test.info().project.name === 'phone',
-  });
-  const recovering = await context.newPage();
-  await reportViolations(recovering);
-  const problems = watchProblems(recovering);
-  const authenticator = await virtualAuthenticator(recovering, newCredential(), {
-    userId: '00000000-0000-4000-8000-000000000000',
-  });
-  await authenticator.clear();
-
+/** The link from the outbox and the code, typed loosely, up to the new code on screen. */
+async function redeem(recovering: Page, email: string, code: string) {
   await recovering.goto(`${databaseServer.origin}/sign-in`);
   await recovering.getByRole('link', { name: 'Recuperar a conta' }).click();
   await expect(
@@ -85,6 +69,27 @@ async function recoverIn(browser: Browser, page: Page, email: string, code: stri
   await expect(
     recovering.getByRole('heading', { level: 2, name: 'Seu novo código de recuperação' }),
   ).toBeVisible();
+}
+
+/**
+ * Recovery in a browser with no session and an empty authenticator, as on a new phone: the link
+ * from the outbox, the code typed loosely, the new code kept, then the new passkey.
+ */
+async function recoverIn(browser: Browser, page: Page, email: string, code: string) {
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    isMobile: test.info().project.name === 'phone',
+    hasTouch: test.info().project.name === 'phone',
+  });
+  const recovering = await context.newPage();
+  await reportViolations(recovering);
+  const problems = watchProblems(recovering);
+  const authenticator = await virtualAuthenticator(recovering, newCredential(), {
+    userId: '00000000-0000-4000-8000-000000000000',
+  });
+  await authenticator.clear();
+
+  await redeem(recovering, email, code);
   await expectAccessibleFit(recovering);
   await recovering.getByLabel('Guardei o código num lugar seguro').check();
   await recovering.getByRole('button', { name: 'Continuar' }).click();
@@ -132,6 +137,41 @@ test('recovers from the link and the code, restricting the old session until it 
   await expect(page.getByText(/^Falta guardar o seu kit de recuperação\./)).toBeVisible();
   await expect(page.getByText(/^Alguém pediu a recuperação/)).toHaveCount(0);
   expect(problems).toEqual([]);
+});
+
+test('keeps the new code on screen when the session in the browser ends, and asks before leaving it', async ({
+  context,
+  page,
+}) => {
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential);
+  const code = await seedRecoveryCode(userId);
+  // Someone else's session, on a computer they share.
+  await signedInOwner(page);
+  const signOut = (tab: Page) =>
+    tab.getByRole('main').getByRole('button', { name: 'Sair', exact: true });
+  await page.goto(`${databaseServer.origin}/settings?section=account`);
+  await expect(signOut(page)).toBeVisible();
+
+  const recovering = await context.newPage();
+  await recovering.setViewportSize({ width: 1280, height: 800 });
+  await redeem(recovering, email, code);
+  const newCode = recovering.getByRole('group', { name: 'Código de recuperação' });
+  await expect(newCode).toBeVisible();
+
+  const leave = recovering
+    .getByRole('navigation', { name: 'Navegação principal' })
+    .getByRole('button', { name: 'Sair', exact: true });
+  await leave.click();
+  const question = recovering.getByRole('dialog', {
+    name: 'Você ainda não guardou o seu novo código de recuperação',
+  });
+  await question.getByRole('button', { name: 'Voltar e guardar' }).click();
+  await expect(question).toBeHidden();
+
+  await signOut(page).click();
+  await expect(leave).toHaveCount(0);
+  await expect(newCode).toBeVisible();
 });
 
 test('ends the restricted sessions once the recovery passkey becomes active', async ({

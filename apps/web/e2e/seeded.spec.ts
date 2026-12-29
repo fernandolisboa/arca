@@ -69,11 +69,13 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   await expect(page.getByText(`Você entrou como ${account.email}.`)).toBeVisible();
   const { version, fallback } = await eb5InEffect(page);
 
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expectSameShapeWhileLoading(page, `${databaseServer.origin}/knowledge`, {
-    held: '**/v1/knowledge/versions',
-    columns: true,
-  });
+  for (const width of [820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectSameShapeWhileLoading(page, `${databaseServer.origin}/knowledge`, {
+      held: '**/v1/knowledge/versions',
+      columns: true,
+    });
+  }
 
   await page.goto(`${databaseServer.origin}/settings`);
   await page

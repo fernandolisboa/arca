@@ -70,7 +70,7 @@ function Family() {
     );
   }
   if (session.data === undefined)
-    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="end" />;
+    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="third" />;
   if (!session.data.confirmed) {
     return (
       <Page narrow title={t('family.title')}>
@@ -93,7 +93,7 @@ function Family() {
     );
   }
   if (!familyCase.isSuccess)
-    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="end" />;
+    return <PageLoading title={t('family.title')} lead={t('family.lead')} side="third" />;
   const view = familyCase.data.case;
   return (
     <Page

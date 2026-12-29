@@ -8,6 +8,8 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     /** Its name in the browser tab: a fixed message, never a person's data. */
     readonly title: MessageKey;
+    /** It works from a link's one-time token, not the session, so it outlives an account's end. */
+    readonly fromLink?: true;
   }
 }
 

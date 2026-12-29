@@ -20,7 +20,7 @@ import {
 } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page, PageLoading, type PageLoadingProps } from '../page.js';
+import { columnsClass, Page, PageLoading, type PageLoadingProps } from '../page.js';
 import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
@@ -103,7 +103,7 @@ function ReportsBoard({
   const mineId = useId();
   const sharedId = useId();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+    <div className={`grid items-start gap-6 ${columnsClass.end} lg:gap-8`}>
       <div className="flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
         <section aria-labelledby={mineId} className="flex flex-col gap-4">
           <h3 id={mineId} className="font-display text-lead">

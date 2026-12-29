@@ -1,4 +1,4 @@
-import { resetAccount } from '../account.js';
+import { leaveAccount } from '../account.js';
 import {
   pendingPasskeyHours,
   type DevicePasskey,
@@ -78,7 +78,7 @@ function Devices() {
         // The control that had focus may leave with its card, so focus moves to the result.
         statusRef.current?.focus();
         await (endsThisSession
-          ? resetAccount(queryClient)
+          ? leaveAccount(queryClient)
           : Promise.all([
               queryClient.invalidateQueries({ queryKey: devicesQuery.queryKey }),
               queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey }),

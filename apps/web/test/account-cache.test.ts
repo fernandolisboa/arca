@@ -1,7 +1,7 @@
 import { ApiError, routes, type SessionResponse } from '@arca/api-contract/client';
 import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetAccount, watchAccount } from '../src/account.js';
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { enterAccount, leaveAccount, watchAccount } from '../src/account.js';
 import {
   api,
   devicesQuery,
@@ -98,17 +98,20 @@ afterAll(() => {
 beforeEach(async () => {
   vi.clearAllMocks();
   respond.mockRejectedValue(new TypeError('offline'));
-  await resetAccount(new QueryClient());
+  await enterAccount(new QueryClient());
   vi.clearAllMocks();
   queryClient = new QueryClient();
-  watchAccount(queryClient);
+  onTestFinished(watchAccount(queryClient));
   for (const key of [...publicKeys, ...accountKeys]) queryClient.setQueryData(key, { held: true });
 });
+
+/** As a screen does, so the session is read again when it is no longer fresh. */
+const watchSession = () => new QueryObserver(queryClient, sessionQuery).subscribe(() => undefined);
 
 describe('what the page holds of an account', () => {
   it('goes on a change of account, all but the public queries', async () => {
     queryClient.setQueryData(sessionQuery.queryKey, session('ana'));
-    await resetAccount(queryClient);
+    await leaveAccount(queryClient);
     expect(held(accountKeys)).toEqual([]);
     expect(held(publicKeys)).toEqual(publicKeys);
     expect(queryClient.getQueryData(sessionQuery.queryKey)).toBeUndefined();
@@ -116,7 +119,7 @@ describe('what the page holds of an account', () => {
 
   it('goes even when the device refuses to delete the identity', async () => {
     forgetKey.mockRejectedValueOnce(new Error('storage refused'));
-    await resetAccount(queryClient);
+    await leaveAccount(queryClient);
     expect(held(accountKeys)).toEqual([]);
   });
 
@@ -124,7 +127,7 @@ describe('what the page holds of an account', () => {
     vi.useFakeTimers();
     try {
       forgetKey.mockReturnValueOnce(new Promise(() => undefined));
-      const reset = resetAccount(queryClient);
+      const reset = leaveAccount(queryClient);
       await vi.advanceTimersByTimeAsync(3_000);
       await reset;
       expect(held(accountKeys)).toEqual([]);
@@ -173,9 +176,36 @@ describe('what the page holds of an account', () => {
     expect(held(accountKeys)).toEqual([]);
   });
 
-  /** As a screen does, so the session is read again when it is no longer fresh. */
-  const watchSession = () =>
-    new QueryObserver(queryClient, sessionQuery).subscribe(() => undefined);
+  it('goes when a different account follows a sign-out in this tab', async () => {
+    await check(session('ana'));
+    await leaveAccount(queryClient);
+    queryClient.setQueryData(['case'], { held: true });
+    await check(session('bruno'));
+    expect(held(accountKeys)).toEqual([]);
+  });
+
+  it('waits for the change this tab is making, whatever the API refuses meanwhile', async () => {
+    apiAnswers(session('ana'));
+    const stop = watchSession();
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(sessionQuery.queryKey)).toEqual(session('ana'));
+    });
+    let deleted: () => void = () => undefined;
+    forgetKey.mockReturnValueOnce(
+      new Promise((resolve) => {
+        deleted = resolve;
+      }),
+    );
+    apiAnswers(401);
+    respond.mockClear();
+    const leaving = leaveAccount(queryClient);
+    await api.call(routes.getCase).catch(() => undefined);
+    expect(respond).toHaveBeenCalledOnce();
+    deleted();
+    await leaving;
+    expect(held(accountKeys)).toEqual([]);
+    stop();
+  });
 
   it('goes as soon as another tab says the account changed', async () => {
     apiAnswers(session('ana'));

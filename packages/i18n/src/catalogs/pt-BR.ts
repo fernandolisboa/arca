@@ -471,10 +471,16 @@ export const ptBR = {
     signOut: 'Sair',
     signingOut: 'Saindo…',
     signOutFailure: 'Não deu para sair agora. Tente de novo.',
-    /** Signing out while the vault's new secret is on screen, or being made (ADR-0018). */
-    unsavedSecret: {
-      title: 'Você ainda não guardou o segredo do cofre',
-      body: 'Se você sair agora, este segredo some da tela e não aparece de novo. Sem ele, o cofre pode não abrir mais, nem neste dispositivo.',
+    /** Signing out while something shown only once is on screen, or being made (ADR-0018). */
+    unsaved: {
+      vaultSecret: {
+        title: 'Você ainda não guardou o segredo do cofre',
+        body: 'Se você sair agora, este segredo some da tela e não aparece de novo. Sem ele, o cofre pode não abrir mais, nem neste dispositivo.',
+      },
+      recoveryCode: {
+        title: 'Você ainda não guardou o seu novo código de recuperação',
+        body: 'O código antigo já não vale. Se você sair agora, o novo some da tela e não aparece de novo, e sem ele você pode ficar fora da conta.',
+      },
       stay: 'Voltar e guardar',
       leave: 'Sair assim mesmo',
     },
@@ -897,6 +903,7 @@ export const ptBR = {
     signIn: 'Entre para responder às perguntas.',
     noCase: 'Comece o caso na área da família para responder às perguntas.',
     noneKept: 'Você ainda não cuida dos dados de ninguém no caso.',
+    backToRoutes: 'Voltar para as rotas',
     loadFailure: 'Não conseguimos carregar as perguntas agora.',
     retry: 'Tentar de novo',
     person: 'Respostas de',
@@ -1449,10 +1456,11 @@ export const ptBR = {
     loadFailure: 'Não conseguimos avaliar as rotas agora.',
     tooMany: 'Você abriu esta tela muitas vezes na última hora. Espere um pouco e tente de novo.',
     retry: 'Tentar de novo',
-    back: 'Voltar para a área da família',
+    back: 'Voltar para Comparar destinos',
     empty: 'Ainda não há rotas na base de conhecimento.',
     questionsTitle: 'Perguntas que mudam o resultado',
-    questionsLead: 'São as respostas que mais mudam o resultado das rotas.',
+    questionsLead: 'Comece por estas, que mexem em mais rotas.',
+    moreQuestions: '{count, plural, one {Mais # pergunta} other {Mais # perguntas}}',
     noQuestions: 'Nenhuma pergunta pendente muda o resultado agora.',
     later:
       '{count, plural, one {# pergunta sobre casamento, união ou filhos de quem tem menos de {age} anos ficou fora desta lista.} other {# perguntas sobre casamento, união ou filhos de quem tem menos de {age} anos ficaram fora desta lista.}} Algumas rotas só confirmam um dependente depois dessas respostas.',
@@ -1460,10 +1468,14 @@ export const ptBR = {
     decides: '{n, plural, one {Pode mudar # resultado} other {Pode mudar # resultados}}',
     answer: 'Responder',
     askKeeper: 'Peça para quem cuida dos dados de {name} responder: {question}',
+    askKeeperOf: 'Peça para quem cuida dos dados de {name} responder:',
     searchLabel: 'Buscar país ou rota',
     noMatch: 'Nenhuma rota combina com a busca.',
     tableCaption: 'Rotas da família, com a situação de cada pessoa como requerente principal',
     routeColumn: 'Rota',
+    /** The heading of each group of routes: where they stand for the family. */
+    standing:
+      '{standing, select, fits {Alguém da família atende aos requisitos objetivos} open {Falta informação para decidir} other {Não servem para a família hoje}} ({n})',
     openCell: '{route}, {name} como requerente principal:',
     routesTitle: 'Rotas por pessoa',
     detailTitle: 'Detalhes da rota',
@@ -1515,8 +1527,7 @@ export const ptBR = {
     amountUpTo: 'até {max}',
     amountUnknown: 'valor ainda indefinido',
     durationsTitle: 'Prazos',
-    duration: '{title}: de {min} a {max}',
-    source: 'Fonte: {host} · conferida em {date}',
+    duration: '{title}: {duration}',
     someone: 'alguém do caso',
     report: {
       open: 'Avisar regra errada',

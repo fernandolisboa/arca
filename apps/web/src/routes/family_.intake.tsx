@@ -35,7 +35,7 @@ import {
   wholeList,
 } from '../intake/plan.js';
 import { type IntakeProgress, freshProgress, saveIntake } from '../intake/save.js';
-import { Page, PageLoading } from '../page.js';
+import { columnsClass, Page, PageLoading } from '../page.js';
 import { passkeys } from '../platform.js';
 import { useNames } from '../questions/editors.js';
 import { useSentenceText } from '../questions/playback.js';
@@ -254,7 +254,7 @@ function Drafting({
     }
   })();
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+    <div className={`grid items-start gap-6 ${columnsClass.end} lg:gap-8`}>
       <form
         className="flex min-w-0 flex-col gap-4"
         onSubmit={(event: SubmitEvent<HTMLFormElement>) => {
