@@ -88,7 +88,7 @@ function RegionRow({
           {name}
         </PlaceHeader>
         <TotalCell total={region.total} coverage={region.coverage} words={words} />
-        <td data-scrolls className="px-3 py-2">
+        <td className="px-3 py-2">
           {read.length > 0 && (
             <button
               type="button"
@@ -110,7 +110,7 @@ function RegionRow({
           return (
             <td
               key={criterion.id}
-              data-scrolls
+
               className={`p-3 ${weightOf(criterion) === 0 ? 'text-muted' : ''}`}
             >
               {measured(criterion) ? (

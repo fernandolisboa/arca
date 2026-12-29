@@ -66,17 +66,17 @@ export function ComparisonTable({
         <caption className="sr-only">{t('compare.tableCaption')}</caption>
         <thead>
           <tr className="border-b border-line align-bottom">
-            <th scope="col" data-fixed className={`${stickyCell} p-3 font-medium`}>
+            <th scope="col" className={`${stickyCell} p-3 font-medium`}>
               <span className={`block ${placeWidth}`}>{t('compare.countryColumn')}</span>
             </th>
             <th
               scope="col"
-              data-fixed
+
               className={`${stickyTotalCell} p-3 font-medium whitespace-nowrap`}
             >
               {t('compare.totalColumn')}
             </th>
-            <th scope="col" data-scrolls className="p-3">
+            <th scope="col" className="p-3">
               <span className="sr-only">{t('compare.routesColumn')}</span>
             </th>
             {criteria.map((criterion) => (
@@ -126,7 +126,7 @@ function WeightHeader({
   return (
     <th
       scope="col"
-      data-scrolls
+
       className={`min-w-32 p-3 font-normal ${weight === 0 ? 'text-muted' : ''}`}
     >
       <span className="flex flex-col gap-1">
@@ -224,7 +224,7 @@ function CountryRow({
         </PlaceHeader>
         <TotalCell total={country.total} coverage={country.coverage} words={words} />
         {/* The status sits with the routes it is about, so a long name may wrap in the row. */}
-        <td data-scrolls className="px-3 py-0.5 whitespace-nowrap">
+        <td className="px-3 py-0.5 whitespace-nowrap">
           <span className="flex flex-col items-start">
             {country.routeStatus !== null && (
               <StatusChip
@@ -246,7 +246,7 @@ function CountryRow({
           return (
             <td
               key={criterion.id}
-              data-scrolls
+
               className={`p-3 ${weightOf(criterion) === 0 ? 'text-muted' : ''}`}
             >
               {measured(criterion) ? (

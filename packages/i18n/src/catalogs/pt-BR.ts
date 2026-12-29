@@ -1717,7 +1717,7 @@ export const ptBR = {
     noVersion:
       'Os critérios dos países ainda aguardam ativação. Até lá, só contam os critérios que você criar.',
     noActiveData:
-      'Não há dados dos países ativos no momento. Por enquanto, só contam os critérios que você criar.',
+      'No momento, não há dados ativos dos países. Por enquanto, só contam os critérios que você criar.',
     pendingNewer:
       'Há dados mais novos dos países aguardando ativação. Até lá, a comparação usa os dados atuais.',
     jumpToWeights: 'Ajustar os pesos',
@@ -1759,7 +1759,7 @@ export const ptBR = {
     details: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}',
     detailsLabel: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}: {country}',
     suggestionsAndOwn: 'Sugestões e critérios próprios',
-    oldSource: 'fonte antiga',
+    oldSource: 'Fonte desatualizada',
     zeroLeftOut: 'Critérios com peso 0 não aparecem aqui.',
     noData: 'sem dado',
     notRated: 'sem nota',

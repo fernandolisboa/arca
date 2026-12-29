@@ -33,7 +33,8 @@ export function TableScroller({
     const element = scrollerRef.current;
     if (element === null) return undefined;
     const measure = () => {
-      // Keeps a control that gets focus from being brought into view under the pinned columns.
+      // Keeps a control that gets focus from being brought into view under the pinned columns;
+      // set here because their width depends on the text size.
       element.style.scrollPaddingLeft = `${String(pinnedWidth(element))}px`;
       const next = scrollEdges(element);
       setEdges((current) => (sameEdges(current, next) ? current : next));

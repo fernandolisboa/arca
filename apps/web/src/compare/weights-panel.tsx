@@ -65,7 +65,7 @@ export function WeightsPanel({
       </div>
       {group(t('compare.measuredTitle'), t('compare.measuredLead'), objective)}
       {group(t('compare.personalTitle'), t('compare.personalLead'), personal)}
-      {/* Below the weights the cards' layout is long enough, so these wait behind a fold. */}
+      {/* Secondary to the weights, and long: folded so the cards' page stays short. */}
       <details className="border-t border-line pt-3">
         <summary className={`${buttonClass('quiet')} cursor-pointer`}>
           {t('compare.suggestionsAndOwn')}

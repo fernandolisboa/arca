@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { KnowledgeVersions, VersionView } from '@arca/api-contract/client';
+import type {
+  DestinationComparison,
+  KnowledgeVersions,
+  VersionView,
+} from '@arca/api-contract/client';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { family, person, signedIn } from './case-accounts.js';
 import { seededCredential, virtualAuthenticator, withoutAutofill } from './passkeys.js';
@@ -651,6 +655,10 @@ async function memberCompares(browser: Browser) {
     .getByRole('article')
     .evaluateAll((all) => all.map((card) => card.getBoundingClientRect().height));
   expect(Math.max(...heights)).toBeLessThanOrEqual(170);
+  const suggestions = page.getByRole('button', { name: 'Pedir sugestões ao Arca' });
+  await expect(suggestions).toBeHidden();
+  await page.getByText('Sugestões e critérios próprios').click();
+  await expect(suggestions).toBeVisible();
   // A card opens to each criterion's name with its score, and a criterion to its stars.
   await ranking.getByRole('button', { name: 'Notas por critério: Austrália' }).click();
   const scores = ranking.getByRole('article', { name: /Austrália/ });
@@ -663,6 +671,7 @@ async function memberCompares(browser: Browser) {
 
   await saved(hidden.getByRole('button', { name: 'Mostrar de novo: Uruguai' }).click());
   await expect(cards.nth(2)).toHaveText('3º lugar Uruguai');
+  await expectOneActivationMessage(page);
   expect(problems).toEqual([]);
   await context.close();
 }
@@ -723,6 +732,20 @@ async function expectCompactTable(page: Page) {
     document.documentElement.dataset['textSize'] = '100';
   });
   if (size !== null) await page.setViewportSize(size);
+}
+
+/** Without an active version, a pending one is said once, not beside a second message. */
+async function expectOneActivationMessage(page: Page) {
+  const comparison = (url: URL) => url.pathname === '/v1/comparison';
+  await page.route(comparison, async (route) => {
+    const response = await route.fetch();
+    const answer = (await response.json()) as DestinationComparison;
+    await route.fulfill({ response, json: { ...answer, version: null, pendingNewer: true } });
+  });
+  await page.reload();
+  await expect(page.getByText(/^Os critérios dos países ainda aguardam ativação/)).toBeVisible();
+  await expect(page.getByText(/^Há dados mais novos/)).toHaveCount(0);
+  await page.unroute(comparison);
 }
 
 async function expectNoAxeViolations(page: Page) {

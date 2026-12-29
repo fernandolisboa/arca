@@ -59,7 +59,9 @@ export function CriterionLine({
     change(ratingEdit(criterion.id, place, stars));
   };
   const expandable = !objective || score?.reading !== undefined;
-  const stale = score?.reading?.stale === true || score?.suggested?.stale === true;
+  // A suggestion's age matters only while it scores: the person's own stars replace it.
+  const stale =
+    score?.reading?.stale === true || (rating === undefined && score?.suggested?.stale === true);
   const summary = (
     <>
       <span className="min-w-0 flex-1 break-words">

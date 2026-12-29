@@ -10,6 +10,7 @@ export const placeWidth = 'w-(--place-width)';
 /**
  * The final score's column. It stays beside the country while the criteria scroll under both, but
  * only in a box with room left for a criterion: a container query, so it follows the text size.
+ * 42rem is the country column (15rem), this one and one criterion; 1.5rem is the cell's padding.
  */
 export const stickyTotalCell =
   'bg-surface @min-[42rem]:sticky @min-[42rem]:left-[calc(var(--place-width)+1.5rem)] @min-[42rem]:z-10 @min-[42rem]:group-data-scrolled/table:shadow-[8px_0_8px_-6px_color-mix(in_srgb,var(--color-ink)_35%,transparent)]';
