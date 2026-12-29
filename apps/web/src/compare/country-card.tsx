@@ -100,6 +100,7 @@ export function CountryCard({
           <button
             type="button"
             className={`${buttonClass('quiet')} text-small`}
+            aria-label={t('compare.detailsLabel', { criteria: counted.length, country: name })}
             aria-expanded={open}
             aria-controls={detailsId}
             onClick={() => {
@@ -107,7 +108,6 @@ export function CountryCard({
             }}
           >
             {t('compare.details', { criteria: counted.length })}
-            <span className="sr-only">: {name}</span>
             <span
               data-open={open || undefined}
               className="inline-flex transition-transform duration-(--arca-duration-base) ease-out data-open:rotate-90"

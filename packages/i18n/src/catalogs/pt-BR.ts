@@ -1750,6 +1750,7 @@ export const ptBR = {
     hide: 'Ocultar',
     hideLabel: 'Ocultar {country}',
     details: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}',
+    detailsLabel: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}: {country}',
     moreOnPhone: 'Sugestões e critério próprio',
     zeroLeftOut: 'Critérios com peso 0 não aparecem aqui.',
     noData: 'sem dado',
@@ -1846,7 +1847,7 @@ export const ptBR = {
       stars: 'Sugestão do Arca: {n, plural, one {# estrela} other {# estrelas}}',
       scored: '{score} (sugerida)',
       confirm: 'Usar esta nota',
-      confirmFor: 'Usar a nota sugerida para {criterion} em {country}',
+      confirmFor: 'Usar esta nota para {criterion} em {country}',
       reason: {
         climate: 'temperatura média anual do país: {value} °C',
         language:
