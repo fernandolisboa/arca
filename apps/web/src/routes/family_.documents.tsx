@@ -26,10 +26,10 @@ import { CountryFlag, FlagLead } from '../country-flag.js';
 import { type OpenedDocument, documentsQuery } from '../documents.js';
 import { SelectField } from '../forms/select-field.js';
 import { textLinkClass } from '../forms/text-link.js';
+import { GroupedSources } from '../grouped-sources.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
 import { Page } from '../page.js';
 import { passkeys } from '../platform.js';
-import { Sources } from '../results/route-detail.js';
 import { useMediaQuery } from '../use-media-query.js';
 import { type UnlockedVault, useUnlockedVault } from '../vault-session.js';
 
@@ -597,7 +597,7 @@ function Item({
           )}
         </p>
       )}
-      <Sources sources={item.sources} words={words} />
+      <GroupedSources sources={item.sources} words={words} />
       <div className="flex flex-col gap-2 border-t border-line pt-2">
         {item.guides.length === 0 ? (
           <p className="text-small text-muted">{t('checklist.guideUnknown')}</p>
@@ -675,7 +675,7 @@ function Guide({
           {t('checklist.online')}
         </a>
       )}
-      <Sources sources={guide.sources} words={words} />
+      <GroupedSources sources={guide.sources} words={words} />
     </div>
   );
 }

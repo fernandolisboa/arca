@@ -1,17 +1,18 @@
 import { type RouteResult, staleAfterDays } from '@arca/api-contract/client';
-import { SourceLine, StatusChip, Tabs, tabPanelProps } from '@arca/ui';
+import { StatusChip, Tabs, tabPanelProps } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useId, useState } from 'react';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
+import { GroupedSources } from '../grouped-sources.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
+import { durationText } from '../report/shape.js';
 import { amountText, rangeForm, shownTotals, totalsText } from './amount.js';
 import type { RouteRow } from './group.js';
 import { ReportRule } from './report-rule.js';
 import { statusTones } from './status-tone.js';
 import { RouteUpdateRequest } from './update-request.js';
 
-type Source = RouteResult['requirements'][number]['sources'][number];
 type Rule =
   | RouteResult['requirements'][number]
   | RouteResult['assessments'][number]
@@ -37,7 +38,7 @@ export function RouteDetail({
   name,
   words,
 }: {
-  readonly row: RouteRow;
+  readonly row: Omit<RouteRow, 'standing'>;
   readonly principalId: string;
   /** Lets the viewer switch principal; without it the detail stays on the one given. */
   readonly onPrincipal?: (principalId: string) => void;
@@ -154,7 +155,7 @@ function PrincipalResult({
       {result.closureSources.length > 0 && (
         <div className="flex flex-col gap-1">
           <p className="text-small">{t('results.closed')}</p>
-          <Sources sources={result.closureSources} words={words} />
+          <GroupedSources sources={result.closureSources} words={words} />
         </div>
       )}
       {result.newerProposedVersion !== null && (
@@ -349,7 +350,7 @@ function Rules<Item extends Rule>({
                 </p>
               )}
               {note !== null && note !== false && <p className="text-small text-muted">{note}</p>}
-              <Sources sources={item.sources} words={words} />
+              <GroupedSources sources={item.sources} words={words} />
               {after?.(item, lineId)}
             </li>
           );
@@ -369,34 +370,8 @@ function ruleLine(item: Rule, words: KnowledgeWords, name: (id: string) => strin
   if ('min' in item) {
     return words.t('results.duration', {
       title: item.title,
-      min: words.duration(item.min),
-      max: words.duration(item.max),
+      duration: durationText(item, words),
     });
   }
   return item.title;
-}
-
-/** A source line per source: its host as a link and the date it was checked (rule 1). */
-export function Sources({
-  sources,
-  words,
-}: {
-  readonly sources: readonly Pick<Source, 'url' | 'verifiedAt'>[];
-  readonly words: KnowledgeWords;
-}) {
-  // The placeholders go back in, so the source line puts the link and the date in their place.
-  const message = words.t('results.source', { host: '{host}', date: '{date}' });
-  return (
-    <>
-      {sources.map((source, index) => (
-        <SourceLine
-          key={`${String(index)}:${source.url}`}
-          href={source.url}
-          verifiedOn={source.verifiedAt}
-          locale={words.language}
-          message={message}
-        />
-      ))}
-    </>
-  );
 }

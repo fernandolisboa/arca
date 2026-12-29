@@ -18,7 +18,7 @@ import { type PlanPerson, MoveEditor } from '../plan/move-editor.js';
 import { type WrittenMove, stagesOf, withMove, withoutMove, writtenMoves } from '../plan/moves.js';
 import { reach, UnreachableError } from '../requests.js';
 import { amountText, shownTotals } from '../results/amount.js';
-import { type RouteRow, resultRows } from '../results/group.js';
+import { resultRows } from '../results/group.js';
 import { RouteDetail, totalShort } from '../results/route-detail.js';
 import { statusTones } from '../results/status-tone.js';
 import { useMediaQuery } from '../use-media-query.js';
@@ -326,10 +326,10 @@ function saveFailureReason(
 }
 
 /** One move as the results' detail panel reads a route: its single result. */
-function detailRow(move: FamilyPlan['moves'][number]): RouteRow {
+function detailRow(move: FamilyPlan['moves'][number]) {
   const route = move.result.route;
   if (route === null) throw new Error('A move without an active version has no detail');
-  return { routeId: move.result.routeId, route, results: [move.result], best: move.result.status };
+  return { routeId: move.result.routeId, route, results: [move.result] };
 }
 
 function Summary({
