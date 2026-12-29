@@ -8,6 +8,7 @@ import {
 } from '@arca/ui';
 import { Link, Outlet, createRootRoute, useLocation } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useScreensKey } from '../account.js';
 import { appearance, useAppearance } from '../appearance/store.js';
 import { useLateScroll } from '../late-scroll.js';
 import { areaCurrent, covers, listedPages, locate, menuAreas } from '../navigation.js';
@@ -57,6 +58,7 @@ function Shell() {
 
   const place = locate(pathname);
 
+  const screensKey = useScreensKey();
   const areas: NavArea[] = menuAreas.map((area) => ({
     id: area.id,
     label: t(`shell.areas.${area.id}`),
@@ -145,7 +147,7 @@ function Shell() {
           {t('session.signOutFailure')}
         </p>
       )}
-      <Outlet />
+      <Outlet key={screensKey} />
     </AppShell>
   );
 }

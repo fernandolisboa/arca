@@ -53,10 +53,20 @@ export function Page({
   );
 }
 
+/** Where a page keeps its side column; `detail` is a wider one at the end, for what is picked. */
+type SideAt = 'start' | 'end' | 'detail';
+
+/** The columns of a page with a side column, shared with its loading state so nothing jumps. */
+export const columnsClass: Readonly<Record<SideAt, string>> = {
+  start: 'lg:grid-cols-[17rem_minmax(0,1fr)]',
+  end: 'lg:grid-cols-[minmax(0,1fr)_22rem]',
+  detail: 'lg:grid-cols-[minmax(0,1fr)_minmax(24rem,32rem)]',
+};
+
 const loadingBlock = 'animate-stage-pulse rounded-card bg-soft';
 
 /** Quiet blocks where the content is about to be; the words are for screen readers. */
-export function LoadingBlocks({ side }: { readonly side?: 'start' | 'end' }) {
+export function LoadingBlocks({ side }: { readonly side?: SideAt }) {
   const { t } = useTranslation();
   const blocks = (
     <>
@@ -82,20 +92,18 @@ export function LoadingBlocks({ side }: { readonly side?: 'start' | 'end' }) {
   );
 }
 
+export interface PageLoadingProps {
+  readonly title: string;
+  /** Left out when the lead itself waits for the data. */
+  readonly lead?: string;
+  readonly side?: SideAt;
+}
+
 /**
  * A page while its data loads, already as wide and as divided as the page that replaces it, so
  * nothing jumps. `side` is where that page keeps its side column, if it has one.
  */
-export function PageLoading({
-  title,
-  lead,
-  side,
-}: {
-  readonly title: string;
-  /** Left out when the lead itself waits for the data. */
-  readonly lead?: string;
-  readonly side?: 'start' | 'end';
-}) {
+export function PageLoading({ title, lead, side }: PageLoadingProps) {
   return (
     <Page title={title} {...(lead === undefined ? {} : { lead })}>
       <LoadingBlocks {...(side === undefined ? {} : { side })} />
@@ -110,7 +118,7 @@ export const stickyColumnClass =
 /**
  * A page's content beside a side column on a wide screen: the side holds the actions and forms,
  * the main column what they act on. The side comes first in reading order, so a phone shows it
- * on top. `sideAt="start"` puts a narrower side on the left, for a section index.
+ * on top. `sideAt="start"` puts the side on the left, for a section index.
  */
 export function PageColumns({
   side,
@@ -118,15 +126,13 @@ export function PageColumns({
   children,
 }: {
   readonly side: ReactNode;
-  readonly sideAt?: 'start' | 'end';
+  readonly sideAt?: SideAt;
   readonly children: ReactNode;
 }) {
   const atStart = sideAt === 'start';
   return (
     <div
-      className={`grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:gap-8 ${
-        atStart ? 'lg:grid-cols-[15rem_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1fr)_22rem]'
-      }`}
+      className={`grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:gap-8 ${columnsClass[sideAt]}`}
     >
       <div
         className={`flex min-w-0 flex-col gap-4 lg:row-start-1 ${atStart ? 'lg:col-start-1' : 'lg:col-start-2'} ${stickyColumnClass}`}

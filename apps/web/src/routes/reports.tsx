@@ -20,7 +20,7 @@ import {
 } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page, PageLoading } from '../page.js';
+import { Page, PageLoading, type PageLoadingProps } from '../page.js';
 import { reach } from '../requests.js';
 import { reportsListSearch } from '../report/links.js';
 import { ReportSessionGate } from '../report/session-gate.js';
@@ -51,7 +51,7 @@ function ReportsList({
   loading,
 }: {
   readonly words: KnowledgeWords;
-  readonly loading: { readonly lead: string; readonly side: 'end' };
+  readonly loading: Omit<PageLoadingProps, 'title'>;
 }) {
   const { t } = words;
   const reports = useQuery(familyReportsQuery);
@@ -79,7 +79,7 @@ function ReportsList({
   }
   if (reports.data === undefined) return <PageLoading title={title} {...loading} />;
   return (
-    <Page title={title} lead={loading.lead}>
+    <Page title={title} lead={t('reports.lead')}>
       <ReportsBoard reports={reports.data} words={words} />
     </Page>
   );

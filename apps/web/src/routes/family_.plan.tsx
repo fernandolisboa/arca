@@ -13,7 +13,7 @@ import { api, caseEvaluationsQuery, caseQuery, familyPlanQuery } from '../api.js
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { type KnowledgeWords, useKnowledgeWords } from '../knowledge/words.js';
-import { Page, stickyColumnClass, PageLoading } from '../page.js';
+import { columnsClass, Page, PageLoading, stickyColumnClass } from '../page.js';
 import { type PlanPerson, MoveEditor } from '../plan/move-editor.js';
 import { type WrittenMove, stagesOf, withMove, withoutMove, writtenMoves } from '../plan/moves.js';
 import { reach, UnreachableError } from '../requests.js';
@@ -60,7 +60,7 @@ function FamilyPlanPage() {
   if (session.problem !== undefined) {
     return <SessionProblemPage title={title} session={session} signIn={t('plan.signIn')} />;
   }
-  if (session.data === undefined) return <PageLoading title={title} side="end" />;
+  if (session.data === undefined) return <PageLoading title={title} side="detail" />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -97,7 +97,7 @@ function FamilyPlanPage() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || plan.data === undefined || evaluations.data === undefined) {
-    return <PageLoading title={title} side="end" />;
+    return <PageLoading title={title} side="detail" />;
   }
   return (
     <Page title={title} lead={t('plan.lead', { date: words.date(plan.data.rulesAsOf) })}>
@@ -216,7 +216,7 @@ function PlanBoard({
       <Guide words={words} />
     );
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(24rem,30rem)] lg:gap-8">
+    <div className={`grid items-start gap-6 ${columnsClass.detail} lg:gap-8`}>
       <div className="flex min-w-0 flex-col gap-5">
         <div className="flex flex-wrap items-center gap-3">
           <Button

@@ -4,13 +4,13 @@ import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
+import { watchAccount } from './account.js';
 import { startAppearance } from './appearance/store.js';
 import { Failure, NotFound } from './fallbacks.js';
 import { reportCaught, reportUncaught, startMonitoring } from './monitoring.js';
 import { recoverOnce } from './pwa/recover.js';
 import { registerServiceWorker } from './pwa/register.js';
 import { routeTree } from './routeTree.gen.js';
-import { endAccount, sessionQuery, switchAccount } from './api.js';
 import { startTourSync } from './tour/seen.js';
 import { guardVault } from './vault-guard.js';
 import './styles.css';
@@ -63,14 +63,8 @@ declare module '@tanstack/react-router' {
 }
 
 const queryClient = new QueryClient();
-guardVault(window, queryClient, sessionQuery.queryKey, {
-  onEnded: () => {
-    endAccount(queryClient);
-  },
-  onSwitched: () => {
-    switchAccount(queryClient);
-  },
-});
+guardVault(window);
+watchAccount(queryClient);
 
 startAppearance();
 startTourSync();

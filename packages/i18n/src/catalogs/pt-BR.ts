@@ -471,6 +471,13 @@ export const ptBR = {
     signOut: 'Sair',
     signingOut: 'Saindo…',
     signOutFailure: 'Não deu para sair agora. Tente de novo.',
+    /** Signing out while the vault's new secret is on screen, or being made (ADR-0018). */
+    unsavedSecret: {
+      title: 'Você ainda não guardou o segredo do cofre',
+      body: 'Se você sair agora, este segredo some da tela e não aparece de novo. Sem ele, o cofre pode não abrir mais, nem neste dispositivo.',
+      stay: 'Voltar e guardar',
+      leave: 'Sair assim mesmo',
+    },
     loading: 'Carregando…',
     /** The session could not be read, which says nothing about being signed in. */
     unreachable: {

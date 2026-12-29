@@ -67,8 +67,7 @@ function Questions() {
   if (session.problem !== undefined) {
     return <SessionProblemPage title={title} session={session} signIn={t('questions.signIn')} />;
   }
-  if (session.data === undefined)
-    return <PageLoading title={title} lead={t('questions.lead')} side="start" />;
+  if (session.data === undefined) return <PageLoading title={title} lead={t('questions.lead')} />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -106,7 +105,7 @@ function Questions() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || view === null || questions.data === undefined) {
-    return <PageLoading title={title} lead={t('questions.lead')} side="start" />;
+    return <PageLoading title={title} lead={t('questions.lead')} />;
   }
   return (
     <Page title={title} lead={t('questions.lead')}>

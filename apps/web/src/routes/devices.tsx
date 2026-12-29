@@ -1,3 +1,4 @@
+import { resetAccount } from '../account.js';
 import {
   pendingPasskeyHours,
   type DevicePasskey,
@@ -8,13 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  devicesQuery,
-  recoveryKitQuery,
-  resetAccount,
-  sessionQuery,
-  vaultStatusQuery,
-} from '../api.js';
+import { devicesQuery, recoveryKitQuery, sessionQuery, vaultStatusQuery } from '../api.js';
 import {
   addPasskey,
   deviceFailure,

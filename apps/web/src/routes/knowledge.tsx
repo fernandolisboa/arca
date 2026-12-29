@@ -73,6 +73,8 @@ export const Route = createFileRoute('/knowledge')({
 const layouts = ['countries', 'grid', 'side'] as const;
 type Layout = (typeof layouts)[number];
 const storedLayout = storedChoice<Layout>('arca.knowledge-layout', layouts, 'countries');
+/** Where each layout keeps its side column, for the page while it loads. */
+const loadingSides = { countries: { side: 'start' }, grid: {}, side: { side: 'end' } } as const;
 const layoutIcons = { countries: 'sideList', grid: 'cards', side: 'sidePanel' } as const;
 
 type Section = 'rules' | 'requests';
@@ -133,7 +135,13 @@ function Knowledge() {
     );
   }
   if (versions.data === undefined)
-    return <PageLoading title={title} lead={t('knowledge.lead')} side="end" />;
+    return (
+      <PageLoading
+        title={title}
+        lead={t('knowledge.lead')}
+        {...loadingSides[storedLayout.read()]}
+      />
+    );
   if (picked !== null) {
     return (
       <Page title={title}>

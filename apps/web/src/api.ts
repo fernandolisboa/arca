@@ -1,10 +1,26 @@
 import { ApiError, createApiClient, routes } from '@arca/api-contract/client';
-import { queryOptions, type QueryClient, type QueryKey } from '@tanstack/react-query';
-import { forgetDevice } from './vault-guard.js';
-import { lockVault } from './vault-session.js';
+import { queryOptions } from '@tanstack/react-query';
+
+const refusedListeners = new Set<() => void>();
+
+/** Runs when the API answers 401 to any call but the session's own, whose answer says it itself. */
+export function onRefused(listener: () => void): void {
+  refusedListeners.add(listener);
+}
+
+const send = globalThis.fetch;
 
 /** The web build talks to the API on its own origin (spec 0001, R4). */
-export const api = createApiClient({ origin: '' });
+export const api = createApiClient({
+  origin: '',
+  fetch: async (input, init) => {
+    const response = await send(input, init);
+    if (response.status === 401 && !input.endsWith(routes.session.path)) {
+      for (const listener of refusedListeners) listener();
+    }
+    return response;
+  },
+});
 
 export const healthQuery = queryOptions({
   queryKey: ['health'],
@@ -38,7 +54,7 @@ export const invitesQuery = queryOptions({
   retry: false,
 });
 
-const inviteSubject = 'invite';
+export const inviteSubject = 'invite';
 
 /** The invite a link opens, read before there is an account. */
 export const inviteKey = (token: string) => [inviteSubject, token] as const;
@@ -339,52 +355,3 @@ export const versionReviewQuery = (routeId: string, number: number) =>
     networkMode: 'always',
     retry: false,
   });
-
-/**
- * What belongs to no account and stays cached across one: the service status, the public
- * checklists and the invite a link opened. Everything else goes, so a new query is cleared unless
- * its subject is listed here.
- */
-const publicSubjects: ReadonlySet<unknown> = new Set([
-  healthQuery.queryKey[0],
-  departureChecklistsQuery.queryKey[0],
-  inviteSubject,
-]);
-
-const ofAccount = ({ queryKey: [subject] }: { readonly queryKey: QueryKey }) =>
-  subject !== sessionQuery.queryKey[0] && !publicSubjects.has(subject);
-
-/**
- * After a sign-in, a registration or a sign-out, nothing cached for the previous account may
- * show: reset, not invalidated, so no screen renders the old data while the new one loads. Its
- * vault closes and is forgotten on this device, and its push subscription ends.
- */
-export async function resetAccount(queryClient: QueryClient): Promise<void> {
-  await forgetDevice();
-  // Only the session is fetched again; the rest goes, so a screen still open fetches its own
-  // list after the session answers, never with the old one's cookie gone.
-  queryClient.removeQueries({ predicate: ofAccount });
-  await queryClient.resetQueries({ queryKey: sessionQuery.queryKey });
-}
-
-/**
- * The session ended elsewhere, such as in another tab. Its last answer goes too, so a later check
- * that fails for lack of a connection cannot bring the account back.
- */
-export function endAccount(queryClient: QueryClient): void {
-  void forgetDevice();
-  queryClient.removeQueries({ predicate: ofAccount });
-  queryClient
-    .getQueryCache()
-    .find({ queryKey: sessionQuery.queryKey })
-    ?.setState({ data: undefined });
-}
-
-/**
- * Another tab signed in to a different account. The page's vault closes, but what the device
- * keeps already belongs to the new account; the screens on show fetch their own data again.
- */
-export function switchAccount(queryClient: QueryClient): void {
-  lockVault();
-  void queryClient.resetQueries({ predicate: ofAccount });
-}

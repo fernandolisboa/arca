@@ -1,25 +1,27 @@
+import { Button, buttonClass, Sheet } from '@arca/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { createContext, use, useState, type ReactNode } from 'react';
+import { createContext, use, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resetAccount } from './api.js';
+import { resetAccount } from './account.js';
 import { signOut } from './sign-in.js';
 
 interface SignOutControl {
   /** "Sair", or what it says while the session ends. */
   readonly label: string;
   readonly busy: boolean;
-  /** The last attempt failed on this page, so the person is still signed in. */
+  /** The last attempt failed, so the person is still signed in; the next page forgets it. */
   readonly failed: boolean;
   /** Ends the session and opens the home page, or stays `here`, as a link's page does. */
   readonly leave: (then?: 'home' | 'here') => void;
 }
 
 const SignOutContext = createContext<SignOutControl | null>(null);
+const HoldContext = createContext<(held: boolean) => void>(() => undefined);
 
 /**
  * One sign-out for the whole app, whichever button starts it: closes the vault, ends the session,
- * then drops everything the app holds of the account.
+ * then drops everything the app holds of the account. While a screen holds it, it asks first.
  */
 export function SignOutProvider({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation();
@@ -27,17 +29,28 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [busy, setBusy] = useState(false);
-  const [failedOn, setFailedOn] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const [seenPath, setSeenPath] = useState(pathname);
+  if (seenPath !== pathname) {
+    setSeenPath(pathname);
+    setFailed(false);
+  }
+  const holdsRef = useRef(0);
+  const [hold] = useState(() => (held: boolean) => {
+    holdsRef.current += held ? 1 : -1;
+  });
+  const questionRef = useRef<HTMLDialogElement>(null);
+  const questionId = useId();
 
   const leave = async (then: 'home' | 'here') => {
     setBusy(true);
-    setFailedOn(undefined);
+    setFailed(false);
     try {
       await signOut();
       await resetAccount(queryClient);
       if (then === 'home') await navigate({ to: '/' });
     } catch {
-      setFailedOn(pathname);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -48,11 +61,39 @@ export function SignOutProvider({ children }: { readonly children: ReactNode }) 
       value={{
         label: t(busy ? 'session.signingOut' : 'session.signOut'),
         busy,
-        failed: failedOn === pathname,
-        leave: (then = 'home') => void leave(then),
+        failed,
+        leave: (then = 'home') => {
+          if (holdsRef.current > 0) questionRef.current?.showModal();
+          else void leave(then);
+        },
       }}
     >
-      {children}
+      <HoldContext value={hold}>{children}</HoldContext>
+      <Sheet
+        dialogRef={questionRef}
+        name={{ labelledBy: questionId }}
+        className="sm:w-[min(28rem,calc(100vw-2rem))]"
+      >
+        <div className="flex flex-col gap-4 overflow-y-auto p-5">
+          <h2 id={questionId} className="font-display text-lead">
+            {t('session.unsavedSecret.title')}
+          </h2>
+          <p>{t('session.unsavedSecret.body')}</p>
+          <Button onClick={() => questionRef.current?.close()}>
+            {t('session.unsavedSecret.stay')}
+          </Button>
+          <button
+            type="button"
+            className={buttonClass('quiet')}
+            onClick={() => {
+              questionRef.current?.close();
+              void leave('home');
+            }}
+          >
+            {t('session.unsavedSecret.leave')}
+          </button>
+        </div>
+      </Sheet>
     </SignOutContext>
   );
 }
@@ -61,4 +102,16 @@ export function useSignOut(): SignOutControl {
   const control = use(SignOutContext);
   if (control === null) throw new Error('useSignOut needs a SignOutProvider above it');
   return control;
+}
+
+/** While `held`, signing out asks first: the screen shows, or is making, a secret not saved yet. */
+export function useHoldSignOut(held: boolean): void {
+  const hold = use(HoldContext);
+  useEffect(() => {
+    if (!held) return;
+    hold(true);
+    return () => {
+      hold(false);
+    };
+  }, [hold, held]);
 }

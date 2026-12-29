@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { Page, PageLoading } from '../page.js';
+import { Page, PageLoading, type PageLoadingProps } from '../page.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
 
@@ -12,7 +12,7 @@ export function ReportSessionGate({
 }: {
   readonly words: KnowledgeWords;
   /** What the page that follows keeps while it loads, so nothing jumps. */
-  readonly loading?: { readonly lead?: string; readonly side?: 'start' | 'end' };
+  readonly loading?: Omit<PageLoadingProps, 'title'>;
   readonly children: (session: { readonly admin: boolean }) => ReactNode;
 }) {
   const { t } = words;

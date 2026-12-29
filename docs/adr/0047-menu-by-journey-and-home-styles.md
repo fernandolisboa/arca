@@ -30,6 +30,7 @@ The owner asked for a review of structure, fonts and layout and for images and m
 - **A dock entry may carry a short label.** Seven cells do not hold "Configurações" at 390 px, so docks show "Ajustes"; every other place keeps the full name.
 - **Areas with one page stand apart in the grouped lists,** under a rule, so Cofre does not read as part of Plano.
 - **Sign-out is in the top bar, the side column and the menu, not in the docks,** which have no room for an eighth cell: with any dock it is in Configurações › Conta.
+- **A phone's dock labels stop growing where all of them still fit.** Seven cells at 390 px leave no room for a larger text size or a wide font, and a smaller whole label reads better than a cut one. Everything else keeps following the text size.
 
 ## Alternatives
 

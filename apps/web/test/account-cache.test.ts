@@ -1,32 +1,41 @@
-import { ApiError, type SessionResponse } from '@arca/api-contract/client';
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError, routes, type SessionResponse } from '@arca/api-contract/client';
+import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetAccount, watchAccount } from '../src/account.js';
 import {
+  api,
   devicesQuery,
   departureChecklistsQuery,
-  endAccount,
   healthQuery,
   inviteKey,
-  resetAccount,
   sessionQuery,
-  switchAccount,
 } from '../src/api.js';
 import { sessionState } from '../src/session-state.js';
-import { guardVault } from '../src/vault-guard.js';
 
-const { forgetKey, unsubscribe } = vi.hoisted(() => ({
-  forgetKey: vi.fn(() => Promise.resolve()),
-  unsubscribe: vi.fn(() => Promise.resolve(undefined)),
-}));
+const { forgetKey, unsubscribe, respond } = vi.hoisted(() => {
+  const respond = vi.fn<(url: string) => Promise<Response>>();
+  // The API client keeps the fetch it finds when it loads.
+  vi.stubGlobal('fetch', respond);
+  return {
+    forgetKey: vi.fn(() => Promise.resolve()),
+    unsubscribe: vi.fn(() => Promise.resolve(undefined)),
+    respond,
+  };
+});
 vi.mock('../src/platform.js', () => ({
   keyStorage: { forget: forgetKey },
   notifications: { unsubscribe },
   notificationsUnavailable: undefined,
 }));
 
-const session = (accountId: string): SessionResponse => ({
-  accountId,
-  email: `${accountId}@example.test`,
+const accountIds = {
+  ana: '00000000-0000-4000-8000-000000000001',
+  bruno: '00000000-0000-4000-8000-000000000002',
+};
+
+const session = (name: keyof typeof accountIds): SessionResponse => ({
+  accountId: accountIds[name],
+  email: `${name}@example.test`,
   confirmed: true,
   device: { browser: 'chrome', os: 'android' },
   pendingPasskeyUntil: null,
@@ -70,34 +79,39 @@ async function check(answer: SessionResponse | Error) {
   return sessionState({ data, error: error ?? null });
 }
 
-beforeEach(() => {
+/** The API as the page's own calls find it: this answer to the session, 401 to anything else. */
+function apiAnswers(answer: SessionResponse | 401) {
+  respond.mockImplementation((url) =>
+    Promise.resolve(
+      answer !== 401 && url.endsWith(routes.session.path)
+        ? Response.json(answer)
+        : Response.json({ error: { code: 'unauthorized', message: '' } }, { status: 401 }),
+    ),
+  );
+}
+
+const anotherTab = new BroadcastChannel('arca.account');
+afterAll(() => {
+  anotherTab.close();
+});
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  respond.mockRejectedValue(new TypeError('offline'));
+  await resetAccount(new QueryClient());
   vi.clearAllMocks();
   queryClient = new QueryClient();
-  guardVault(
-    Object.assign(new EventTarget(), { document: new EventTarget() }) as unknown as Window,
-    queryClient,
-    sessionQuery.queryKey,
-    {
-      onEnded: () => {
-        endAccount(queryClient);
-      },
-      onSwitched: () => {
-        switchAccount(queryClient);
-      },
-    },
-  );
+  watchAccount(queryClient);
   for (const key of [...publicKeys, ...accountKeys]) queryClient.setQueryData(key, { held: true });
 });
 
 describe('what the page holds of an account', () => {
   it('goes on a change of account, all but the public queries', async () => {
-    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline')));
     queryClient.setQueryData(sessionQuery.queryKey, session('ana'));
     await resetAccount(queryClient);
     expect(held(accountKeys)).toEqual([]);
     expect(held(publicKeys)).toEqual(publicKeys);
     expect(queryClient.getQueryData(sessionQuery.queryKey)).toBeUndefined();
-    vi.unstubAllGlobals();
   });
 
   it('goes even when the device refuses to delete the identity', async () => {
@@ -106,11 +120,24 @@ describe('what the page holds of an account', () => {
     expect(held(accountKeys)).toEqual([]);
   });
 
+  it('goes even when the device never answers', async () => {
+    vi.useFakeTimers();
+    try {
+      forgetKey.mockReturnValueOnce(new Promise(() => undefined));
+      const reset = resetAccount(queryClient);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await reset;
+      expect(held(accountKeys)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ['a lost connection', new TypeError('Failed to fetch')],
     ['a server error', new ApiError(503, 'unavailable')],
   ])('goes when the session ended elsewhere, and %s does not bring it back', async (_, failure) => {
-    expect((await check(session('ana'))).data?.accountId).toBe('ana');
+    expect((await check(session('ana'))).data?.accountId).toBe(accountIds.ana);
     expect((await check(new ApiError(401, 'unauthorized'))).problem).toBe('signed-out');
     expect(held(accountKeys)).toEqual([]);
     expect(forgetKey).toHaveBeenCalledOnce();
@@ -119,13 +146,13 @@ describe('what the page holds of an account', () => {
 
   it('stays through a failure that says nothing about the session', async () => {
     await check(session('ana'));
-    expect((await check(new TypeError('Failed to fetch'))).data?.accountId).toBe('ana');
+    expect((await check(new TypeError('Failed to fetch'))).data?.accountId).toBe(accountIds.ana);
     expect(held(accountKeys)).toEqual(accountKeys);
   });
 
   it('goes when another tab signed in to another account, whose device identity stays', async () => {
     await check(session('ana'));
-    expect((await check(session('bruno'))).data?.accountId).toBe('bruno');
+    expect((await check(session('bruno'))).data?.accountId).toBe(accountIds.bruno);
     expect(held(accountKeys)).toEqual([]);
     expect(held(publicKeys)).toEqual(publicKeys);
     expect(forgetKey).not.toHaveBeenCalled();
@@ -135,5 +162,50 @@ describe('what the page holds of an account', () => {
     await check(session('ana'));
     await check(session('ana'));
     expect(held(accountKeys)).toEqual(accountKeys);
+  });
+
+  it('goes when a different account follows one whose session ended', async () => {
+    await check(session('ana'));
+    await check(new ApiError(401, 'unauthorized'));
+    // A write under way when the session ended may still answer.
+    queryClient.setQueryData(['case'], { held: true });
+    await check(session('bruno'));
+    expect(held(accountKeys)).toEqual([]);
+  });
+
+  /** As a screen does, so the session is read again when it is no longer fresh. */
+  const watchSession = () =>
+    new QueryObserver(queryClient, sessionQuery).subscribe(() => undefined);
+
+  it('goes as soon as another tab says the account changed', async () => {
+    apiAnswers(session('ana'));
+    const stop = watchSession();
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(sessionQuery.queryKey)).toEqual(session('ana'));
+    });
+    apiAnswers(session('bruno'));
+    anotherTab.postMessage(null);
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(sessionQuery.queryKey)).toEqual(session('bruno'));
+    });
+    expect(held(accountKeys)).toEqual([]);
+    stop();
+  });
+
+  it('goes once the API refuses any call, and asks for the session only once', async () => {
+    apiAnswers(session('ana'));
+    const stop = watchSession();
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(sessionQuery.queryKey)).toEqual(session('ana'));
+    });
+    respond.mockClear();
+    apiAnswers(401);
+    await Promise.allSettled([api.call(routes.getCase), api.call(routes.listInvites)]);
+    await vi.waitFor(() => {
+      expect(held(accountKeys)).toEqual([]);
+    });
+    const asked = respond.mock.calls.filter(([url]) => url.endsWith(routes.session.path));
+    expect(asked).toHaveLength(1);
+    stop();
   });
 });

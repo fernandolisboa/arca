@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { resetAccount, sessionQuery } from '../api.js';
+import { resetAccount } from '../account.js';
+import { sessionQuery } from '../api.js';
 import {
   linkRequestFailure,
   registerFromLink,

@@ -1,5 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expectAccessible } from './accessible.js';
+import { horizontalOverflow } from './layouts.js';
 import { newCredential, virtualAuthenticator, withoutAutofill } from './passkeys.js';
 import {
   endPasskeyWaits,
@@ -20,12 +21,9 @@ test.beforeEach(async ({ page }) => {
   await reportViolations(page);
 });
 
-async function expectAccessible(page: Page) {
-  expect(await new AxeBuilder({ page }).analyze().then(({ violations }) => violations)).toEqual([]);
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
+async function expectAccessibleFit(page: Page) {
+  await expectAccessible(page);
+  expect(await horizontalOverflow(page)).toBe(0);
 }
 
 /** An account with one passkey, a saved kit and a session this page signed in. */
@@ -69,7 +67,7 @@ async function recoverIn(browser: Browser, page: Page, email: string, code: stri
   await expect(recovering.getByRole('status')).toHaveText(
     'Se esse email tiver uma conta no Arca, o link já está a caminho. Ele vale por 30 minutos.',
   );
-  await expectAccessible(recovering);
+  await expectAccessibleFit(recovering);
 
   // The link is sent behind the answer, so it may land a moment after the status shows.
   const recoveryLink = async () =>
@@ -87,14 +85,14 @@ async function recoverIn(browser: Browser, page: Page, email: string, code: stri
   await expect(
     recovering.getByRole('heading', { level: 2, name: 'Seu novo código de recuperação' }),
   ).toBeVisible();
-  await expectAccessible(recovering);
+  await expectAccessibleFit(recovering);
   await recovering.getByLabel('Guardei o código num lugar seguro').check();
   await recovering.getByRole('button', { name: 'Continuar' }).click();
   await recovering.getByRole('button', { name: 'Criar chave de acesso' }).click();
   await expect(
     recovering.getByRole('heading', { level: 2, name: 'Chave nova criada' }),
   ).toBeVisible();
-  await expectAccessible(recovering);
+  await expectAccessibleFit(recovering);
 
   // The ceremony opens no session.
   expect((await recovering.request.get(`${databaseServer.origin}/v1/session`)).status()).toBe(401);
@@ -122,7 +120,7 @@ test('recovers from the link and the code, restricting the old session until it 
   await expect(page.getByText(/^Nova chave de acesso \(recuperação\)\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Adicionar chave de acesso' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Remover esta chave' })).toHaveCount(0);
-  await expectAccessible(page);
+  await expectAccessibleFit(page);
 
   // The old passkey approves the cancel; its counter must keep rising past the sign-in.
   await authenticator.hold(credential, userId, 100);

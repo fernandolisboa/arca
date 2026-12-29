@@ -13,6 +13,7 @@ import {
   startOverAdmins,
 } from './postgres/accounts.js';
 import { horizontalOverflow } from './layouts.js';
+import { expectSameShapeWhileLoading } from './loading-shape.js';
 import { reportViolations, watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
 
@@ -67,6 +68,12 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   await page.getByRole('button', { name: 'Entrar com chave de acesso' }).click();
   await expect(page.getByText(`Você entrou como ${account.email}.`)).toBeVisible();
   const { version, fallback } = await eb5InEffect(page);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expectSameShapeWhileLoading(page, `${databaseServer.origin}/knowledge`, {
+    held: '**/v1/knowledge/versions',
+    columns: true,
+  });
 
   await page.goto(`${databaseServer.origin}/settings`);
   await page

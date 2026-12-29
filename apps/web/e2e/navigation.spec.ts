@@ -1,12 +1,13 @@
 import type { SessionResponse } from '@arca/api-contract/client';
 import { axes } from '@arca/ui/theme/ids';
 import { expect, test, type Page } from '@playwright/test';
+import { expectAccessible } from './accessible.js';
 import { family, signedIn } from './case-accounts.js';
 import { defaultLayout, horizontalOverflow, open } from './layouts.js';
+import { expectSameShapeWhileLoading } from './loading-shape.js';
 import { resetRateLimits } from './postgres/accounts.js';
 import { reportViolations, watchProblems } from './problems.js';
 import { databaseServer, signedOutOrigin } from './servers.js';
-import { expectAccessible } from './vault-steps.js';
 
 /** Every screen a person can open, with the name its browser tab shows (#635). */
 const screens = [
@@ -372,43 +373,87 @@ test.describe('signed in', () => {
   });
 
   test('keeps the width and the columns of a page while it loads', async ({ page }) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signedIn(page);
     await family(page);
-    const main = page.getByRole('main');
-    const boxes = async () => {
-      const section = main.locator('> section');
-      const title = await section.getByRole('heading', { level: 2 }).first().boundingBox();
-      const columns = section.locator('div.grid').first().locator('> *');
-      const widths = await columns.evaluateAll((all) =>
-        all.map((column) => column.getBoundingClientRect().width).sort((a, b) => a - b),
-      );
-      return [(await section.boundingBox())?.width ?? 0, title?.x ?? 0, ...widths];
-    };
-    for (const path of ['/family', '/reports', '/invites', '/devices']) {
-      let release: () => void = () => undefined;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
+    for (const [path, columns] of [
+      ['/family', true],
+      ['/family/intake', true],
+      ['/family/questions', false],
+      ['/family/results', true],
+      ['/family/plan', true],
+      ['/compare', false],
+      ['/reports', true],
+      ['/departure', true],
+      ['/invites', true],
+      ['/devices', true],
+    ] as const) {
+      await expectSameShapeWhileLoading(page, databaseServer.origin + path, {
+        held: '**/v1/session',
+        columns,
       });
-      await page.route('**/v1/session', async (route) => {
-        await held;
-        await route.continue();
-      });
-      await page.goto(databaseServer.origin + path);
-      await expect(main.locator('.animate-stage-pulse').first()).toBeVisible();
-      const loading = await boxes();
-      release();
-      await page.waitForLoadState('networkidle');
-      await expect(main.locator('.animate-stage-pulse')).toHaveCount(0);
-      const loaded = await boxes();
-      expect(loaded, path).toHaveLength(loading.length);
-      // Within a gap's width: nothing a person would see jump.
-      loading.forEach((size, index) => {
-        expect(Math.abs(size - (loaded[index] ?? 0)), path).toBeLessThan(20);
-      });
-      await page.unroute('**/v1/session');
     }
   });
+
+  test('says so on the page the person moved to when signing out fails late', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await signedIn(page);
+    let fail: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    await page.route('**/v1/auth/sign-out', async (route) => {
+      await held;
+      await route.abort('internetdisconnected');
+    });
+    const menu = page.getByRole('navigation', { name: 'Navegação principal' });
+    const asked = page.waitForRequest('**/v1/auth/sign-out');
+    await menu.getByRole('button', { name: 'Sair', exact: true }).click();
+    await asked;
+    await menu.getByRole('link', { name: 'Relatórios', exact: true }).click();
+    await expect(page).toHaveTitle('Relatórios · Arca');
+    fail();
+    const failure = page.getByText('Não deu para sair agora. Tente de novo.');
+    await expect(failure).toBeVisible();
+    await menu.getByRole('link', { name: 'Configurações', exact: true }).click();
+    await expect(page).toHaveTitle('Configurações · Arca');
+    await expect(failure).toHaveCount(0);
+  });
+
+  for (const [how, seesTheEnd] of [
+    ['after this tab saw the session end', true],
+    ['before this tab saw the session end', false],
+  ] as const) {
+    test(`shows nothing of an account to the next one, signed in from another tab ${how}`, async ({
+      context,
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await signedIn(page);
+      await page.goto(`${databaseServer.origin}/recovery-kit`);
+      await page.getByRole('button', { name: 'Mostrar meu código' }).click();
+      const code = page.getByRole('group', { name: 'Código de recuperação' });
+      await expect(code).toBeVisible();
+
+      const otherTab = await context.newPage();
+      await otherTab.setViewportSize({ width: 1440, height: 900 });
+      await otherTab.goto(`${databaseServer.origin}/`);
+      if (!seesTheEnd) await page.route('**/v1/session', (route) => route.abort());
+      await otherTab
+        .getByRole('navigation', { name: 'Navegação principal' })
+        .getByRole('button', { name: 'Sair', exact: true })
+        .click();
+      await expectSignedOut(otherTab);
+      if (seesTheEnd) await expect(page.getByRole('link', { name: 'Entrar' })).toBeVisible();
+      else await page.unroute('**/v1/session');
+
+      await signedIn(otherTab);
+      // The first tab stays in view all along, so only the other one's word can have told it.
+      await expect(page.getByRole('button', { name: 'Mostrar meu código' })).toBeVisible();
+      await expect(code).toHaveCount(0);
+    });
+  }
 
   test('keeps a page on screen when a later session check fails', async ({ page }) => {
     await signedIn(page);

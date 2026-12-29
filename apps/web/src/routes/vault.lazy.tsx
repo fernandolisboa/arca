@@ -32,6 +32,7 @@ import {
 } from '../vault-session.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
+import { useHoldSignOut } from '../sign-out.js';
 
 export const Route = createLazyFileRoute('/vault')({ component: Vault });
 
@@ -85,6 +86,7 @@ function useStep() {
 function useSecretStep(onSecret: (secret: string) => void) {
   const queryClient = useQueryClient();
   const step = useStep();
+  useHoldSignOut(step.waiting);
   const runForSecret = (next: () => Promise<string>) => {
     step.run(async () => {
       onSecret(await next());
@@ -105,6 +107,7 @@ function Vault() {
   const status = useQuery({ ...vaultStatusQuery, enabled: session.data !== undefined });
   const unlocked = useUnlockedVault(accountId);
   const [secret, setSecret] = useState<string>();
+  useHoldSignOut(secret !== undefined);
 
   if (session.problem !== undefined) {
     return (
