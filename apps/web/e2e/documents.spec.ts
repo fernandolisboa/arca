@@ -350,8 +350,13 @@ test('opens a route’s checklist from Documentos in two steps (#641)', async ({
   await expect(page).toHaveURL(new RegExp(`person=${id('Ana')}`));
   await expect(together.getByText(/Não conseguimos falar com o Arca/)).toHaveCount(0);
 
+  // A case edit invalidates neither read, so going back asks for both again.
+  const reread = Promise.all(
+    ['**/v1/case/plan', '**/v1/case/evaluations'].map((url) => page.waitForRequest(url)),
+  );
   await page.getByRole('link', { name: 'Voltar para Documentos' }).click();
   await expect(page.getByRole('button', { name: 'Buscar uma rota' })).toBeVisible();
+  await reread;
 });
 
 test('marks an item, links a vault document and finds it under the route’s country in the vault (spec #519)', async ({

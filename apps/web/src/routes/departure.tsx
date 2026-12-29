@@ -9,7 +9,8 @@ import { useKnowledgeWords } from '../knowledge/words.js';
 import { Page, PageColumns, PageLoading } from '../page.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
-import { indexEntries, SourcedSection } from '../sourced-section.js';
+import { indexEntries } from '../indexed-sections.js';
+import { SourcedSection } from '../sourced-section.js';
 
 export const Route = createFileRoute('/departure')({
   component: Departure,

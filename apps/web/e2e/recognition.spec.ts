@@ -31,11 +31,11 @@ test("Revalidação's section index works by keyboard and keeps every source", a
   for (const track of tracks) {
     for (const { country, steps: cited } of track.destinations) {
       const shown = page.locator(`#recognition-${track.id}-${country}`);
-      const links = await shown
+      const linked = await shown
         .getByRole('list', { name: 'Fontes' })
         .getByRole('link')
         .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
-      expect(new Set(links)).toEqual(
+      expect(new Set(linked)).toEqual(
         new Set(cited.flatMap(({ sources }) => sources.map(({ url }) => new URL(url).href))),
       );
       // The last card reaches its section's edge, so none sits alone beside a void.

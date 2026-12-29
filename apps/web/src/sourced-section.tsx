@@ -1,30 +1,7 @@
-import { cardClass, type ListedSource, type SectionIndexEntry } from '@arca/ui';
+import { cardClass, type ListedSource } from '@arca/ui';
 import { GroupedSources } from './grouped-sources.js';
 import type { KnowledgeWords } from './knowledge/words.js';
 import type { ReactNode } from 'react';
-
-/** A group of sections, such as a country's or a track's, as a section index lists them. */
-export interface IndexedSection {
-  readonly id: string;
-  /** The group's name, shown before the section's only when the page has more than one group. */
-  readonly group: string;
-  readonly section: string;
-  readonly count: number;
-  readonly countLabel: string;
-}
-
-export function indexEntries(
-  sections: readonly IndexedSection[],
-  withGroup: (group: string, section: string) => string,
-): readonly SectionIndexEntry[] {
-  const grouped = new Set(sections.map(({ group }) => group)).size > 1;
-  return sections.map(({ id, group, section, count, countLabel }) => ({
-    id,
-    label: grouped ? withGroup(group, section) : section,
-    count,
-    countLabel,
-  }));
-}
 
 export interface SourcedItem {
   readonly id: string;

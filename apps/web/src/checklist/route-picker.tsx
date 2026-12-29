@@ -9,11 +9,9 @@ import type { KnowledgeWords } from '../knowledge/words.js';
 import { LoadingBlocks } from '../page.js';
 import { type ChecklistPick, planPicks, routePicks } from './picks.js';
 
-const readStaleMs = 60_000;
-
 /**
  * Where Documentos starts: the family plan's routes, one step from their checklist, and a search
- * over every other route.
+ * over every route with a checklist.
  */
 export function RoutePicker({
   name,
@@ -23,9 +21,9 @@ export function RoutePicker({
   readonly words: KnowledgeWords;
 }) {
   const { t } = words;
-  // Each read counts against an hourly limit the plan and the routes screens share.
-  const plan = useQuery({ ...familyPlanQuery, staleTime: readStaleMs });
-  const evaluations = useQuery({ ...caseEvaluationsQuery, staleTime: readStaleMs });
+  // Read again on each visit: a case edit does not invalidate them. A failed reread keeps the data.
+  const plan = useQuery(familyPlanQuery);
+  const evaluations = useQuery(caseEvaluationsQuery);
   if (plan.data === undefined || evaluations.data === undefined) {
     const failed = [plan, evaluations].filter((query) => query.isError);
     if (failed.length === 0) return <LoadingBlocks />;
