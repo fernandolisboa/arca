@@ -350,6 +350,9 @@ test.describe('signed in', () => {
     await signedIn(page);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${databaseServer.origin}/settings?section=account`);
+      await expect(page.getByRole('button', { name: 'Excluir minha conta' })).toBeVisible();
+      await expectAccessible(page);
       for (const [link, heading] of [
         ['Dispositivos', 'Dispositivos'],
         ['Convites', 'Convites'],

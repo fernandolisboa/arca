@@ -80,6 +80,10 @@ export function ChoiceGroup<V extends string>({
               onClick={() => {
                 if (choice.value === value) onRepick?.(value);
               }}
+              // Space on a checked radio sends no click.
+              onKeyDown={(event) => {
+                if (event.key === ' ' && choice.value === value) onRepick?.(value);
+              }}
               className="size-4 shrink-0 accent-(--arca-primary)"
             />
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">

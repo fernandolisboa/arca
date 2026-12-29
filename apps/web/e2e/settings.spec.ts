@@ -122,6 +122,8 @@ test('works by keyboard and clears one category at a time', async ({ page }) => 
   await openSettings(page);
   const corners = page.getByRole('group', { name: 'Cantos' });
   await corners.getByRole('radio', { name: 'Retos Padrão' }).focus();
+  await page.keyboard.press('Space');
+  expect(await stored(page)).toEqual({ v: 1, axes: { corners: 'square' } });
   await page.keyboard.press('ArrowUp');
   await expect(corners.getByRole('radio', { name: 'Suaves', exact: true })).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-corners', 'soft');
