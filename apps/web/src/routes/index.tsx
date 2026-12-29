@@ -19,6 +19,7 @@ import { DashboardHome } from '../home/dashboard.js';
 import type { HomeProps } from '../home/home-props.js';
 import { HeroGreeting, LogbookHero, LogbookHome, Shortcuts } from '../home/logbook.js';
 import { heroTitle } from '../home/parts.js';
+import { useGreeting } from '../home/greeting.js';
 import { MapHome } from '../home/map.js';
 import { homeSummary } from '../home/summary.js';
 import { useDateFormat } from '../use-date-format.js';
@@ -86,9 +87,10 @@ function Home() {
 function SignedOut() {
   const { t } = useTranslation();
   const titleId = useId();
+  const { night } = useGreeting(undefined);
   return (
     <div className={column}>
-      <LogbookHero titleId={titleId}>
+      <LogbookHero titleId={titleId} night={night}>
         <h2 id={titleId} className={heroTitle}>
           {t('app.description')}
         </h2>
@@ -106,10 +108,11 @@ function SignedOut() {
 function Unconfirmed() {
   const { t } = useTranslation();
   const titleId = useId();
+  const greeting = useGreeting(undefined);
   return (
     <>
-      <LogbookHero titleId={titleId}>
-        <HeroGreeting id={titleId} name={undefined} />
+      <LogbookHero titleId={titleId} night={greeting.night}>
+        <HeroGreeting id={titleId} greeting={greeting} />
         <p className="text-warn-ink">{t('session.unconfirmed')}</p>
       </LogbookHero>
       <Shortcuts>
@@ -209,13 +212,16 @@ function Notice({ text, children }: { readonly text: string; readonly children: 
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-card border border-line bg-warn-bg px-4 py-2 text-warn-ink"
+      className="flex items-start gap-4 rounded-card border border-line bg-warn-bg px-4 pt-3 pb-0.5 text-warn-ink sm:items-center sm:py-2"
     >
       <Icon name="alert" size={18} />
-      <p id={titleId} className="min-w-0 flex-[1_1_16rem] font-medium">
-        {text}
-      </p>
-      {children}
+      {/* On a phone the link drops under the text, and its tap height pads the foot. */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+        <p id={titleId} className="min-w-0 flex-[1_1_16rem] font-medium">
+          {text}
+        </p>
+        {children}
+      </div>
     </section>
   );
 }

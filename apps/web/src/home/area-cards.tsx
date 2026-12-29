@@ -9,6 +9,7 @@ import { textLinkClass } from '../forms/text-link.js';
 import { useDateFormat } from '../use-date-format.js';
 import { othersWithAccount } from './blocks.js';
 import { linkRow } from './parts.js';
+import { TopDestinations } from './top-destinations.js';
 import type { ShortcutArea } from './summary.js';
 
 /** The Mapa da travessia marks each card with its area's colour: a strip along the top edge. */
@@ -115,7 +116,15 @@ export function FamilyCard({
   );
 }
 
-export function DestinationsCard({ accented }: AreaCardStyle) {
+export function DestinationsCard({
+  view,
+  accented,
+  tall = false,
+}: AreaCardStyle & {
+  readonly view: CaseView | null | undefined;
+  /** Beside the crossing: more countries, and a drawing while there are none to show. */
+  readonly tall?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <AreaCard
@@ -124,7 +133,11 @@ export function DestinationsCard({ accented }: AreaCardStyle) {
       area="destinations"
       accented={accented}
     >
-      <p className="text-muted">{t('home.destinations.body')}</p>
+      <TopDestinations
+        inCase={view === undefined ? undefined : view !== null}
+        count={tall ? 5 : 3}
+        unranked={tall && <Spot name="places" size={160} className="self-center max-sm:hidden" />}
+      />
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>
           {t('home.destinations.compare')}

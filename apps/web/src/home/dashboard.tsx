@@ -1,24 +1,20 @@
-import type { DestinationComparison, FamilyPlan, FamilyReports } from '@arca/api-contract/client';
-import { Bar, Button, cardClass, Icon, Spot, StatusChip } from '@arca/ui';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import type { FamilyPlan, FamilyReports } from '@arca/api-contract/client';
+import { cardClass, Icon, Spot, StatusChip } from '@arca/ui';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { comparisonQuery, familyPlanQuery, familyReportsQuery } from '../api.js';
-import { FlagLead } from '../country-flag.js';
+import { familyPlanQuery, familyReportsQuery } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
-import { useKnowledgeWords } from '../knowledge/words.js';
 import { useDateFormat } from '../use-date-format.js';
 import { RulesCard } from './area-cards.js';
-import { othersWithAccount, planFigures, topRanked } from './blocks.js';
+import { CaseData, blockStaleMs } from './block-data.js';
+import { othersWithAccount, planFigures } from './blocks.js';
+import { TopDestinations } from './top-destinations.js';
 import { useGreeting } from './greeting.js';
 import type { HomeProps } from './home-props.js';
 import { kicker, linkRow, NextMove, PeopleProgress, useStageNote } from './parts.js';
 import type { HomeSummary } from './summary.js';
-
-/** The blocks read what their pages read; a few minutes old is fresh enough for a summary. */
-const blockStaleMs = 5 * 60_000;
-const topDestinations = 3;
 
 /**
  * The Painel sereno home for a confirmed account (ADR-0047): two balanced columns of compact
@@ -52,11 +48,13 @@ export function DashboardHome({ name, view, summary, briefUpdatedAt, admin }: Ho
 
 function Header({ name }: { readonly name: string | undefined }) {
   const titleId = useId();
-  const { date, greeting } = useGreeting(name);
+  const { date, greeting, night } = useGreeting(name);
   return (
     <section aria-labelledby={titleId} className="flex items-center gap-5">
-      <div className="hidden shrink-0 overflow-hidden rounded-card border border-line bg-il-sky sm:block">
-        <Spot name="ark" size={104} className="animate-rise" />
+      <div
+        className={`hidden shrink-0 overflow-hidden rounded-card border border-line sm:block ${night ? 'bg-band' : 'bg-il-sky'}`}
+      >
+        <Spot name="ark" size={104} night={night} className="animate-rise" />
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-small text-muted first-letter:uppercase">{date}</p>
@@ -96,65 +94,6 @@ function Block({
       {children}
     </article>
   );
-}
-
-/**
- * A block's own data: a quiet line while it loads, and on failure a line and a retry that touch
- * nothing else on the page.
- */
-function Loaded<Data>({
-  query,
-  children,
-}: {
-  readonly query: UseQueryResult<Data>;
-  readonly children: (data: Data) => ReactNode;
-}) {
-  const { t } = useTranslation();
-  if (query.data !== undefined) return children(query.data);
-  if (query.isError) {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <p role="alert" className="text-muted">
-          {t('home.dashboard.failed')}
-        </p>
-        <Button
-          variant="secondary"
-          disabled={query.isFetching}
-          aria-busy={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          {t('home.dashboard.retry')}
-        </Button>
-      </div>
-    );
-  }
-  return <Loading />;
-}
-
-function Loading() {
-  const { t } = useTranslation();
-  return (
-    <p role="status" className="text-muted">
-      {t('home.dashboard.loading')}
-    </p>
-  );
-}
-
-/** A block's body: its data once in a case, the area's own words outside one, or a wait. */
-function CaseData<Data>({
-  inCase,
-  query,
-  outside,
-  children,
-}: {
-  readonly inCase: boolean | undefined;
-  readonly query: UseQueryResult<Data>;
-  readonly outside: string;
-  readonly children: (data: Data) => ReactNode;
-}) {
-  if (inCase === undefined) return <Loading />;
-  if (!inCase) return <p className="text-muted">{outside}</p>;
-  return <Loaded query={query}>{children}</Loaded>;
 }
 
 const stageDots = {
@@ -207,16 +146,9 @@ function NextBlock({ summary }: { readonly summary: HomeSummary }) {
 
 function DestinationsBlock({ inCase }: { readonly inCase: boolean | undefined }) {
   const { t } = useTranslation();
-  const comparison = useQuery({
-    ...comparisonQuery,
-    enabled: inCase === true,
-    staleTime: blockStaleMs,
-  });
   return (
     <Block title={t('home.dashboard.destinations')}>
-      <CaseData inCase={inCase} query={comparison} outside={t('home.destinations.body')}>
-        {(data) => <TopDestinations comparison={data} />}
-      </CaseData>
+      <TopDestinations inCase={inCase} count={3} />
       <div className={linkRow}>
         <Link to="/compare" className={textLinkClass}>
           {t('home.destinations.compare')}
@@ -226,35 +158,6 @@ function DestinationsBlock({ inCase }: { readonly inCase: boolean | undefined })
         </Link>
       </div>
     </Block>
-  );
-}
-
-function TopDestinations({ comparison }: { readonly comparison: DestinationComparison }) {
-  const words = useKnowledgeWords();
-  const { t } = words;
-  const top = topRanked(comparison, topDestinations);
-  if (top.length === 0) return <p className="text-muted">{t('home.dashboard.noRanking')}</p>;
-  return (
-    <ol className="flex flex-col gap-3">
-      {top.map((country, index) => {
-        const total = words.decimal(country.total);
-        return (
-          <li key={country.country} className="flex flex-col gap-1.5">
-            <span className="flex items-baseline justify-between gap-3">
-              <span className="min-w-0 font-medium">
-                <FlagLead code={country.country} />
-                {words.country(country.country)}
-              </span>
-              <span className="font-display text-lead tabular-nums">
-                <span aria-hidden="true">{total}</span>
-                <span className="sr-only">{t('compare.totalLabel', { total })}</span>
-              </span>
-            </span>
-            <Bar ratio={Number(country.total) / 10} lead={country.rank === 1} row={index} />
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 
