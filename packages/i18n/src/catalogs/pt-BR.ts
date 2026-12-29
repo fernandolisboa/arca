@@ -2655,7 +2655,8 @@ export const ptBR = {
     waiting: 'Confirme no seu dispositivo para continuar.',
     /** A new secret was sent and no answer came back, so nobody knows yet if it was stored. */
     unanswered:
-      'A conexão caiu enquanto o cofre era salvo. Deixe esta tela aberta: quando a conexão voltar, o Arca confere se deu certo e mostra aqui o segredo de recuperação.',
+      'Ainda não sabemos se o cofre foi salvo. Deixe esta tela aberta: se deu certo, o segredo de recuperação aparece aqui. Se não deu, é só tentar de novo.',
+    askAgain: 'Conferir com a chave de acesso',
     secretLead:
       'Neste dispositivo, a sua chave de acesso ainda não abre o cofre. Digite o segredo de recuperação do cofre, o que está no seu kit de recuperação. Você só precisa fazer isso uma vez aqui.',
     secretSubmit: 'Abrir com o segredo',

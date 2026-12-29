@@ -98,7 +98,11 @@ function Vault() {
   const unlocked = useUnlockedVault(accountId);
   const queryClient = useQueryClient();
   /** While a secret is being made: the status its step started from, which stays on screen. */
-  const [making, setMaking] = useState<{ status: VaultStatusResponse; unanswered: boolean }>();
+  const [making, setMaking] = useState<{
+    status: VaultStatusResponse;
+    unanswered: boolean;
+    askAgain?: (() => void) | undefined;
+  }>();
   const [secret, setSecret] = useState<string>();
   useHoldLeaving(making !== undefined || secret !== undefined);
   const leavingRef = useRef<AbortController>(undefined);
@@ -109,8 +113,8 @@ function Vault() {
     leavingRef.current = new AbortController();
     setMaking(started);
     try {
-      const onUnanswered = () => {
-        setMaking({ ...started, unanswered: true });
+      const onUnanswered = (askAgain?: () => void) => {
+        setMaking({ ...started, unanswered: true, askAgain });
       };
       setSecret(await step({ signal: leavingRef.current.signal, onUnanswered }));
     } finally {
@@ -146,6 +150,9 @@ function Vault() {
     return (
       <Section>
         <p role="status">{t('vault.unanswered')}</p>
+        {making.askAgain !== undefined && (
+          <Button onClick={making.askAgain}>{t('vault.askAgain')}</Button>
+        )}
       </Section>
     );
   }

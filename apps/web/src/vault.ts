@@ -96,15 +96,16 @@ const pause = (milliseconds: number) =>
 export interface SecretScreen {
   /** Aborted once the screen is gone: a change not sent yet would only end the old secret. */
   readonly signal: AbortSignal;
-  /** The change was sent and nobody can say yet whether it was stored. */
-  readonly onUnanswered: () => void;
+  /**
+   * The change was sent and nobody can say yet whether it was stored. With `askAgain`, asking
+   * needs the passkey again, so it waits for the person instead of prompting on its own.
+   */
+  readonly onUnanswered: (askAgain?: () => void) => void;
 }
 
-/** Whether asking again could still tell: no answer, a server error or too many requests. */
-const mayAnswerLater = (failure: unknown) =>
-  failure instanceof ApiError
-    ? failure.status >= 500 || failure.status === 429
-    : commonFailure(failure) !== 'cancelled';
+/** A refusal other than too many requests: asking the same again changes nothing. */
+const isFinal = (failure: unknown) =>
+  failure instanceof ApiError && failure.status < 500 && failure.status !== 429;
 
 /**
  * Sends a change that carries a new secret and, when it fails, asks whether it was stored anyway:
@@ -124,7 +125,10 @@ async function sendNewSecret(
       try {
         return await isStored();
       } catch (failure) {
-        if (!mayAnswerLater(failure)) throw failure;
+        if (isFinal(failure)) throw failure;
+        if (commonFailure(failure) === 'cancelled') {
+          await new Promise<void>(onUnanswered);
+        }
         onUnanswered();
         await pause(2000);
       }

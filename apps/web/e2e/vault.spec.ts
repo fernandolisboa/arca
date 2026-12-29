@@ -110,8 +110,6 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
   await expect(question).toBeHidden();
   await expect(secret).toBeVisible();
 
-  // Pressing Back while "Sair" is asking does not turn it into only leaving the page.
-
   // The secret leaves the screen with the account, not when the API confirms there is no session.
   const answerSession = Promise.withResolvers<undefined>();
   await page.route('**/v1/session', async (route) => {
@@ -119,6 +117,7 @@ test('asks before signing out over a vault secret not saved yet', async ({ page 
     await route.fallback();
   });
   await leave.click();
+  // Pressing Back while "Sair" is asking does not turn it into only leaving the page.
   await page.evaluate(() => {
     history.back();
   });
@@ -772,7 +771,28 @@ test('shows a secret the server stored when the answer to a set-up or a re-seal 
 
   await keepAccountCode(page, 'Gerar um novo código');
   await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  // The unlock window has closed by the time the re-seal is checked, and its prompt is dismissed.
+  await page.route('**/v1/vault/envelopes', (route) =>
+    lost.includes('PUT')
+      ? route.fulfill({ status: 403, json: { error: { code: 'step_up_required' } } })
+      : route.fallback(),
+  );
+  await page.exposeFunction('resealed', () => lost.includes('PUT'));
+  await page.evaluate(() => {
+    const get = navigator.credentials.get.bind(navigator.credentials);
+    navigator.credentials.get = async (options) => {
+      const { resealed } = window as unknown as { resealed: () => Promise<boolean> };
+      if (!(await resealed())) return get(options);
+      navigator.credentials.get = get;
+      throw new DOMException('dismissed', 'NotAllowedError');
+    };
+  });
   await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
+  const askAgain = page.getByRole('button', { name: 'Conferir com a chave de acesso' });
+  await expect(askAgain).toBeVisible(scrypt);
+  await expectAccessible(page);
+  await page.unroute('**/v1/vault/envelopes');
+  await askAgain.click();
   const secret = await keepSecret(page);
   expect(lost).toEqual(['POST', 'PUT']);
 
@@ -782,7 +802,9 @@ test('shows a secret the server stored when the answer to a set-up or a re-seal 
   await page.getByLabel('Segredo de recuperação do cofre').fill(secret);
   await page.getByRole('button', { name: 'Abrir com o segredo' }).click();
   await expect(opened(page)).toBeVisible(scrypt);
-  expect(withoutCutConnections(problems)).toEqual([]);
+  expect(
+    withoutCutConnections(problems).filter((problem) => !problem.includes('status of 403')),
+  ).toEqual([]);
 });
 
 test('waits out a lost connection after a re-sent set-up was refused, on a device whose storage hangs', async ({
@@ -816,7 +838,7 @@ test('waits out a lost connection after a re-sent set-up was refused, on a devic
     },
   );
   await create.click();
-  await expect(page.getByText(/^A conexão caiu enquanto o cofre era salvo\./)).toBeVisible(scrypt);
+  await expect(page.getByText(/^Ainda não sabemos se o cofre foi salvo\./)).toBeVisible(scrypt);
   await expectAccessible(page);
   connected = true;
   await keepSecret(page);
