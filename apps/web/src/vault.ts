@@ -128,6 +128,9 @@ async function sendNewSecret(
         if (isFinal(failure)) throw failure;
         if (commonFailure(failure) === 'cancelled') {
           await new Promise<void>(onUnanswered);
+          onUnanswered();
+          // Straight away: a browser may refuse a passkey prompt long after the tap.
+          continue;
         }
         onUnanswered();
         await pause(2000);
