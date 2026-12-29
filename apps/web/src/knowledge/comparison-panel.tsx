@@ -208,7 +208,10 @@ export function ComparisonPanel({ view }: { readonly view: ComparisonVersionView
           />
         </div>
         <h3 className="font-display text-title">
-          {t('knowledge.versionTitle', { title: view.title, number: view.number })}
+          {t('knowledge.versionTitle', {
+            title: t('knowledge.review.comparisons'),
+            number: view.number,
+          })}
         </h3>
         <p className="text-small text-muted">{t('knowledge.comparison.meta')}</p>
       </header>

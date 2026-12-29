@@ -154,7 +154,7 @@ test('applies a look in one tap and derives the one in use', async ({ page }) =>
 
   await page
     .getByRole('group', { name: 'Cantos' })
-    .getByRole('radio', { name: 'Retos', exact: true })
+    .getByRole('radio', { name: 'Retos Padrão' })
     .check();
   await expect(looks.getByText('Personalizado')).toBeVisible();
   await expect(looks.getByRole('radio', { checked: true })).toHaveCount(0);
@@ -187,7 +187,7 @@ test('keeps the home style chosen in Settings across a reload', async ({ page })
   const problems = watchProblems(page);
   await page.goto('/settings?section=appearance');
   const style = page.getByRole('group', { name: 'Estilo do início' });
-  await expect(style.getByRole('radio', { name: 'Padrão (Diário de bordo)' })).toBeChecked();
+  await expect(style.getByRole('radio', { name: 'Diário de bordo Padrão' })).toBeChecked();
   await style.getByRole('radio', { name: 'Mapa da travessia' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-home', 'map');
 

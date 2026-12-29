@@ -10,7 +10,7 @@ import { vaultStatusQuery } from '../api.js';
 import { DocumentsSection, OpenRetained } from '../documents-section.js';
 import { recoveryCodeInput } from '../forms/inputs.js';
 import { TextField } from '../forms/text-field.js';
-import { Page, PageColumns, LoadingBlocks } from '../page.js';
+import { formColumnClass, Page, PageColumns, LoadingBlocks } from '../page.js';
 import { vaultDevice } from '../vault-device.js';
 import { RecoveryCodeSheet } from '../recovery-code.js';
 import { commonFailure, type CommonFailure } from '../requests.js';
@@ -124,14 +124,14 @@ function Vault() {
   if (accountId === undefined || !status.isSuccess) {
     // An open vault comes back as the wide page; otherwise the next screen is a step.
     return (
-      <Section step={unlocked === undefined} wide={unlocked !== undefined}>
+      <Section wide={unlocked !== undefined}>
         <LoadingBlocks />
       </Section>
     );
   }
   if (secret !== undefined) {
     return (
-      <Section step lead={t('vault.kit.lead')}>
+      <Section lead={t('vault.kit.lead')}>
         <RecoveryCodeSheet
           part="vault"
           code={secret}
@@ -157,25 +157,17 @@ function Vault() {
 function Section({
   lead,
   wide = false,
-  step = false,
   children,
 }: {
   readonly lead?: string;
-  /** A set-up, unlock or secret step: a short form under a plain title. */
-  readonly step?: boolean;
   /** The opened vault lists documents; every other step is a short form. */
   readonly wide?: boolean;
   readonly children?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <Page
-      narrow={!wide}
-      compactHeader={step}
-      title={t('vault.title')}
-      lead={lead ?? t('vault.lead')}
-    >
-      {children}
+    <Page title={t('vault.title')} lead={lead ?? t('vault.lead')}>
+      {wide ? children : <div className={formColumnClass}>{children}</div>}
     </Page>
   );
 }
@@ -205,7 +197,7 @@ function SetUp({
   const { t } = useTranslation();
   const { waiting, failure, runForSecret } = useSecretStep(onSecret);
   return (
-    <Section step>
+    <Section>
       <p>{t('vault.setUpLead')}</p>
       <Button
         disabled={waiting}
@@ -233,7 +225,7 @@ function Locked({
   const [needed, setNeeded] = useState<SecretNeeded>();
   if (needed !== undefined) return <EnterSecret needed={needed} />;
   return (
-    <Section step>
+    <Section>
       {resealDue && <p>{t('vault.resealPending')}</p>}
       <p>{t('vault.unlockLead')}</p>
       <Button
@@ -261,7 +253,7 @@ function EnterSecret({ needed }: { readonly needed: SecretNeeded }) {
     run(() => needed.openWithSecret(secret));
   };
   return (
-    <Section step>
+    <Section>
       <p>{t('vault.secretLead')}</p>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <TextField
@@ -299,7 +291,7 @@ function NewSecret({ vault, rotationDue, onSecret }: VaultStepProps) {
     runForSecret(() => replaceVaultSecret(vaultDevice, vault));
   };
   return (
-    <Section step>
+    <Section>
       {rotationDue ? (
         <>
           <p>{t('vault.resealRotateLead')}</p>

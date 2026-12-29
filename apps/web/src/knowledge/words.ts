@@ -24,6 +24,9 @@ export function useKnowledgeWords() {
     labelled,
     list,
     country,
+    /** A route version's title in the screen's language, or the English one, said to be so. */
+    routeTitle: ({ title, localTitle }: { title: string; localTitle?: string | undefined }) =>
+      localTitle ?? t('knowledge.englishTitle', { title }),
     date: (value: string) => formatDateValue(value, language),
     // A decimal string is formatted exactly, never through a floating-point number.
     decimal: (value: string) =>

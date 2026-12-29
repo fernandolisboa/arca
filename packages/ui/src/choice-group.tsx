@@ -3,6 +3,8 @@ import { useId, type ReactNode } from 'react';
 export interface Choice<V extends string> {
   readonly value: V;
   readonly label: string;
+  /** A short word on the answer itself, such as "Padrão"; part of its accessible name. */
+  readonly tag?: string;
   /** A small live sample beside the label, such as color swatches or the font itself. */
   readonly preview?: ReactNode;
 }
@@ -74,7 +76,14 @@ export function ChoiceGroup<V extends string>({
               }}
               className="size-4 shrink-0 accent-(--arca-primary)"
             />
-            <span className="min-w-0 flex-1">{choice.label}</span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+              {choice.label}
+              {choice.tag !== undefined && (
+                <span className="rounded-chip border border-line px-2 text-caption text-muted">
+                  {choice.tag}
+                </span>
+              )}
+            </span>
             {choice.preview}
           </label>
         ))}

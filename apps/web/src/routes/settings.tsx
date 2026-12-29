@@ -32,10 +32,6 @@ export const Route = createFileRoute('/settings')({
   staticData: { title: 'settings.title' },
 });
 
-/** Stands for "no choice": clears the axis, so it follows the default. */
-const noChoice = 'default';
-type Answer<A extends AxisName> = AxisValue<A> | typeof noChoice;
-
 const swatchColors = ['bg-bg', 'bg-primary', 'bg-second'] as const;
 
 /** The palette's own tokens, scoped to this element, so the preview follows mode and contrast. */
@@ -137,32 +133,27 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
   function group<A extends AxisName>(axis: A, values: readonly AxisValue<A>[]) {
     const fallback = axes[axis].default;
     const preview = previews[axis];
-    const choices: Choice<Answer<A>>[] = [
-      {
-        value: noChoice,
-        label: t('settings.appearance.useDefault', { value: label(axis, fallback) }),
-      },
-      ...values.map((value) => ({
-        value,
-        label: label(axis, value),
-        ...(preview === undefined ? {} : { preview: preview(value) }),
-      })),
-    ];
+    const choices: Choice<AxisValue<A>>[] = values.map((value) => ({
+      value,
+      label: label(axis, value),
+      ...(value === fallback ? { tag: t('settings.appearance.defaultTag') } : {}),
+      ...(preview === undefined ? {} : { preview: preview(value) }),
+    }));
     const description =
       axis === 'motion' && reducedMotion
         ? t('settings.appearance.motion.reduced')
         : descriptions[axis];
     return (
-      <ChoiceGroup<Answer<A>>
+      <ChoiceGroup<AxisValue<A>>
         key={axis}
         legend={t(`settings.appearance.${axis}.legend`)}
         {...(description === undefined ? {} : { description })}
         choices={choices}
-        value={preferences[axis] ?? noChoice}
+        // The default is checked until a choice is stored; choosing it later stores it.
+        value={preferences[axis] ?? fallback}
         onChange={(answer) => {
           setCleared(false);
-          if (answer === noChoice) appearance.clear(axis);
-          else appearance.set(axis, answer);
+          appearance.set(axis, answer);
         }}
       />
     );
@@ -201,6 +192,30 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
   );
 }
 
+const accountPages = [
+  { to: '/devices', label: 'devices.title' },
+  { to: '/invites', label: 'invites.title' },
+  { to: '/recovery-kit', label: 'recoveryKit.title' },
+] as const;
+
+/** The account's other screens, which the menu does not list. */
+function AccountLinks() {
+  const { t } = useTranslation();
+  return (
+    <nav aria-label={t('settings.accountPages')}>
+      <ul className="flex flex-wrap gap-x-6 gap-y-2">
+        {accountPages.map(({ to, label }) => (
+          <li key={to}>
+            <Link to={to} className={textLinkClass}>
+              {t(label)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 /** The account's own settings; a signed-out visitor is asked to sign in. */
 function AccountPanel() {
   const { t } = useTranslation();
@@ -229,6 +244,7 @@ function AccountPanel() {
         </div>
       )}
       {typeof deletionDueAt === 'string' && <DeletionPendingNotice dueAt={deletionDueAt} />}
+      {session.data !== undefined && deletionDueAt === null && <AccountLinks />}
       <NotificationsSection />
       <DataExportSection />
       <AccountDeletionSection />
@@ -322,7 +338,7 @@ function Settings() {
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-6">
-      <PageHeader titleId={titleId} title={t('settings.title')} />
+      <PageHeader titleId={titleId} title={t('settings.title')} lead={t('settings.lead')} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10">
         <nav aria-label={t('settings.sections.label')}>
           <ul className="flex flex-wrap gap-2 lg:sticky lg:top-4 lg:flex-col lg:gap-1">

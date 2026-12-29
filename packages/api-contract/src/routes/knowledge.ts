@@ -130,10 +130,14 @@ const decisionState = z.enum(['active', 'rejected', 'proposed']);
 // A country set is named `<id>/<number>` in the changes; a setting by its field name.
 const ids = z.array(z.string().max(96)).max(50);
 
+/** A route title in the screen's language, when the repository holds one (ADR-0037). */
+const localTitle = z.string().max(400).optional();
+
 export const KnowledgeVersion = z.object({
   routeId: routeIdSchema,
   number: z.int().min(1),
   title: z.string().max(200),
+  localTitle,
   country: z.string().regex(/^[A-Z]{2}$/),
   effectiveFrom: calendarDateSchema,
   hash: contentHash,
@@ -193,6 +197,7 @@ export const VersionView = z.object({
   casesHash: contentHash,
   state: decisionState,
   title: z.string().max(200),
+  localTitle,
   country: z.string().regex(/^[A-Z]{2}$/),
   tags: z.array(z.string().max(40)).max(20),
   effectiveFrom: calendarDateSchema,

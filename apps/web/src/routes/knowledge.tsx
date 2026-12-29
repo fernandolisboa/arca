@@ -305,10 +305,13 @@ function VersionLists({
       }}
       idBase={tabsId}
       className="min-w-0 flex-1"
+      wrap
     />
   );
   const statusPanel = (columns: string) => (
     <div {...tabPanelProps(tabsId, place.tab)} className="flex flex-col gap-4 outline-none">
+      {/* Names the list for the outline, between the page's title and each country's card. */}
+      <h3 className="sr-only">{t(`knowledge.lists.${place.tab}`)}</h3>
       <p className="text-small text-muted">{t(`knowledge.lists.lead.${place.tab}`)}</p>
       <CountryCards
         tab={place.tab}
@@ -357,6 +360,7 @@ function VersionLists({
       />
     ) : section === 'requests' ? (
       <div className="flex flex-col gap-4">
+        <h3 className="sr-only">{t('knowledge.lists.requestsTitle')}</h3>
         <p className="text-small text-muted">{t('knowledge.lists.lead.requests')}</p>
         <RequestSections
           versions={versions}
@@ -373,7 +377,7 @@ function VersionLists({
     );
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-end gap-2 md:gap-4">
         <Tabs
           label={t('knowledge.lists.sections')}
           tabs={[
@@ -389,7 +393,8 @@ function VersionLists({
             onPlaceChange({ ...place, section: next });
           }}
           idBase={sectionsId}
-          className="min-w-0 flex-1"
+          className="min-w-0 grow basis-full md:basis-0"
+          wrap
         />
         {tools}
       </div>
@@ -426,6 +431,7 @@ function CountryLayout({
   readonly words: KnowledgeWords;
 }) {
   const { t } = words;
+  const talliesId = useId();
   const tallies = countryTallies(versions, requests, words.country);
   const comparisonTally: CountryTally = {
     country: comparisonsKey,
@@ -447,23 +453,28 @@ function CountryLayout({
       <nav aria-label={countriesLabel} className={`overflow-hidden ${cardClass}`}>
         <ul className="flex flex-col divide-y divide-line">
           {entries.map((entry) => (
-            <li key={entry.country}>
+            // The button's overlay makes the whole row pickable. The counts sit outside it, so
+            // its name is the text it shows, and they are its description.
+            <li
+              key={entry.country}
+              className={`relative flex min-h-touch items-center gap-3 px-3 hover:bg-soft ${entry.country === shown?.country ? 'bg-soft font-medium' : ''}`}
+            >
               <button
                 type="button"
                 aria-pressed={entry.country === shown?.country}
-                aria-label={t('knowledge.lists.tally', {
-                  ...entry,
-                  country: nameOf(entry.country),
-                })}
-                className={`flex min-h-touch w-full items-center gap-3 px-3 py-2 text-left hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary ${entry.country === shown?.country ? 'bg-soft font-medium' : ''}`}
+                aria-describedby={`${talliesId}-${entry.country}`}
+                className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary"
                 onClick={() => {
                   onChoose(entry.country);
                 }}
               >
                 {entry.country !== comparisonsKey && <CountryFlag code={entry.country} />}
                 <span className="min-w-0 flex-1 break-words">{nameOf(entry.country)}</span>
-                <TallyMarks tally={entry} />
               </button>
+              <TallyMarks tally={entry} />
+              <span id={`${talliesId}-${entry.country}`} className="sr-only">
+                {t('knowledge.lists.tally', { ...entry })}
+              </span>
             </li>
           ))}
         </ul>
@@ -474,6 +485,9 @@ function CountryLayout({
             {country !== undefined && <CountryFlag code={country} />}
             {nameOf(shown.country)}
           </h3>
+        )}
+        {section === 'requests' && country === undefined && (
+          <h3 className="sr-only">{t('knowledge.lists.requestsTitle')}</h3>
         )}
         {shown === undefined && section === 'rules' ? (
           <p className="text-muted">{t('knowledge.lists.empty.proposed')}</p>
@@ -507,7 +521,7 @@ const tallyTones: Record<VersionTab | 'waiting', string> = {
   waiting: 'bg-danger-bg text-danger-ink',
 };
 
-/** A country's counts as small tinted numbers; the button's name says them in words. */
+/** A country's counts as small tinted numbers; the button's description says them in words. */
 function TallyMarks({ tally }: { readonly tally: CountryTally }) {
   return (
     <span aria-hidden="true" className="flex shrink-0 gap-1">

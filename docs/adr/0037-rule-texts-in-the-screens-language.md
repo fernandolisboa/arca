@@ -16,6 +16,7 @@ The results screen showed every route version's title, requirement, assessment, 
 - **Rule 1 holds.** Every number a translation shows is the version's own, kept by the numbers test and the hash key, and each item's sources and verification dates still come from the version.
 - **Tests.** `packages/knowledge/test/rule-texts.test.ts` fails when a title of a version in effect today or later has no translation, when an entry translates a title no version of its route writes, and when a translation drops a number its English states or adds one it does not (amounts, ages, dates, article numbers).
 - **Screen.** The titles show in Portuguese with "Textos traduzidos pelo Arca. Na dúvida, vale a fonte oficial." and a switch that shows each English original under it. Sources stay as they are.
+- **Regras too (2026-12-29, [#642](https://github.com/fernandolisboa/arca/issues/642)).** `GET /knowledge/versions` and `/knowledge/versions/view` give an admin the route title as `localTitle`, on every version whose English has an entry, proposed and previous ones included. Without one the screen shows the English and says "(título em inglês)". The rest of a version under review stays as written, since that is what the admin approves.
 - **Totals.** The API also returns the engine's cost totals per currency, which it already computed in code (CLAUDE.md rule 3): what certainly applies and what may on top. Durations are not summed: the schema does not tell a waiting time from a validity period, and their sum would mislead.
 
 ## Consequences

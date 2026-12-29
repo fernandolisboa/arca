@@ -58233,6 +58233,10 @@
                             "type": "string",
                             "maxLength": 200
                           },
+                          "localTitle": {
+                            "type": "string",
+                            "maxLength": 400
+                          },
                           "country": {
                             "type": "string",
                             "pattern": "^[A-Z]{2}$"
@@ -58408,6 +58412,10 @@
                     "title": {
                       "type": "string",
                       "maxLength": 200
+                    },
+                    "localTitle": {
+                      "type": "string",
+                      "maxLength": 400
                     },
                     "country": {
                       "type": "string",

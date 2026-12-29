@@ -245,7 +245,7 @@ export function MemberRequestsSection({
     return <p className="text-small text-muted">{t('knowledge.memberRequests.loadFailure')}</p>;
   }
   if (listed.data === undefined) return null;
-  const titles = new Map(versions.map((version) => [version.routeId, version.title]));
+  const titles = new Map(versions.map((version) => [version.routeId, words.routeTitle(version)]));
   const { canDownload } = listed.data;
   const requests = listed.data.requests.filter(
     ({ routeId }) => country === undefined || countryOfRoute(versions, routeId) === country,

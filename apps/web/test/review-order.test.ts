@@ -51,6 +51,11 @@ describe('byRoute', () => {
     );
   });
 
+  it("names each route by its title in the screen's language too (ADR-0037)", () => {
+    const [route] = byRoute([{ routeId: 'pt-d7', title: 'D7', localTitle: 'Visto D7' }]);
+    expect(route?.localTitle).toBe('Visto D7');
+  });
+
   it('answers nothing for no versions', () => {
     expect(byRoute([])).toEqual([]);
   });

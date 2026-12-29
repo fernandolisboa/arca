@@ -436,6 +436,7 @@ const knowledgeVersions = createKnowledgeVersions({
   states: () => knowledgeDecisions().states(),
   today: () => todayInSaoPaulo(),
   rules: rules.data,
+  texts: ruleTexts,
 });
 const summarizer = summarizerFor(environment, anthropicKey, readScriptedRuleSummary());
 const ruleSummaries =
