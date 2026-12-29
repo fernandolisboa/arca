@@ -92,6 +92,15 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   const usa = countries.getByRole('button', { name: 'Estados Unidos', exact: true });
   await usa.click();
   await expect(usa).toHaveAttribute('aria-pressed', 'true');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    // No tab sits past the right edge, where a phone would cut it.
+    for (const tab of await page.getByRole('tab').all()) {
+      const box = await tab.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? width)).toBeLessThanOrEqual(width);
+    }
+    await expectNoAxeViolations(page);
+  }
   const proposed = page.getByRole('region', { name: 'Propostas', exact: true });
   await proposed
     .getByRole('button', {
@@ -101,6 +110,8 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   await expect(
     page.getByRole('heading', { level: 3, name: new RegExp(`EB-5.* versão ${version}\\b`) }),
   ).toBeVisible();
+  // The stored title stays in sight under the translated one.
+  await expect(page.getByText('EB-5 immigrant investor (permanent residence)')).toBeVisible();
   // The review is a wizard: Next and Back move one step, the step list jumps to any of them.
   await expect(page.getByRole('region', { name: 'O que mudou' })).toBeVisible();
   await page.getByRole('button', { name: 'Próximo: Configurações da versão' }).click();

@@ -1943,6 +1943,8 @@ export const ptBR = {
     title: 'Regras',
     /** A route with no title in Portuguese yet says which language it is showing. */
     englishTitle: '{title} (título em inglês)',
+    /** Before the English title as the version stores it, under the translated heading. */
+    storedTitle: 'Título como está na regra:',
     /** An owner-list admin's correction requests on a version (ADR-0029). */
     corrections: {
       open: 'Apontar erro',

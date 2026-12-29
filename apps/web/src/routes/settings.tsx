@@ -139,6 +139,10 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
       ...(value === fallback ? { tag: t('settings.appearance.defaultTag') } : {}),
       ...(preview === undefined ? {} : { preview: preview(value) }),
     }));
+    const choose = (answer: AxisValue<A>) => {
+      setCleared(false);
+      appearance.set(axis, answer);
+    };
     const description =
       axis === 'motion' && reducedMotion
         ? t('settings.appearance.motion.reduced')
@@ -149,12 +153,11 @@ function AxisPanel({ section }: { readonly section: AxisSection }) {
         legend={t(`settings.appearance.${axis}.legend`)}
         {...(description === undefined ? {} : { description })}
         choices={choices}
-        // The default is checked until a choice is stored; choosing it later stores it.
+        // The default is checked until a choice is stored. Picking it then reports no change, so
+        // a repick stores it too.
         value={preferences[axis] ?? fallback}
-        onChange={(answer) => {
-          setCleared(false);
-          appearance.set(axis, answer);
-        }}
+        onChange={choose}
+        onRepick={choose}
       />
     );
   }
@@ -198,13 +201,17 @@ const accountPages = [
   { to: '/recovery-kit', label: 'recoveryKit.title' },
 ] as const;
 
-/** The account's other screens, which the menu does not list. */
-function AccountLinks() {
+/**
+ * The account's other screens, which the menu does not list. While a recovery waits, the server
+ * answers only the devices screen, where it is cancelled.
+ */
+function AccountLinks({ recoveryPending }: { readonly recoveryPending: boolean }) {
   const { t } = useTranslation();
+  const pages = recoveryPending ? accountPages.slice(0, 1) : accountPages;
   return (
     <nav aria-label={t('settings.accountPages')}>
       <ul className="flex flex-wrap gap-x-6 gap-y-2">
-        {accountPages.map(({ to, label }) => (
+        {pages.map(({ to, label }) => (
           <li key={to}>
             <Link to={to} className={textLinkClass}>
               {t(label)}
@@ -244,7 +251,9 @@ function AccountPanel() {
         </div>
       )}
       {typeof deletionDueAt === 'string' && <DeletionPendingNotice dueAt={deletionDueAt} />}
-      {session.data !== undefined && deletionDueAt === null && <AccountLinks />}
+      {session.data !== undefined && deletionDueAt === null && (
+        <AccountLinks recoveryPending={session.data.recoveryPending} />
+      )}
       <NotificationsSection />
       <DataExportSection />
       <AccountDeletionSection />

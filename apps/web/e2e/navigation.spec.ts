@@ -346,6 +346,25 @@ test.describe('signed in', () => {
     expect(problems).toEqual([]);
   });
 
+  test('reaches devices, invites and the recovery kit from Conta', async ({ page }) => {
+    await signedIn(page);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const [link, heading] of [
+        ['Dispositivos', 'Dispositivos'],
+        ['Convites', 'Convites'],
+        ['Seu kit de recuperação', 'Seu kit de recuperação'],
+      ] as const) {
+        await page.goto(`${databaseServer.origin}/settings?section=account`);
+        await page
+          .getByRole('navigation', { name: 'Mais da sua conta' })
+          .getByRole('link', { name: link })
+          .click();
+        await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
+      }
+    }
+  });
+
   test('says so when signing out fails, and forgets it once the person is out', async ({
     page,
   }) => {

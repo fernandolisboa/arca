@@ -100,11 +100,15 @@ test('keeps never choosing apart from choosing the default, and clears back', as
   await expect(colors.getByRole('radio')).toHaveCount(4);
   expect(await stored(page)).toBeNull();
 
+  // Picking the default while nothing is stored is already a choice.
+  await byDefault.click();
+  expect(await stored(page)).toEqual({ v: 1, axes: { theme: 'notebook' } });
+
   await colors.getByRole('radio', { name: 'Painel' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'panel');
   expect(await stored(page)).toEqual({ v: 1, axes: { theme: 'panel' } });
 
-  // Picking the default explicitly is a choice of its own, kept in storage.
+  // So is going back to it.
   await byDefault.check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'notebook');
   expect(await stored(page)).toEqual({ v: 1, axes: { theme: 'notebook' } });

@@ -447,6 +447,12 @@ export function VersionPanel({ view }: { readonly view: VersionView }) {
               <UpdateRequestButton state={update} words={words} />
             </div>
           </div>
+          {view.localTitle !== undefined && (
+            // The title as stored, which is what a decision approves.
+            <p className="text-small text-muted">
+              {t('knowledge.storedTitle')} <span lang="en">{view.title}</span>
+            </p>
+          )}
           <p className="text-small text-muted">
             <FlagLead code={view.country} />
             {[

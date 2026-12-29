@@ -213,6 +213,9 @@ export function ComparisonPanel({ view }: { readonly view: ComparisonVersionView
             number: view.number,
           })}
         </h3>
+        <p className="text-small text-muted">
+          {t('knowledge.storedTitle')} <span lang="en">{view.title}</span>
+        </p>
         <p className="text-small text-muted">{t('knowledge.comparison.meta')}</p>
       </header>
       <Section title={t('knowledge.section.changes')}>

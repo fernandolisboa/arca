@@ -12,6 +12,7 @@ import {
   slugSchema,
   sourceSchema,
   viewSections,
+  shownTitleSchema,
 } from '@arca/domain';
 import { z } from 'zod';
 import { ruleReportReasons } from './case.js';
@@ -131,7 +132,7 @@ const decisionState = z.enum(['active', 'rejected', 'proposed']);
 const ids = z.array(z.string().max(96)).max(50);
 
 /** A route title in the screen's language, when the repository holds one (ADR-0037). */
-const localTitle = z.string().max(400).optional();
+const localTitle = shownTitleSchema.optional();
 
 export const KnowledgeVersion = z.object({
   routeId: routeIdSchema,

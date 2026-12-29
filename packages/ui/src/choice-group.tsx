@@ -16,6 +16,8 @@ export interface ChoiceGroupProps<V extends string> {
   /** The checked choice. */
   readonly value: V;
   readonly onChange: (value: V) => void;
+  /** The checked answer picked again, which a radio reports as no change. */
+  readonly onRepick?: (value: V) => void;
   /** Short answers side by side, each as wide as its label, instead of a full-width grid. */
   readonly inline?: boolean;
   /** Keeps the legend and description for screen readers only, where the screen shows them elsewhere. */
@@ -35,6 +37,7 @@ export function ChoiceGroup<V extends string>({
   choices,
   value,
   onChange,
+  onRepick,
   inline = false,
   legendHidden = false,
   before,
@@ -73,6 +76,9 @@ export function ChoiceGroup<V extends string>({
               checked={choice.value === value}
               onChange={() => {
                 onChange(choice.value);
+              }}
+              onClick={() => {
+                if (choice.value === value) onRepick?.(value);
               }}
               className="size-4 shrink-0 accent-(--arca-primary)"
             />
