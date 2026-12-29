@@ -1,3 +1,4 @@
+import type { DestinationComparison } from '@arca/api-contract/client';
 import { createServer, request as forward } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import AxeBuilder from '@axe-core/playwright';
@@ -123,11 +124,14 @@ test.describe('signed in', () => {
   });
 });
 
-async function chooseHomeStyle(page: Page, style: 'Mapa da travessia' | 'Painel sereno') {
+async function chooseHomeStyle(
+  page: Page,
+  style: 'Mapa da travessia' | 'Painel sereno' | 'Diário de bordo',
+) {
   await page.goto(`${databaseServer.origin}/settings?section=appearance`);
   await page
     .getByRole('group', { name: 'Estilo do início' })
-    .getByRole('radio', { name: style })
+    .getByRole('radio', { name: style, exact: true })
     .check();
   await page.goto(databaseServer.origin);
 }
@@ -270,6 +274,105 @@ test.describe('home styles', () => {
     expect(vaultReads).toEqual([]);
     // The plan's read fails on purpose; nothing else may.
     expect(problems.filter((problem) => !problem.includes('status of 500'))).toEqual([]);
+  });
+});
+
+/** The tallest empty stretch of each card on the page, as a share of its height. */
+async function emptiestCards(page: Page) {
+  const cards = page.getByRole('main').locator('.shadow-card');
+  expect(await cards.count()).toBeGreaterThan(3);
+  return cards.evaluateAll((all) =>
+    all.map((card) => {
+      const box = card.getBoundingClientRect();
+      const drawn = [...card.querySelectorAll('*')]
+        .filter(
+          (element) =>
+            element.matches('svg, a, button, [role="progressbar"]') ||
+            [...element.childNodes].some(
+              (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() !== '',
+            ),
+        )
+        .map((element) => element.getBoundingClientRect())
+        .filter(({ height }) => height > 0)
+        .sort((a, b) => a.top - b.top);
+      let edge = box.top;
+      let gap = 0;
+      for (const { top, bottom } of drawn) {
+        gap = Math.max(gap, top - edge);
+        edge = Math.max(edge, bottom);
+      }
+      gap = Math.max(gap, box.bottom - edge);
+      return { card: card.querySelector('h2, h3')?.textContent, share: gap / box.height };
+    }),
+  );
+}
+
+const rankedCountries = ['PY', 'PT', 'ES', 'UY', 'IT'].map((country, index) => ({
+  country,
+  group: 'ranked',
+  rank: index + 1,
+  total: String(8 - index / 2),
+  coverage: 100,
+  scores: [],
+  routeStatus: null,
+  regions: [],
+})) as unknown as DestinationComparison['countries'];
+
+test.describe('cards and sky', () => {
+  test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see README)');
+  test.beforeAll(async () => {
+    await resetRateLimits();
+  });
+
+  test('fills every card in each look, and shows the moon with the good night', async ({
+    page,
+  }) => {
+    await signedIn(page);
+    await family(page);
+    // A saved brief is the state with the most on each card.
+    await page.goto(`${databaseServer.origin}/family/intake`);
+    await page.getByLabel('O relato da sua família').fill('Queremos morar perto do mar.');
+    await page.getByRole('button', { name: 'Salvar o relato' }).click();
+    await expect(page.getByText('Relato salvo', { exact: false })).toBeVisible();
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+    // No comparison version is active here, so the totals are given to the home's own read.
+    let ranked = false;
+    await page.route('**/v1/comparison', async (route) => {
+      const response = await route.fetch();
+      const comparison = (await response.json()) as DestinationComparison;
+      await route.fulfill({
+        response,
+        json: ranked ? { ...comparison, countries: rankedCountries } : comparison,
+      });
+    });
+    const wide = (page.viewportSize()?.width ?? 0) >= 1024;
+    const emptyCards = async () =>
+      wide ? (await emptiestCards(page)).filter(({ share }) => share > 0.36) : [];
+    const night = page.locator('main svg [data-sky="night"]');
+    for (const style of ['Mapa da travessia', 'Painel sereno', 'Diário de bordo'] as const) {
+      await page.clock.setFixedTime(new Date(2026, 11, 29, 9));
+      await chooseHomeStyle(page, style);
+      await expect(page.getByRole('heading', { level: 2, name: /^Bom dia/ })).toBeVisible();
+      await expect(night).toHaveCount(0);
+
+      await page.clock.setFixedTime(new Date(2026, 11, 29, 21));
+      await page.reload();
+      await expect(page.getByRole('heading', { level: 2, name: /^Boa noite/ })).toBeVisible();
+      await expect(night).toHaveCount(1);
+
+      const destinations = page.getByRole('article', { name: /^Destinos/ });
+      ranked = false;
+      await page.reload();
+      await expect(destinations.getByText('Nenhum país tem nota ainda.')).toBeVisible();
+      expect(await emptyCards(), `${style}, unranked`).toEqual([]);
+
+      ranked = true;
+      await page.reload();
+      await expect(destinations.getByRole('listitem').first()).toBeVisible();
+      expect(await emptyCards(), `${style}, ranked`).toEqual([]);
+    }
   });
 });
 

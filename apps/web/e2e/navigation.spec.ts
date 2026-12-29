@@ -400,7 +400,7 @@ test.describe('signed in', () => {
     await signedIn(page);
     await family(page);
     for (const [path, columns] of [
-      ['/family', true],
+      ['/family', false],
       ['/family/intake', true],
       ['/family/questions', false],
       ['/family/results', true],

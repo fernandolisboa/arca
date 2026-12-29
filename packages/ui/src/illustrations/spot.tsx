@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react';
 import { markPaths, markViewBox } from '../mark.js';
+import { NightSky } from './night-sky.js';
 
 /**
  * The spot illustrations (spec 0006, Illustrations): small drawings made from the shapes and
@@ -23,6 +24,8 @@ export interface SpotProps {
   readonly name: SpotName;
   /** Size in px; defaults to 96. */
   readonly size?: number;
+  /** The ark's sky after dark: the moon in place of the sun. */
+  readonly night?: boolean;
   readonly className?: string;
 }
 
@@ -31,11 +34,23 @@ const outline = `${roundStroke} stroke-il-line`;
 /** A part that lands like a stamp once the drawing is shown; at rest it is simply there. */
 const stamped = '[transform-box:fill-box] origin-center animate-stamp';
 
-function Ark() {
+function Ark({ night }: { readonly night: boolean }) {
   const [x0, y0] = markViewBox.split(' ').map(Number) as [number, number];
   return (
     <>
-      <circle cx="20" cy="28" r="8" className="fill-il-light" />
+      {night ? (
+        <NightSky
+          x={20}
+          y={28}
+          scale={0.25}
+          stars={[
+            [44, 14],
+            [78, 30],
+          ]}
+        />
+      ) : (
+        <circle cx="20" cy="28" r="8" className="fill-il-light" />
+      )}
       <g transform={`translate(${String(22 - x0)} ${String(18 - y0)}) scale(0.95)`}>
         <path className="fill-il-wood" d={markPaths.hull} />
         <path className="fill-il-wood-light" fillRule="evenodd" d={markPaths.house} />
@@ -164,7 +179,7 @@ function Bags() {
   );
 }
 
-const drawings: Readonly<Record<SpotName, () => ReactNode>> = {
+const drawings: Readonly<Record<SpotName, (props: { readonly night: boolean }) => ReactNode>> = {
   ark: Ark,
   people: People,
   places: Places,
@@ -175,7 +190,7 @@ const drawings: Readonly<Record<SpotName, () => ReactNode>> = {
 };
 
 /** A spot illustration on its sky disc. Decorative: whatever it shows is said in the text beside it. */
-export function Spot({ name, size = 96, className = '' }: SpotProps) {
+export function Spot({ name, size = 96, night = false, className = '' }: SpotProps) {
   const Drawing = drawings[name];
   const clipId = useId();
   return (
@@ -194,9 +209,9 @@ export function Spot({ name, size = 96, className = '' }: SpotProps) {
           <circle cx="48" cy="48" r="46" />
         </clipPath>
       </defs>
-      <circle cx="48" cy="48" r="46" className="fill-il-sky" />
+      <circle cx="48" cy="48" r="46" className={night ? 'fill-band' : 'fill-il-sky'} />
       <g clipPath={`url(#${clipId})`}>
-        <Drawing />
+        <Drawing night={night} />
       </g>
     </svg>
   );

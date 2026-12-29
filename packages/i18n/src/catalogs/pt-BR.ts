@@ -726,13 +726,7 @@ export const ptBR = {
       '{reason, select, not_found {Isso não está mais disponível. Atualize a página.} case_exists {Você já participa de um caso.} case_limit {O caso chegou ao limite: até {people} pessoas, das quais {max} no planejamento.} case_invalid {Isso não combina com o resto do caso. Confira e tente de novo.} cancelled {Não deu para confirmar com a chave de acesso. Tente de novo quando quiser.} limited {Muitas alterações em pouco tempo. Espere um pouco e tente de novo.} unreachable {Não conseguimos falar com o Arca agora. Confira a internet e tente de novo.} other {Não deu certo desta vez. Tente de novo.}}',
     peopleTitle: 'Pessoas do caso',
     peopleCount: '{count, plural, one {# pessoa no caso} other {# pessoas no caso}}',
-    summary: {
-      label: 'Resumo da família',
-      people: '{count, plural, one {# pessoa no caso} other {# pessoas no caso}}',
-      members: '{count, plural, one {# entra no planejamento} other {# entram no planejamento}}',
-      invites:
-        '{count, plural, =0 {Nenhum convite esperando} one {# convite esperando} other {# convites esperando}}',
-    },
+    planning: '{count, plural, one {# entra no planejamento} other {# entram no planejamento}}',
     nextStep: 'Próximo passo',
     nextQuestionsMine:
       '{count, plural, =0 {O questionário monta o seu caso.} other {O questionário monta o seu caso e o de {names}.}}',
@@ -1193,13 +1187,11 @@ export const ptBR = {
       timing: 'Quando querem ir e quem vai primeiro.',
     },
     tip: 'Para quem ainda não está no caso, escreva “minha esposa” ou “meu filho mais velho” em vez do nome. Assim o nome não sai do Arca. Não escreva números de documentos nem de contas: o relato fica guardado como você escreveu.',
-    vendorShort:
-      'Ao pedir os fatos, uma cópia do relato vai para o Claude, a IA da Anthropic, com os nomes de quem está no caso e números como CPF trocados por marcadores.',
+    vendor:
+      'Ao pedir os fatos ou um relatório, uma cópia do relato vai para o Claude, a IA da Anthropic, com os nomes de quem está no caso, emails e números como CPF e telefone trocados por marcadores. A Anthropic não usa o texto para treinar a IA. A cópia dos fatos é apagada em até 30 dias, salvo as exceções dos termos dela; a do relatório fica pelo menos 30 dias, para uma revisão automática de segurança, e depois é apagada.',
     privacyTitle: 'Quem lê o relato',
     privacy:
       'O relato fica guardado no Arca e, no app, só você lê: nem as outras pessoas do caso nem os administradores têm acesso. Você apaga quando quiser.',
-    vendor:
-      'Quando você pede ao Arca para ler o relato, uma cópia vai para o Claude, a IA da Anthropic. Antes do envio, os nomes de quem está no caso, emails e números como CPF e telefone viram marcadores. A Anthropic apaga a cópia em até 30 dias, salvo as exceções dos termos dela, e não usa o texto para treinar a IA.',
     delete: 'Apagar o relato',
     deleteConfirm: 'Apagar o relato? Não dá para desfazer.',
     deleteYes: 'Apagar',

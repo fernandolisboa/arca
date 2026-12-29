@@ -89,16 +89,22 @@ export function NextMove({ summary }: { readonly summary: HomeSummary }) {
 export function PeopleProgress({
   people,
   columns = true,
+  beside = false,
 }: {
   readonly people: readonly PersonProgress[];
   /** Two columns from 640 px; a narrow block keeps one. */
   readonly columns?: boolean;
+  /** Next to the block above it from 768 px, so no line divides them. */
+  readonly beside?: boolean;
 }) {
   const { t } = useTranslation();
   const peopleId = useId();
   if (people.length === 0) return null;
   return (
-    <section aria-labelledby={peopleId} className="flex flex-col gap-4 border-t border-line pt-5">
+    <section
+      aria-labelledby={peopleId}
+      className={`flex flex-col gap-4 border-t border-line pt-5 ${beside ? 'md:border-t-0 md:pt-0' : ''}`}
+    >
       <h4 id={peopleId} className={kicker}>
         {t('home.crossing.people')}
       </h4>

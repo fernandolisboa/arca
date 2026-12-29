@@ -1,5 +1,6 @@
 import type { CaseQuestions, CaseView } from '@arca/api-contract/client';
 import { describe, expect, it } from 'vitest';
+import { homeClock } from '../src/home/greeting.js';
 import { dayPart, nextStep } from '../src/home/next-step.js';
 
 /** Synthetic IDs only. */
@@ -99,5 +100,15 @@ describe('dayPart', () => {
     [23, 'evening'],
   ] as const)('%i h is %s', (hour, part) => {
     expect(dayPart(hour)).toBe(part);
+  });
+});
+
+describe('homeClock', () => {
+  it('is night exactly when the greeting says good night, so the scene shows the moon', () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const clock = homeClock(new Date(2026, 11, 29, hour));
+      expect(clock.part).toBe(dayPart(hour));
+      expect(clock.night).toBe(hour >= 18 || hour < 5);
+    }
   });
 });

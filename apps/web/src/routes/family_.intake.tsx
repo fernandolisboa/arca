@@ -263,7 +263,7 @@ function Drafting({
         }}
       >
         <div className="flex flex-col gap-2 rounded-control border border-line bg-soft p-3">
-          <p>{t('intake.vendorShort')}</p>
+          <p>{t('intake.vendor')}</p>
           <p className="text-small text-muted">{t('intake.tip')}</p>
         </div>
         <div className="flex flex-col gap-1">
@@ -345,7 +345,6 @@ function Drafting({
         <section className={panel}>
           <h2 className="text-lead font-semibold tracking-tight">{t('intake.privacyTitle')}</h2>
           <p className="text-muted">{t('intake.privacy')}</p>
-          <p className="text-small text-muted">{t('intake.vendor')}</p>
           {saved !== null &&
             (confirmingDelete ? (
               <div className="flex flex-col gap-2">

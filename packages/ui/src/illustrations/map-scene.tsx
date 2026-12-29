@@ -1,4 +1,5 @@
 import { markPaths, markViewBox } from '../mark.js';
+import { NightSky } from './night-sky.js';
 
 /** Where the family is on each leg of the crossing, in order. */
 export type MapStopState = 'done' | 'current' | 'later';
@@ -6,6 +7,7 @@ export type MapStopState = 'done' | 'current' | 'later';
 export interface MapSceneProps {
   /** Each stop's own key, such as its stage, with where the family is on it. */
   readonly stops: readonly { readonly id: string; readonly state: MapStopState }[];
+  readonly night?: boolean;
 }
 
 const span = 400;
@@ -94,7 +96,7 @@ function wavelet(x: number, y: number): string {
  * draws itself once where the family has already sailed, and dotted ahead; the ark sits on the
  * current stop. Labels are the page's text, laid out under each island, so the drawing is hidden.
  */
-export function MapScene({ stops }: MapSceneProps) {
+export function MapScene({ stops, night = false }: MapSceneProps) {
   const width = span * stops.length;
   return (
     <svg
@@ -105,6 +107,18 @@ export function MapScene({ stops }: MapSceneProps) {
       data-scene="map"
       className="block h-auto w-full"
     >
+      {night && (
+        <NightSky
+          x={width - 44}
+          y={30}
+          scale={0.6}
+          stars={stops.flatMap((_, index) => [
+            [index * span + 20, 18] as const,
+            [index * span + 210, 40] as const,
+            [index * span + 330, 90] as const,
+          ])}
+        />
+      )}
       <path
         d={stops
           .map((_, index) => {
