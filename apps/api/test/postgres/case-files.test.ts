@@ -747,6 +747,45 @@ describe('guided questions (spec 0007, R4)', () => {
     ).toEqual(['children']);
   });
 
+  it("leaves a small child's union questions for later until they are answered", async () => {
+    const { alice, people } = await family();
+    const later = async () =>
+      [...(await answersOf(alice, people.child)).values()].flatMap((question) =>
+        question.later === true ? [question.id] : [],
+      );
+    const answer = (questionId: QuestionId, value: unknown) =>
+      files.answerQuestions(alice, {
+        personId: people.child,
+        answers: [{ questionId, answer: value }],
+      });
+    viewOf(await answer('birthDate', '2018'));
+    expect(await later()).toEqual(['allSpouses', 'allPartners', 'allChildren']);
+    viewOf(await answer('allSpouses', true));
+    expect(await later()).toEqual(['allPartners', 'allChildren']);
+    viewOf(await answer('birthDate', '1990'));
+    expect(await later()).toEqual([]);
+  });
+
+  it('tells nobody a child is small without a share of the profile', async () => {
+    const { alice, bruno, people } = await family();
+    viewOf(
+      await files.answerQuestions(alice, {
+        personId: people.child,
+        answers: [{ questionId: 'birthDate', answer: '2018' }],
+      }),
+    );
+    const seen = async (accountId: string) => ({
+      flagged: [...(await answersOf(accountId, people.child)).values()].filter(
+        ({ later }) => later === true,
+      ).length,
+      left: CaseEvaluations.parse(await files.evaluations(accountId)).laterQuestions.filter(
+        ({ personId }) => personId === people.child,
+      ).length,
+    });
+    expect(await seen(alice)).toEqual({ flagged: 3, left: 3 });
+    expect(await seen(bruno)).toEqual({ flagged: 0, left: 0 });
+  });
+
   it('adds, changes and drops the assets a person holds, and edits relationship details', async () => {
     const { alice, people } = await family();
     viewOf(

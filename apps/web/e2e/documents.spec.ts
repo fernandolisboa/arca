@@ -62,6 +62,7 @@ async function fixtureRoute(page: Page, people: { ana: string; child: string }) 
       },
     ],
     questions: [],
+    laterQuestions: [],
   };
   const item = {
     original: null,

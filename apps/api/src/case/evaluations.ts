@@ -2,8 +2,8 @@ import {
   type CalendarDate,
   type DecisionStates,
   type RouteCatalog,
-  decisiveQuestions,
   evaluateRoute,
+  orderedDecisiveQuestions,
   routeResult,
   shownRouteResult,
 } from '@arca/domain';
@@ -32,7 +32,7 @@ export function caseEvaluations(
   rows: CaseRows,
   { catalog, routeIds, states, today, engineCommit, texts }: EvaluationSettings,
 ) {
-  const { snapshot, uuid, kept, bornOn } = viewedSnapshot(rows, today);
+  const { snapshot, uuid, kept } = viewedSnapshot(rows, today);
   const context = evaluationContext({ states, today, engineCommit });
   const results = routeIds.flatMap((routeId) =>
     snapshot.members.map((principal) =>
@@ -40,14 +40,15 @@ export function caseEvaluations(
     ),
   );
   const view = resultView({ catalog, states, texts, uuid });
+  const { first, later } = orderedDecisiveQuestions(results, kept, snapshot);
+  const named = <Asked extends { readonly personId: string }>(asked: readonly Asked[]) =>
+    asked.map((question) => ({ ...question, personId: uuid(question.personId) }));
   return {
     rulesAsOf: today,
     engineCommit,
     results: results.map(view),
-    questions: decisiveQuestions(results, kept, bornOn).map((question) => ({
-      ...question,
-      personId: uuid(question.personId),
-    })),
+    questions: named(first),
+    laterQuestions: named(later),
   };
 }
 
