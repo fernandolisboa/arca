@@ -12,7 +12,7 @@ import {
 import type { Messages } from '@arca/i18n';
 import { Button, Disclosure, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { casePlaybackQuery, caseQuery, caseQuestionsQuery, sessionQuery } from '../api.js';
@@ -426,14 +426,20 @@ function StepForm({
   );
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CaseFailure>();
+  const router = useRouter();
   const openedRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const row = openedRef.current;
     if (row === null) return;
     const control = row.querySelector<HTMLElement>('input, select, textarea, button');
     (control ?? row).focus({ preventScroll: true });
-    row.scrollIntoView({ block: 'nearest' });
-  }, []);
+    const show = () => {
+      row.scrollIntoView({ block: 'nearest' });
+    };
+    show();
+    // With the questions already in the cache, the router returns the page to its top after this.
+    return router.subscribe('onRendered', show);
+  }, [router]);
   const refetch = (updated: CaseView | null) => {
     queryClient.setQueryData(caseQuery.queryKey, { case: updated });
     return Promise.all([
@@ -474,7 +480,7 @@ function StepForm({
       <div
         key={asked.id}
         {...(asked.id === opened ? { ref: openedRef, tabIndex: -1 } : {})}
-        className={`grid scroll-my-24 gap-x-10 gap-y-3 px-4 py-5 ${asked.id === opened ? 'bg-soft' : ''} md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] lg:gap-x-8'}`}
+        className={`grid scroll-mt-24 scroll-mb-40 gap-x-10 gap-y-3 px-4 py-5 ${asked.id === opened ? 'bg-soft' : ''} md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] lg:gap-x-8'}`}
       >
         {/* The editor keeps the question and hint as its own label for screen readers. */}
         <div aria-hidden className="flex flex-col gap-1">

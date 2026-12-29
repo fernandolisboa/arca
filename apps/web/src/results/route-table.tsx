@@ -54,7 +54,7 @@ export function RouteTable({ rows, principals, selection, onSelect, name, words 
               <th
                 scope="rowgroup"
                 colSpan={principals.length + 1}
-                className="px-3 pt-5 pb-2 text-small font-medium text-muted"
+                className="px-3 pt-4 pb-2 text-small font-medium"
               >
                 {t('results.standing', { standing: group.standing, n: group.rows.length })}
               </th>
@@ -137,7 +137,7 @@ export function RouteCards({
     <section aria-label={t('results.tableCaption')} className="flex flex-col gap-6">
       {rowGroups(rows).map((group) => (
         <div key={group.standing} className="flex flex-col gap-3">
-          <h4 id={`${headingId}-${group.standing}`} className="text-small font-medium text-muted">
+          <h4 id={`${headingId}-${group.standing}`} className="text-small font-medium">
             {t('results.standing', { standing: group.standing, n: group.rows.length })}
           </h4>
           <ul aria-labelledby={`${headingId}-${group.standing}`} className="flex flex-col gap-3">

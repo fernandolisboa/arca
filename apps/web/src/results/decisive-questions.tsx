@@ -76,7 +76,7 @@ function People({
   words,
 }: NamedProps & { readonly people: readonly PersonQuestions[] }) {
   return (
-    <div className="grid gap-x-8 gap-y-4 xl:grid-cols-2">
+    <div className="flex flex-col gap-3">
       {people.map((person) => (
         <Person key={person.personId} person={person} name={name} words={words} />
       ))}
