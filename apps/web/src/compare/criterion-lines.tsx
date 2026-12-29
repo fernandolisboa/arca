@@ -1,5 +1,5 @@
 import { staleAfterDays } from '@arca/api-contract/client';
-import { Icon, StarRating, formatCalendarDate, buttonClass } from '@arca/ui';
+import { FoldChevron, StarRating, formatCalendarDate, buttonClass } from '@arca/ui';
 import { type Edit, ratingEdit } from './edits.js';
 import {
   measured,
@@ -58,25 +58,29 @@ export function CriterionLine({
   const rate = (stars: number | undefined) => {
     change(ratingEdit(criterion.id, place, stars));
   };
-  const hasDetails = !objective || score?.reading !== undefined;
-  const heading = (
+  const expandable = !objective || score?.reading !== undefined;
+  const stale = score?.reading?.stale === true || score?.suggested?.stale === true;
+  const summary = (
     <>
       <span className="min-w-0 flex-1 break-words">
         <span className="font-medium">{label}</span>{' '}
         <span className="text-small text-muted">
           {t('compare.weightOf', { weight: String(weight) })}
         </span>
+        {/* Said before the fold opens, so an old source is not read as a current score. */}
+        {stale && (
+          <span className="block text-caption text-warn-ink">{t('compare.oldSource')}</span>
+        )}
       </span>
       <span className={`shrink-0 tabular-nums ${muted ? 'text-small text-muted' : 'font-medium'}`}>
         {value}
       </span>
     </>
   );
-  // Nothing to open to: an objective criterion with no data is just its name and "sem dado".
-  if (!hasDetails) {
+  if (!expandable) {
     return (
       <li className="flex min-h-touch items-center gap-3">
-        {heading}
+        {summary}
         <span aria-hidden="true" className="w-4 shrink-0" />
       </li>
     );
@@ -85,10 +89,8 @@ export function CriterionLine({
     <li>
       <details className="group/criterion">
         <summary className="flex min-h-touch cursor-pointer list-none items-center gap-3 rounded-control focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
-          {heading}
-          <span className="inline-flex shrink-0 text-muted transition-transform duration-(--arca-duration-base) ease-out group-open/criterion:rotate-90">
-            <Icon name="chevron" size={16} />
-          </span>
+          {summary}
+          <FoldChevron size={16} className="group-open/criterion:rotate-90" />
         </summary>
         <div className="flex flex-col gap-1 pb-3">
           {score?.reading !== undefined && (

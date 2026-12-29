@@ -157,8 +157,10 @@ function Comparison({
     );
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      {notice === 'no-version' && (
-        <p className="rounded-card border border-line bg-soft p-4">{t('compare.noVersion')}</p>
+      {(notice === 'awaiting-activation' || notice === 'no-data') && (
+        <p className="rounded-card border border-line bg-soft p-4">
+          {t(notice === 'no-data' ? 'compare.noActiveData' : 'compare.noVersion')}
+        </p>
       )}
       {notice === 'pending-newer' && (
         <p className="rounded-card bg-warn-bg p-4 text-warn-ink">{t('compare.pendingNewer')}</p>

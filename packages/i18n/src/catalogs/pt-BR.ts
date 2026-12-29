@@ -1711,6 +1711,8 @@ export const ptBR = {
     retry: 'Tentar de novo',
     noVersion:
       'Os critérios dos países ainda aguardam ativação. Até lá, só contam os critérios que você criar.',
+    noActiveData:
+      'Não há dados dos países ativos no momento. Por enquanto, só contam os critérios que você criar.',
     pendingNewer:
       'Há dados mais novos dos países aguardando ativação. Até lá, a comparação usa os dados atuais.',
     jumpToWeights: 'Ajustar os pesos',
@@ -1723,7 +1725,7 @@ export const ptBR = {
     tableCaption:
       'Países em ordem de nota, com a nota de cada critério e o peso que você deu a ele.',
     countryColumn: 'País',
-    routesColumn: 'Rotas',
+    routesColumn: 'Rotas e fontes',
     tableRegion: 'Tabela de comparação',
     scrollBack: 'Critérios anteriores',
     scrollForward: 'Mais critérios',
@@ -1751,7 +1753,8 @@ export const ptBR = {
     hideLabel: 'Ocultar {country}',
     details: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}',
     detailsLabel: '{criteria, plural, =0 {Mais opções} other {Notas por critério}}: {country}',
-    moreOnPhone: 'Sugestões e critério próprio',
+    suggestionsAndOwn: 'Sugestões e critérios próprios',
+    oldSource: 'fonte antiga',
     zeroLeftOut: 'Critérios com peso 0 não aparecem aqui.',
     noData: 'sem dado',
     notRated: 'sem nota',

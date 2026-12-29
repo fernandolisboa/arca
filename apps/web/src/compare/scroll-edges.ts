@@ -9,6 +9,9 @@ export interface ScrollEdges {
 /** Browsers report fractional positions under zoom, so a pixel either way counts as the edge. */
 const slack = 1;
 
+export const sameEdges = (one: ScrollEdges, other: ScrollEdges): boolean =>
+  one.overflows === other.overflows && one.before === other.before && one.after === other.after;
+
 export function scrollEdges({
   scrollLeft,
   clientWidth,

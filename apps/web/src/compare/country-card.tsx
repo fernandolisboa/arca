@@ -1,11 +1,12 @@
 import type { DestinationComparison } from '@arca/api-contract/client';
-import { Bar, Icon, StatusChip, cardClass, buttonClass } from '@arca/ui';
+import { Bar, FoldChevron, StatusChip, cardClass, buttonClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { FlagLead } from '../country-flag.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { resultsAnchor } from '../results/group.js';
 import { statusTones } from '../results/status-tone.js';
+import { HideButton } from './cells.js';
 import { CriterionLine } from './criterion-lines.js';
 import type { Edit, Preferences } from './edits.js';
 import { RegionList } from './regions.js';
@@ -102,66 +103,50 @@ export function CountryCard({
             className={`${buttonClass('quiet')} text-small`}
             aria-label={t('compare.detailsLabel', { criteria: counted.length, country: name })}
             aria-expanded={open}
-            aria-controls={detailsId}
+            {...(open ? { 'aria-controls': detailsId } : {})}
             onClick={() => {
               setOpen(!open);
             }}
           >
             {t('compare.details', { criteria: counted.length })}
-            <span
-              data-open={open || undefined}
-              className="inline-flex transition-transform duration-(--arca-duration-base) ease-out data-open:rotate-90"
-            >
-              <Icon name="chevron" size={16} />
-            </span>
+            <FoldChevron open={open} size={16} />
           </button>
         </div>
-        <div id={detailsId} hidden={!open} className="flex flex-col gap-2">
-          {open && (
-            <>
-              {counted.length > 0 && (
-                <ul className="flex flex-col divide-y divide-line border-t border-line">
-                  {counted.map((criterion) => (
-                    <CriterionLine
-                      key={criterion.id}
-                      criterion={criterion}
-                      weight={weightOf(criterion)}
-                      score={scores.get(criterion.id)}
-                      rating={preferences.ratings[criterion.id]?.[country.country]}
-                      place={country.country}
-                      placeName={name}
-                      change={change}
-                      words={words}
-                    />
-                  ))}
-                </ul>
-              )}
-              {counted.length < criteria.length && (
-                <p className="text-small text-muted">{t('compare.zeroLeftOut')}</p>
-              )}
-              {country.regions.length > 0 && (
-                <RegionList
-                  country={country}
-                  criteria={counted}
-                  weightOf={weightOf}
-                  preferences={preferences}
-                  change={change}
-                  words={words}
-                />
-              )}
-              <button
-                type="button"
-                className={buttonClass('quiet')}
-                aria-label={t('compare.hideLabel', { country: name })}
-                onClick={() => {
-                  change({ kind: 'hide', country: country.country });
-                }}
-              >
-                {t('compare.hide')}
-              </button>
-            </>
-          )}
-        </div>
+        {open && (
+          <div id={detailsId} className="flex flex-col gap-2">
+            {counted.length > 0 && (
+              <ul className="flex flex-col divide-y divide-line border-t border-line">
+                {counted.map((criterion) => (
+                  <CriterionLine
+                    key={criterion.id}
+                    criterion={criterion}
+                    weight={weightOf(criterion)}
+                    score={scores.get(criterion.id)}
+                    rating={preferences.ratings[criterion.id]?.[country.country]}
+                    place={country.country}
+                    placeName={name}
+                    change={change}
+                    words={words}
+                  />
+                ))}
+              </ul>
+            )}
+            {counted.length < criteria.length && (
+              <p className="text-small text-muted">{t('compare.zeroLeftOut')}</p>
+            )}
+            {country.regions.length > 0 && (
+              <RegionList
+                country={country}
+                criteria={counted}
+                weightOf={weightOf}
+                preferences={preferences}
+                change={change}
+                words={words}
+              />
+            )}
+            <HideButton country={country.country} change={change} words={words} />
+          </div>
+        )}
       </article>
     </li>
   );

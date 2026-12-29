@@ -10,6 +10,7 @@ export {
 export { ChoiceGroup, type Choice, type ChoiceGroupProps } from './choice-group.js';
 export { CoachMark, type CoachMarkLabels, type CoachMarkProps } from './patterns/coach-mark.js';
 export { Disclosure, type DisclosureProps } from './patterns/disclosure.js';
+export { FoldChevron } from './patterns/fold-chevron.js';
 export type {
   DockEdge,
   NavArea,

@@ -1,5 +1,5 @@
 import type { DestinationComparison } from '@arca/api-contract/client';
-import { Icon, StatusChip, buttonClass, iconButtonClass } from '@arca/ui';
+import { FoldChevron, StatusChip, buttonClass, iconButtonClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import { Fragment, useId, useState } from 'react';
 import { FlagLead } from '../country-flag.js';
@@ -7,10 +7,12 @@ import { textLinkClass } from '../forms/text-link.js';
 import { resultsAnchor } from '../results/group.js';
 import { statusTones } from '../results/status-tone.js';
 import {
+  HideButton,
   PlaceHeader,
   StarCell,
   TotalCell,
   placeWidth,
+  shownInTable,
   stickyCell,
   stickyTotalCell,
 } from './cells.js';
@@ -74,7 +76,7 @@ export function ComparisonTable({
             >
               {t('compare.totalColumn')}
             </th>
-            <th scope="col" className="p-3">
+            <th scope="col" data-scrolls className="p-3">
               <span className="sr-only">{t('compare.routesColumn')}</span>
             </th>
             {criteria.map((criterion) => (
@@ -122,7 +124,11 @@ function WeightHeader({
   const selectId = useId();
   const label = words.label(criterion);
   return (
-    <th scope="col" className={`min-w-32 p-3 font-normal ${weight === 0 ? 'text-muted' : ''}`}>
+    <th
+      scope="col"
+      data-scrolls
+      className={`min-w-32 p-3 font-normal ${weight === 0 ? 'text-muted' : ''}`}
+    >
       <span className="flex flex-col gap-1">
         <span className="font-medium break-words">{label}</span>
         <span className="text-caption text-muted">
@@ -202,28 +208,13 @@ function CountryRow({
                 setOpen(!open);
               }}
             >
-              <span
-                data-open={open || undefined}
-                className="inline-flex transition-transform duration-(--arca-duration-base) ease-out data-open:rotate-90"
-              >
-                <Icon name="chevron" size={18} />
-              </span>
+              <FoldChevron open={open} />
             </button>
           }
-          beside={
-            country.regions.length > 0 && (
-              <span className="ml-2 text-caption font-normal whitespace-nowrap text-muted">
-                {t('compare.regions.count', { n: country.regions.length })}
-              </span>
-            )
-          }
           below={
-            country.routeStatus !== null && (
-              <span className="font-normal">
-                <StatusChip
-                  tone={statusTones[country.routeStatus]}
-                  label={t('results.status', { status: country.routeStatus })}
-                />
+            country.regions.length > 0 && (
+              <span className="block text-caption font-normal text-muted">
+                {t('compare.regions.count', { n: country.regions.length })}
               </span>
             )
           }
@@ -232,20 +223,30 @@ function CountryRow({
           {name}
         </PlaceHeader>
         <TotalCell total={country.total} coverage={country.coverage} words={words} />
-        <td className="px-3 py-2 whitespace-nowrap">
-          <Link
-            to="/family/results"
-            hash={resultsAnchor(country.country)}
-            className={textLinkClass}
-          >
-            {t('compare.routes')}
-          </Link>
+        {/* The status sits with the routes it is about, so a long name may wrap in the row. */}
+        <td data-scrolls className="px-3 py-0.5 whitespace-nowrap">
+          <span className="flex flex-col items-start">
+            {country.routeStatus !== null && (
+              <StatusChip
+                tone={statusTones[country.routeStatus]}
+                label={t('results.status', { status: country.routeStatus })}
+              />
+            )}
+            <Link
+              to="/family/results"
+              hash={resultsAnchor(country.country)}
+              className={textLinkClass}
+            >
+              {t('compare.routes')}
+            </Link>
+          </span>
         </td>
         {criteria.map((criterion) => {
           const score = scores.get(criterion.id);
           return (
             <td
               key={criterion.id}
+              data-scrolls
               className={`p-3 ${weightOf(criterion) === 0 ? 'text-muted' : ''}`}
             >
               {measured(criterion) ? (
@@ -272,8 +273,7 @@ function CountryRow({
       {open && (
         <tr id={detailsId} className="border-b border-line bg-soft">
           <td colSpan={columns} className="p-3">
-            {/* Held in view, and no wider than what shows, however far the table has scrolled. */}
-            <div className="sticky left-3 flex w-[calc(100cqw-1.5rem)] max-w-5xl flex-col gap-4">
+            <div className={`${shownInTable} flex flex-col gap-4`}>
               <div className="flex flex-wrap gap-2">
                 {country.regions.length > 0 && (
                   <button
@@ -298,16 +298,7 @@ function CountryRow({
                       : t('compare.regions.show', { n: country.regions.length })}
                   </button>
                 )}
-                <button
-                  type="button"
-                  className={buttonClass('quiet')}
-                  aria-label={t('compare.hideLabel', { country: name })}
-                  onClick={() => {
-                    change({ kind: 'hide', country: country.country });
-                  }}
-                >
-                  {t('compare.hide')}
-                </button>
+                <HideButton country={country.country} change={change} words={words} />
               </div>
               {read.length > 0 && (
                 <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

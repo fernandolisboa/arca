@@ -1,6 +1,6 @@
 /**
- * The activation message the comparison shows, at most one: without an active version there is no
- * data for a newer one to replace, so only that is said.
+ * The activation message the comparison shows, at most one. Without an active version it says
+ * whether one waits for activation (ADR-0026); with one, whether a newer one does.
  */
 export function activationNotice({
   version,
@@ -8,7 +8,7 @@ export function activationNotice({
 }: {
   readonly version: object | null;
   readonly pendingNewer: boolean;
-}): 'no-version' | 'pending-newer' | undefined {
-  if (version === null) return 'no-version';
+}): 'awaiting-activation' | 'no-data' | 'pending-newer' | undefined {
+  if (version === null) return pendingNewer ? 'awaiting-activation' : 'no-data';
   return pendingNewer ? 'pending-newer' : undefined;
 }

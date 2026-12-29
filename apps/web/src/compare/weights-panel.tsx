@@ -65,10 +65,10 @@ export function WeightsPanel({
       </div>
       {group(t('compare.measuredTitle'), t('compare.measuredLead'), objective)}
       {group(t('compare.personalTitle'), t('compare.personalLead'), personal)}
-      {/* On a phone the list is long enough; the suggestions and the new criterion wait here. */}
+      {/* Below the weights the cards' layout is long enough, so these wait behind a fold. */}
       <details className="border-t border-line pt-3">
         <summary className={`${buttonClass('quiet')} cursor-pointer`}>
-          {t('compare.moreOnPhone')}
+          {t('compare.suggestionsAndOwn')}
         </summary>
         <div className="mt-4 flex flex-col gap-6">
           <SuggestionsPanel

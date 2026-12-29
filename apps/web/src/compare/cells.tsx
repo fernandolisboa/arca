@@ -1,40 +1,46 @@
-import { StarRating } from '@arca/ui';
+import { StarRating, buttonClass } from '@arca/ui';
 import type { ReactNode } from 'react';
 import { type Edit, ratingEdit } from './edits.js';
 import type { CompareWords, Criterion } from './words.js';
 
 export const stickyCell = 'sticky left-0 z-10 bg-surface';
 
-/** The first column's content width; with the cell's padding it is where the total's sticks. */
-export const placeWidth = 'w-72';
-/** The final score's column, fixed beside the country while the criteria scroll under both. */
+/** The first column's content width, from the table's `--place-width`. */
+export const placeWidth = 'w-(--place-width)';
+/**
+ * The final score's column. It stays beside the country while the criteria scroll under both, but
+ * only in a box with room left for a criterion: a container query, so it follows the text size.
+ */
 export const stickyTotalCell =
-  'sticky left-[19.5rem] z-10 bg-surface group-data-scrolled/table:shadow-[8px_0_8px_-6px_color-mix(in_srgb,var(--color-ink)_35%,transparent)]';
+  'bg-surface @min-[42rem]:sticky @min-[42rem]:left-[calc(var(--place-width)+1.5rem)] @min-[42rem]:z-10 @min-[42rem]:group-data-scrolled/table:shadow-[8px_0_8px_-6px_color-mix(in_srgb,var(--color-ink)_35%,transparent)]';
+/** An opened row's content: held in view, and no wider than what shows, however far it scrolled. */
+export const shownInTable = 'sticky left-3 w-[calc(100cqw-1.5rem)] max-w-5xl';
 
 /**
  * A ranked row's header: the place drawn by CSS beside the name, read once as "1º lugar …".
- * `toggle` sits before them, `beside` follows the name and `below` goes under it.
+ * `toggle` sits before them and `below` goes under the name.
  */
 export function PlaceHeader({
   rank,
   rankLabel,
   className = '',
+  indented = false,
   toggle,
-  beside,
   below,
   children,
 }: {
   readonly rank: number | null;
   readonly rankLabel: string;
   readonly className?: string;
+  /** A region under its country, set in from it. */
+  readonly indented?: boolean;
   readonly toggle?: ReactNode;
-  readonly beside?: ReactNode;
   readonly below?: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
     <th scope="row" className={`${stickyCell} px-3 py-2 text-left font-medium ${className}`}>
-      <span className={`flex items-center gap-2 ${placeWidth}`}>
+      <span className={`flex items-center gap-2 ${placeWidth} ${indented ? 'pl-5' : ''}`}>
         {toggle}
         {rank !== null && (
           <span
@@ -43,16 +49,38 @@ export function PlaceHeader({
             className={`w-6 shrink-0 tabular-nums before:content-[attr(data-rank)] ${rank === 1 ? 'text-primary' : 'text-muted'}`}
           />
         )}
-        <span className="flex min-w-0 flex-col items-start break-words">
-          <span>
-            {rank !== null && <span className="sr-only">{rankLabel} </span>}
-            {children}
-            {beside}
-          </span>
+        <span className="min-w-0 break-words">
+          {rank !== null && <span className="sr-only">{rankLabel} </span>}
+          {children}
           {below}
         </span>
       </span>
     </th>
+  );
+}
+
+/** Takes a country out of the ranking, from its row or card. */
+export function HideButton({
+  country,
+  change,
+  words,
+}: {
+  readonly country: string;
+  readonly change: (edit: Edit) => void;
+  readonly words: CompareWords;
+}) {
+  const { t } = words;
+  return (
+    <button
+      type="button"
+      className={buttonClass('quiet')}
+      aria-label={t('compare.hideLabel', { country: words.country(country) })}
+      onClick={() => {
+        change({ kind: 'hide', country });
+      }}
+    >
+      {t('compare.hide')}
+    </button>
   );
 }
 
