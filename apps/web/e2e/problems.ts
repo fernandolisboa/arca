@@ -13,6 +13,12 @@ function isExpectedSessionFailure(text: string, url: string): boolean {
   return text.includes('status of 401') || origin === signedOutOrigin;
 }
 
+/** The API's own answer to a visitor with no session, which the server with no database cannot give. */
+export const signedOut = (page: Page) =>
+  page.route('**/v1/session', (route) =>
+    route.fulfill({ status: 401, json: { error: { code: 'unauthorized' } } }),
+  );
+
 /** Console errors, uncaught errors and CSP or Trusted Types violations seen by the page. */
 export function watchProblems(page: Page): string[] {
   const problems: string[] = [];

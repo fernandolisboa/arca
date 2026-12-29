@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { horizontalOverflow } from './layouts.js';
+import { defaultLayout, horizontalOverflow, isWide, settingsEntry } from './layouts.js';
 import { reportViolations, watchProblems } from './problems.js';
 
 test.beforeEach(async ({ page }) => {
@@ -15,7 +15,8 @@ const stored = (page: Page) =>
 async function openSettings(page: Page) {
   await page.goto('/');
   // The default layouts, the phone dock and the side column, both end with the Settings entry.
-  await page.getByRole('link', { name: 'Configurações' }).click();
+  const entry = settingsEntry(defaultLayout, isWide(page.viewportSize()?.width ?? 0));
+  await page.getByRole('link', { name: entry }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Configurações' })).toBeVisible();
 }
 
@@ -69,7 +70,9 @@ test('splits the settings into categories and labels every control', async ({ pa
   expect(total).toBeGreaterThan(30);
 
   await openSection(page, 'Conta');
-  await expect(page.getByText('Não deu para carregar sua conta agora.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 4, name: 'Não conseguimos falar com o Arca' }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
 
   // The tour runs for a signed-in account only, so Help offers no replay here.

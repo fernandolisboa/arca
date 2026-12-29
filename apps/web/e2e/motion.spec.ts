@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { reportViolations } from './problems.js';
+import { reportViolations, signedOut } from './problems.js';
 
 test.beforeEach(async ({ page }) => {
   await reportViolations(page);
@@ -72,6 +72,7 @@ async function viewTransitionAnimations(page: Page) {
 
 test('animates page view transitions only while motion is on', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await signedOut(page);
   await page.goto('/');
   expect(await viewTransitionAnimations(page)).toBeGreaterThan(0);
   await page.evaluate(() => {
@@ -170,6 +171,7 @@ test('leaves the home scene still and complete when motion is off', async ({ pag
   await page.addInitScript(() => {
     localStorage.setItem('arca.appearance', JSON.stringify({ v: 1, axes: { motion: 'off' } }));
   });
+  await signedOut(page);
   await page.goto('/');
   const loops = await sceneLoops(page);
   expect(loops.map(({ name }) => name).sort()).toEqual(
@@ -183,6 +185,7 @@ test('leaves the home scene still and complete when motion is off', async ({ pag
 
 test('keeps the home scene moving while motion is on', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await signedOut(page);
   await page.goto('/');
   const loops = await sceneLoops(page);
   expect(loops.length).toBe(6);

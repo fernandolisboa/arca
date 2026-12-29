@@ -9,6 +9,7 @@ import {
   smallestNavTarget,
   usesMenu,
   type Layout,
+  settingsEntry,
 } from './layouts.js';
 import { reportViolations, watchProblems } from './problems.js';
 
@@ -84,7 +85,7 @@ for (const [width, baseLayouts] of sizes) {
             'page',
           );
           // The expanded side column lists every page; the bars and docks list the five areas.
-          await tabTo(page, 'Configurações', 14);
+          await tabTo(page, settingsEntry(layout, isWide(width)), 14);
           await expect(page.getByRole('button', { name: 'Abrir menu' })).toHaveCount(0);
         }
         expect(await horizontalOverflow(page)).toBe(0);
@@ -293,7 +294,7 @@ test.describe('auto-hidden navigation', () => {
     );
     await page
       .getByRole('navigation', { name: 'Navegação principal' })
-      .getByRole('link', { name: 'Configurações' })
+      .getByRole('link', { name: 'Ajustes' })
       .click();
     await expect(page).toHaveURL(/\/settings/);
     await expect(page.getByRole('heading', { level: 2, name: 'Configurações' })).toBeVisible();

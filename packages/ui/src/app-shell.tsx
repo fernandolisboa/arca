@@ -402,10 +402,13 @@ export function AppShell({
                 {...(autoHide ? { onNavigate: leaveSide } : {})}
               />
             )}
-            {signOut !== undefined && (
-              <SignOutButton signOut={signOut} shape={collapsed ? 'icon' : 'row'} />
-            )}
-            {collapseToggle(true)}
+            {/* One line for both, so on a laptop's height the list above still shows Cofre. */}
+            <div className={`flex gap-1 ${collapsed ? 'flex-col' : ''}`}>
+              {signOut !== undefined && (
+                <SignOutButton signOut={signOut} shape={collapsed ? 'icon' : 'row'} />
+              )}
+              {collapseToggle(signOut === undefined || collapsed)}
+            </div>
           </div>
         </nav>
       )}

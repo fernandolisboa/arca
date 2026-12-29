@@ -3,6 +3,7 @@ import { axes } from '@arca/ui/theme/ids';
 import { expect, test, type Page } from '@playwright/test';
 import { family, signedIn } from './case-accounts.js';
 import { defaultLayout, horizontalOverflow, open } from './layouts.js';
+import { resetRateLimits } from './postgres/accounts.js';
 import { reportViolations, watchProblems } from './problems.js';
 import { databaseServer, signedOutOrigin } from './servers.js';
 
@@ -220,6 +221,9 @@ test('recovers from a screen that breaks, without a reload', async ({ page }) =>
 
 test.describe('signed in', () => {
   test.skip(!databaseServer.enabled, 'needs ARCA_E2E_DATABASE and a Postgres (see README)');
+  test.beforeAll(async () => {
+    await resetRateLimits();
+  });
 
   /** Signed out for real: the home offers the way in, and the API knows no session. */
   async function expectSignedOut(page: Page) {
@@ -238,6 +242,14 @@ test.describe('signed in', () => {
     await signedIn(page);
     await family(page);
     await page.goto(`${databaseServer.origin}/family/results`);
+    // The way out takes no room from the list: its last area still shows on a laptop.
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Navegação principal' })
+        .getByRole('link', { name: 'Cofre', exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    // A request still under way when the session ends would answer 401.
+    await page.waitForLoadState('networkidle');
     await page
       .getByRole('navigation', { name: 'Navegação principal' })
       .getByRole('button', { name: 'Sair', exact: true })

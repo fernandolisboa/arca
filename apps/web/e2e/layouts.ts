@@ -47,6 +47,10 @@ export const isWide = (width: number) => width >= 768;
 export const usesMenu = (layout: Layout, wide: boolean) =>
   (wide ? layout.wide : layout.narrow) === 'menu';
 
+/** What the Settings entry shows: docks have room for the short label only. */
+export const settingsEntry = (layout: Layout, wide: boolean) =>
+  (wide ? layout.wide : layout.narrow).endsWith('dock') ? 'Ajustes' : 'Configurações';
+
 export const layoutName = (layout: Layout) => `${layout.narrow} / ${layout.wide} / ${layout.edge}`;
 
 /**
