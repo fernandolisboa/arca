@@ -1,4 +1,4 @@
-import type { Session } from '@arca/api-contract/client';
+import type { SessionResponse } from '@arca/api-contract/client';
 import { axes } from '@arca/ui/theme/ids';
 import { expect, test, type Page } from '@playwright/test';
 import { family, signedIn } from './case-accounts.js';
@@ -74,10 +74,10 @@ const tabbed = [
   ['/departure', 'Saída do país'],
 ] as const;
 
-const admin: Session = {
+const admin: SessionResponse = {
   accountId: '00000000-0000-4000-8000-000000000001',
   email: 'ana@example.test',
-  signedInAt: '2026-12-01T12:00:00.000Z',
+  device: { browser: 'chrome', os: 'android' },
   confirmed: true,
   admin: true,
   pendingPasskeyUntil: null,
@@ -296,7 +296,9 @@ test.describe('signed in', () => {
     const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
     const height = () => page.evaluate(() => document.documentElement.scrollHeight);
     await expect.poll(height).toBeGreaterThan(2000);
-    await page.evaluate(() => window.scrollTo(0, 900));
+    await page.evaluate(() => {
+      window.scrollTo(0, 900);
+    });
     await expect.poll(scrollY).toBe(900);
 
     await nav.getByRole('link', { name: 'Cofre', exact: true }).click();

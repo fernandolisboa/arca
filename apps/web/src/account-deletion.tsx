@@ -86,8 +86,7 @@ export function AccountDeletionSection() {
   const statusRef = useRef<HTMLParagraphElement>(null);
   const requested = typeof state === 'object' && 'dueAt' in state;
   // Once requested, every session has ended, this one too; the result stays on screen.
-  if (!requested && (session.data === undefined || session.data.deletionDueAt !== null))
-    return null;
+  if (!requested && session.data?.deletionDueAt !== null) return null;
 
   const start = () => {
     setState('waiting');

@@ -3,13 +3,14 @@ import {
   answerCanBeUnknown,
   questionFlow,
   routes,
+  unionQuestionsFromAge,
   type CaseQuestions,
   type CaseView,
   type QuestionId,
   type QuestionStep,
 } from '@arca/api-contract/client';
 import type { Messages } from '@arca/i18n';
-import { Button, buttonClass } from '@arca/ui';
+import { Button, Disclosure, buttonClass } from '@arca/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
@@ -23,6 +24,7 @@ import { passkeys } from '../platform.js';
 import { QuestionEditor, type QuestionContext, businessesOf } from '../questions/editors.js';
 import { sentAnswer } from '../questions/entry.js';
 import { CaseSummary } from '../questions/playback.js';
+import { type AskedQuestion, askedFirst, questionProgress } from '../questions/progress.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
 
@@ -53,7 +55,6 @@ type DecisionRoute =
   | typeof routes.withdrawAnswerProposal;
 
 const definitions = new Map(questionFlow.map((question) => [question.id, question]));
-const answered = (value: unknown) => value !== undefined;
 
 /** The guided questions (spec 0007, R4): one step at a time, for each person the viewer keeps. */
 function Questions() {
@@ -126,12 +127,10 @@ function Questions() {
 /** The first step with a question still open, or the first step. */
 const openStep = (person: PersonQuestions): QuestionStep =>
   (
-    person.steps.find((step) => step.questions.some((question) => !answered(question.answer))) ??
-    person.steps[0]
+    person.steps.find((step) =>
+      askedFirst(step.questions).some((question) => question.answer === undefined),
+    ) ?? person.steps[0]
   )?.id ?? 'basics';
-
-const answeredIn = (questions: readonly { readonly answer?: unknown }[]) =>
-  questions.filter((question) => answered(question.answer)).length;
 
 type Direction = 'next' | 'back';
 type Notice =
@@ -256,8 +255,7 @@ function Answering({
                     {names.get(entry.personId) ?? ''}
                     <span className="text-small font-normal">
                       {t('questions.stepProgress', {
-                        answered: answeredIn(all),
-                        total: all.length,
+                        ...questionProgress(all),
                       })}
                     </span>
                     {(waiting.get(entry.personId) ?? 0) > 0 && (
@@ -284,8 +282,7 @@ function Answering({
                 position: index + 1,
                 steps: person.steps.length,
                 step: t(`questions.steps.${id}`),
-                answered: answeredIn(asked),
-                total: asked.length,
+                ...questionProgress(asked),
               }),
             }))}
             onChange={(chosen) => {
@@ -305,7 +302,8 @@ function Answering({
           style={{ gridTemplateColumns: `repeat(${String(person.steps.length)}, minmax(0, 1fr))` }}
         >
           {person.steps.map(({ id, questions: asked }) => {
-            const done = asked.length > 0 && answeredIn(asked) === asked.length;
+            const progress = questionProgress(asked);
+            const done = progress.total > 0 && progress.answered === progress.total;
             return (
               <li key={id} className="flex">
                 <button
@@ -318,10 +316,7 @@ function Answering({
                 >
                   <span>{t(`questions.steps.${id}`)}</span>
                   <span className="text-small font-normal text-muted">
-                    {t('questions.progress', {
-                      answered: answeredIn(asked),
-                      total: asked.length,
-                    })}
+                    {t('questions.progress', progress)}
                   </span>
                 </button>
               </li>
@@ -347,6 +342,7 @@ function Answering({
         name={names.get(person.personId) ?? ''}
         me={view.me}
         step={current}
+        opened={person === first ? search.question : undefined}
         position={at + 1}
         steps={person.steps.length}
         context={context}
@@ -375,6 +371,7 @@ function StepForm({
   name,
   me,
   step,
+  opened,
   position,
   steps,
   context,
@@ -387,6 +384,8 @@ function StepForm({
   /** The viewer's own person. */
   readonly me: string;
   readonly step: PersonQuestions['steps'][number];
+  /** The question a link asked for, so it is never behind a closed fold. */
+  readonly opened: string | undefined;
   readonly position: number;
   readonly steps: number;
   readonly context: QuestionContext;
@@ -436,6 +435,145 @@ function StepForm({
     });
   };
   const ownerName = context.names.get(context.personId) ?? '';
+  const later = step.questions.filter((question) => question.later === true);
+  const questionRow = (asked: AskedQuestion) => {
+    const definition = definitions.get(asked.id);
+    if (definition === undefined) return null;
+    const hintKey = `questions.hint.${asked.id}`;
+    const legend = t(`questions.asked.${asked.id}`, { name });
+    const hint = i18n.exists(hintKey) ? t(`questions.hint.${asked.id as Hinted}`) : undefined;
+    return (
+      <div
+        key={asked.id}
+        className={`grid gap-x-10 gap-y-3 px-4 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] lg:gap-x-8'}`}
+      >
+        {/* The editor keeps the question and hint as its own label for screen readers. */}
+        <div aria-hidden className="flex flex-col gap-1">
+          <p className="font-medium">{legend}</p>
+          {hint !== undefined && <p className="text-small text-muted">{hint}</p>}
+        </div>
+        <div className="min-w-0">
+          {asked.answeredBy !== undefined && (
+            <p className="mb-2 text-small font-medium text-muted">
+              {asked.answeredBy === me
+                ? t('questions.answeredByYou')
+                : t('questions.answeredBy', {
+                    name: context.names.get(asked.answeredBy) ?? '',
+                  })}
+            </p>
+          )}
+          <QuestionEditor
+            questionId={asked.id}
+            input={definition.input}
+            legend={legend}
+            {...(hint === undefined ? {} : { hint })}
+            value={drafts.get(asked.id)}
+            stored={asked.answer}
+            {...(asked.related === undefined ? {} : { related: asked.related })}
+            canBeUnknown={answerCanBeUnknown(definition)}
+            context={context}
+            onChange={(value) => {
+              setDrafts((before) => new Map(before).set(asked.id, value));
+            }}
+          />
+          {asked.proposal !== undefined && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
+              {/* An open proposal that counts as the answer waits for nobody's decision. */}
+              {!(asked.proposal.status === 'open' && asked.answeredBy === me) && (
+                <p className="text-muted">
+                  {t(`questions.proposal.${asked.proposal.status}`, { name: ownerName })}
+                </p>
+              )}
+              {asked.proposal.status === 'open' && (
+                <button
+                  type="button"
+                  className={buttonClass('quiet')}
+                  disabled={pending}
+                  onClick={() => {
+                    if (asked.proposal === undefined) return;
+                    decide(
+                      routes.withdrawAnswerProposal,
+                      asked.proposal.id,
+                      'questions.proposal.withdrawn',
+                    );
+                  }}
+                >
+                  {t('questions.proposal.withdraw')}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        {asked.suggestions !== undefined && (
+          <div className="flex min-w-0 flex-col gap-3 md:col-start-2 lg:col-start-3 lg:row-start-1">
+            {asked.suggestions.map((suggestion) => {
+              const from = t('questions.suggestion.from', {
+                name: context.names.get(suggestion.by) ?? '',
+              });
+              return (
+                <section
+                  key={suggestion.id}
+                  aria-label={from}
+                  className="flex flex-col gap-3 rounded-control border border-warn-bg bg-warn-bg/40 p-4"
+                >
+                  <p className="text-small font-medium">{from}</p>
+                  {suggestion.answer === undefined ? (
+                    <p className="text-small text-muted">{t('questions.suggestion.stale')}</p>
+                  ) : (
+                    <fieldset disabled className="min-w-0">
+                      <QuestionEditor
+                        questionId={asked.id}
+                        input={definition.input}
+                        legend={t('questions.suggestion.legend', {
+                          name: context.names.get(suggestion.by) ?? '',
+                          question: legend,
+                        })}
+                        value={suggestion.answer}
+                        stored={suggestion.answer}
+                        {...(asked.related === undefined ? {} : { related: asked.related })}
+                        canBeUnknown={false}
+                        context={context}
+                        onChange={() => undefined}
+                      />
+                    </fieldset>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {suggestion.answer !== undefined && (
+                      <Button
+                        disabled={pending}
+                        onClick={() => {
+                          decide(
+                            routes.acceptAnswerProposal,
+                            suggestion.id,
+                            'questions.suggestion.accepted',
+                          );
+                        }}
+                      >
+                        {t('questions.suggestion.accept')}
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      disabled={pending}
+                      onClick={() => {
+                        decide(
+                          routes.declineAnswerProposal,
+                          suggestion.id,
+                          'questions.suggestion.declined',
+                        );
+                      }}
+                    >
+                      {t('questions.suggestion.decline')}
+                    </Button>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
   return (
     <form
       className="flex flex-col rounded-card border border-line bg-surface"
@@ -469,142 +607,24 @@ function StepForm({
     >
       <h3 className="sr-only">{t(`questions.steps.${step.id}`)}</h3>
       <div className="flex flex-col divide-y divide-line">
-        {step.questions.map((asked) => {
-          const definition = definitions.get(asked.id);
-          if (definition === undefined) return null;
-          const hintKey = `questions.hint.${asked.id}`;
-          const legend = t(`questions.asked.${asked.id}`, { name });
-          const hint = i18n.exists(hintKey) ? t(`questions.hint.${asked.id as Hinted}`) : undefined;
-          return (
-            <div
-              key={asked.id}
-              className={`grid gap-x-10 gap-y-3 px-4 py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-6 ${asked.suggestions === undefined ? '' : 'lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)_minmax(0,6fr)] lg:gap-x-8'}`}
-            >
-              {/* The editor keeps the question and hint as its own label for screen readers. */}
-              <div aria-hidden className="flex flex-col gap-1">
-                <p className="font-medium">{legend}</p>
-                {hint !== undefined && <p className="text-small text-muted">{hint}</p>}
-              </div>
-              <div className="min-w-0">
-                {asked.answeredBy !== undefined && (
-                  <p className="mb-2 text-small font-medium text-muted">
-                    {asked.answeredBy === me
-                      ? t('questions.answeredByYou')
-                      : t('questions.answeredBy', {
-                          name: context.names.get(asked.answeredBy) ?? '',
-                        })}
-                  </p>
-                )}
-                <QuestionEditor
-                  questionId={asked.id}
-                  input={definition.input}
-                  legend={legend}
-                  {...(hint === undefined ? {} : { hint })}
-                  value={drafts.get(asked.id)}
-                  {...(asked.related === undefined ? {} : { related: asked.related })}
-                  canBeUnknown={answerCanBeUnknown(definition)}
-                  context={context}
-                  onChange={(value) => {
-                    setDrafts((before) => new Map(before).set(asked.id, value));
-                  }}
-                />
-                {asked.proposal !== undefined && (
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
-                    {/* An open proposal that counts as the answer waits for nobody's decision. */}
-                    {!(asked.proposal.status === 'open' && asked.answeredBy === me) && (
-                      <p className="text-muted">
-                        {t(`questions.proposal.${asked.proposal.status}`, { name: ownerName })}
-                      </p>
-                    )}
-                    {asked.proposal.status === 'open' && (
-                      <button
-                        type="button"
-                        className={buttonClass('quiet')}
-                        disabled={pending}
-                        onClick={() => {
-                          if (asked.proposal === undefined) return;
-                          decide(
-                            routes.withdrawAnswerProposal,
-                            asked.proposal.id,
-                            'questions.proposal.withdrawn',
-                          );
-                        }}
-                      >
-                        {t('questions.proposal.withdraw')}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-              {asked.suggestions !== undefined && (
-                <div className="flex min-w-0 flex-col gap-3 md:col-start-2 lg:col-start-3 lg:row-start-1">
-                  {asked.suggestions.map((suggestion) => {
-                    const from = t('questions.suggestion.from', {
-                      name: context.names.get(suggestion.by) ?? '',
-                    });
-                    return (
-                      <section
-                        key={suggestion.id}
-                        aria-label={from}
-                        className="flex flex-col gap-3 rounded-control border border-warn-bg bg-warn-bg/40 p-4"
-                      >
-                        <p className="text-small font-medium">{from}</p>
-                        {suggestion.answer === undefined ? (
-                          <p className="text-small text-muted">{t('questions.suggestion.stale')}</p>
-                        ) : (
-                          <fieldset disabled className="min-w-0">
-                            <QuestionEditor
-                              questionId={`${asked.id}-${suggestion.id}`}
-                              input={definition.input}
-                              legend={t('questions.suggestion.legend', {
-                                name: context.names.get(suggestion.by) ?? '',
-                                question: legend,
-                              })}
-                              value={suggestion.answer}
-                              {...(asked.related === undefined ? {} : { related: asked.related })}
-                              canBeUnknown={false}
-                              context={context}
-                              onChange={() => undefined}
-                            />
-                          </fieldset>
-                        )}
-                        <div className="flex flex-wrap gap-2">
-                          {suggestion.answer !== undefined && (
-                            <Button
-                              disabled={pending}
-                              onClick={() => {
-                                decide(
-                                  routes.acceptAnswerProposal,
-                                  suggestion.id,
-                                  'questions.suggestion.accepted',
-                                );
-                              }}
-                            >
-                              {t('questions.suggestion.accept')}
-                            </Button>
-                          )}
-                          <Button
-                            variant="secondary"
-                            disabled={pending}
-                            onClick={() => {
-                              decide(
-                                routes.declineAnswerProposal,
-                                suggestion.id,
-                                'questions.suggestion.declined',
-                              );
-                            }}
-                          >
-                            {t('questions.suggestion.decline')}
-                          </Button>
-                        </div>
-                      </section>
-                    );
-                  })}
-                </div>
-              )}
+        {askedFirst(step.questions).map(questionRow)}
+        {later.length > 0 && (
+          <Disclosure
+            title={t('questions.later.title', { name: ownerName })}
+            level={4}
+            defaultOpen={later.some(
+              ({ id, suggestions }) => id === opened || suggestions !== undefined,
+            )}
+            className="py-2 *:px-4 md:*:px-6"
+          >
+            <p className="max-w-prose text-small text-muted">
+              {t('questions.later.body', { name: ownerName, age: unionQuestionsFromAge })}
+            </p>
+            <div className="-mx-4 flex flex-col divide-y divide-line md:-mx-6">
+              {later.map(questionRow)}
             </div>
-          );
-        })}
+          </Disclosure>
+        )}
       </div>
       <div className="sticky bottom-[var(--shell-bottom,0px)] z-10 flex flex-wrap items-center gap-3 rounded-b-card border-t border-line bg-soft px-4 py-3 md:px-6">
         <p
@@ -622,8 +642,7 @@ function StepForm({
             t('questions.position', {
               position,
               steps,
-              answered: answeredIn(step.questions),
-              total: step.questions.length,
+              ...questionProgress(step.questions),
             })}
         </p>
         {!first && (

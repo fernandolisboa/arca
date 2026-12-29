@@ -233,6 +233,7 @@ const evaluations = {
     },
   ],
   questions: [{ personId: child, question: 'birthDate', decides: 1, kept: false }],
+  laterQuestions: [{ personId: child, question: 'allSpouses', decides: 1, kept: false }],
 };
 
 function setup({

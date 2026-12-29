@@ -1,15 +1,13 @@
+import type { MessageKey } from '@arca/i18n';
 import { useMatches } from '@tanstack/react-router';
-import type { ParseKeys } from 'i18next';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-
-/** The catalog key of a screen's name in the browser tab: a fixed name, never a person's data. */
-type PageTitleKey = ParseKeys;
 
 declare module '@tanstack/react-router' {
   /** Required, so the typecheck fails on a route that does not name itself. */
   interface StaticDataRouteOption {
-    readonly title: PageTitleKey;
+    /** Its name in the browser tab: a fixed message, never a person's data. */
+    readonly title: MessageKey;
   }
 }
 
@@ -18,7 +16,7 @@ export function usePageTitle(): void {
   const { t } = useTranslation();
   // With no route for the path, the root's own title is what is left: the missing page.
   const page = useMatches({
-    select: (matches): PageTitleKey | undefined =>
+    select: (matches): MessageKey | undefined =>
       matches.some((match) => match.status === 'error')
         ? 'failure.title'
         : matches.at(-1)?.staticData.title,

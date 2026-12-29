@@ -412,6 +412,28 @@ describe('answering the guided questions (spec 0007, R4)', () => {
     expect(businessOnly).toEqual(['country', 'operatingSince', 'employees']);
   });
 
+  it("asks a parent link's start and custody start of an adoption only", () => {
+    const input = question('relationships').input;
+    const asked = input.kind === 'relationships' ? input.parent : [];
+    expect(asked.map(({ key, onlyWhen }) => [key, onlyWhen])).toEqual([
+      ['parentKind', undefined],
+      ['custody', undefined],
+      ['start', { key: 'parentKind', value: 'adoptive' }],
+      ['custodyStart', { key: 'parentKind', value: 'adoptive' }],
+    ]);
+  });
+
+  it('keeps a date a biological link already holds', () => {
+    const details = { parentKind: 'biological', start: '2015-03', custodyStart: '2016' };
+    const saved = apply(withFamily, {
+      relationships: [
+        { id: marriage, kind: 'spouse', from: ana, to: bruno, start: '2010-05' },
+        { id: parenthood, kind: 'parent', from: ana, to: child, ...details },
+      ],
+    });
+    expect(saved.ok && saved.state.relationships[1]?.relationship.details).toEqual(details);
+  });
+
   it('works out the owner rows to drop and the assets, fields and shares to write', () => {
     const cash = {
       kind: 'cash',

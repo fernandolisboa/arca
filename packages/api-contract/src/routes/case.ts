@@ -201,6 +201,11 @@ export const CaseQuestions = z.object({
             z.object({
               id: z.enum(questionIds),
               answer: z.unknown().optional(),
+              /**
+               * Unanswered and rarely meaningful at the person's age (ADR-0036): offered apart and
+               * left out of the progress.
+               */
+              later: z.literal(true).optional(),
               /** For a completeness question, the people it is about. */
               related: z.array(z.uuid()).optional(),
               /** The person of the member whose answer is shown, when it is not the keeper's own. */
@@ -462,20 +467,22 @@ export const CostTotal = costTotalSchema;
 export const RouteResult = shownRouteResultSchema(z.uuid());
 export type RouteResult = z.infer<typeof RouteResult>;
 
+const decisiveQuestion = z.object({
+  personId: z.uuid(),
+  question: z.enum(questionIds),
+  decides: z.int().min(1),
+  kept: z.boolean(),
+});
+
 export const CaseEvaluations = z.object({
   /** The date versions were selected and facts computed at: today in São Paulo. */
   rulesAsOf: calendarDateSchema,
   engineCommit: z.string().max(64),
   results: z.array(RouteResult),
   /** Only the questions that change an answer, the most decisive first. */
-  questions: z.array(
-    z.object({
-      personId: z.uuid(),
-      question: z.enum(questionIds),
-      decides: z.int().min(1),
-      kept: z.boolean(),
-    }),
-  ),
+  questions: z.array(decisiveQuestion),
+  /** Those the guided questions leave for later at the person's age (ADR-0036). */
+  laterQuestions: z.array(decisiveQuestion),
 });
 export type CaseEvaluations = z.infer<typeof CaseEvaluations>;
 
@@ -807,6 +814,7 @@ export {
   languageCodes,
   questionFlow,
   questionSteps,
+  unionQuestionsFromAge,
   bestRouteStatus,
   routeCountry,
   routeStatusOrder,

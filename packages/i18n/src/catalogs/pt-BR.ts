@@ -1084,12 +1084,12 @@ export const ptBR = {
       dependsOn: '{name} depende do dinheiro de alguém do caso?',
       residencePeriods: 'Em quais países {name} já morou?',
       assets: 'Quais bens {name} tem?',
-      allAssets: 'Esses são todos os bens de {name}?',
+      allAssets: 'Todos os bens de {name} estão anotados?',
       immigrationHistory: '{name} já teve visto, residência ou algum problema com imigração?',
-      allSpouses: 'Esses são todos os casamentos de {name}, inclusive os que acabaram?',
-      allPartners: 'Essas são todas as uniões estáveis de {name}?',
-      allChildren: 'Esses são todos os filhos de {name}?',
-      allParents: 'Esses são todos os pais de {name}?',
+      allSpouses: 'Todos os casamentos de {name} estão anotados, inclusive os que acabaram?',
+      allPartners: 'Todas as uniões estáveis de {name} estão anotadas?',
+      allChildren: 'Todos os filhos de {name} estão anotados?',
+      allParents: 'Todos os pais de {name} estão anotados?',
       relationships: 'Conte um pouco mais sobre os vínculos de {name}',
     },
     hint: {
@@ -1113,11 +1113,20 @@ export const ptBR = {
       immigrationHistory: 'Vistos e residências concedidos também contam.',
       relationships: 'Para incluir ou tirar um vínculo, use a área da família.',
     },
-    related: 'Anotados: {names}.',
-    relatedNone: 'Nenhum anotado ainda.',
+    related:
+      '{question, select, allSpouses {No caso até agora: casamento com {names}.} allPartners {No caso até agora: união estável com {names}.} other {No caso até agora: {names}.}}',
+    relatedNone:
+      '{question, select, allSpouses {Nenhum casamento anotado ainda.} allPartners {Nenhuma união estável anotada ainda.} allChildren {Nenhum filho anotado ainda.} other {Ninguém anotado como pai ou mãe ainda.}}',
     complete: {
-      yes: 'Sim, são todos',
-      no: 'Pode haver mais',
+      yes: '{question, select, allPartners {Sim, todas} other {Sim, todos}}',
+      nobody:
+        '{question, select, allSpouses {Nunca se casou} allPartners {Nunca teve união estável} allChildren {Não tem filhos} other {Não há ninguém para anotar}}',
+      no: '{question, select, allPartners {Pode faltar alguma} other {Pode faltar algum}}',
+    },
+    /** Questions about unions and own children of someone too young for them (ADR-0036). */
+    later: {
+      title: 'Casamentos, uniões e filhos de {name}',
+      body: '{name} tem menos de {age} anos, então estas perguntas só contam no progresso depois de respondidas. Algumas rotas só confirmam {name} como dependente com essas respostas.',
     },
     people: {
       some: 'Sim, de alguém',
@@ -1432,6 +1441,9 @@ export const ptBR = {
     questionsTitle: 'Perguntas que mudam o resultado',
     questionsLead: 'São as respostas que mais mudam o resultado das rotas.',
     noQuestions: 'Nenhuma pergunta pendente muda o resultado agora.',
+    later:
+      '{count, plural, one {# pergunta sobre casamento, união ou filhos de quem tem menos de {age} anos ficou fora desta lista.} other {# perguntas sobre casamento, união ou filhos de quem tem menos de {age} anos ficaram fora desta lista.}} Algumas rotas só confirmam um dependente depois dessas respostas.',
+    laterOpen: 'Ver no questionário',
     decides: '{n, plural, one {Pode mudar # resultado} other {Pode mudar # resultados}}',
     answer: 'Responder',
     askKeeper: 'Peça para quem cuida dos dados de {name} responder: {question}',

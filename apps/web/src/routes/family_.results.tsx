@@ -1,4 +1,9 @@
-import { ApiError, type CaseEvaluations, type CaseView } from '@arca/api-contract/client';
+import {
+  ApiError,
+  unionQuestionsFromAge,
+  type CaseEvaluations,
+  type CaseView,
+} from '@arca/api-contract/client';
 import { Button, Disclosure, cardClass } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute, useLocation } from '@tanstack/react-router';
@@ -218,7 +223,8 @@ function Questions({
   readonly words: KnowledgeWords;
 }) {
   const { t } = words;
-  const { questions } = evaluations;
+  const { questions, laterQuestions } = evaluations;
+  const answerable = laterQuestions.find(({ kept }) => kept);
   return (
     <Disclosure
       title={t('results.questionsTitle')}
@@ -227,7 +233,7 @@ function Questions({
       badge={<span className="text-small text-muted tabular-nums">{questions.length}</span>}
       className={`${cardClass} flex flex-col gap-2 px-4 py-1`}
     >
-      {questions.length === 0 && (
+      {questions.length === 0 && laterQuestions.length === 0 && (
         <p className="pb-3 text-small text-muted">{t('results.noQuestions')}</p>
       )}
       {questions.length > 0 && (
@@ -260,6 +266,20 @@ function Questions({
           );
         })}
       </ul>
+      {laterQuestions.length > 0 && (
+        <p className="pb-3 text-small text-muted">
+          {t('results.later', { count: laterQuestions.length, age: unionQuestionsFromAge })}{' '}
+          {answerable !== undefined && (
+            <Link
+              to="/family/questions"
+              search={{ person: answerable.personId, question: answerable.question }}
+              className={textLinkClass}
+            >
+              {t('results.laterOpen')}
+            </Link>
+          )}
+        </p>
+      )}
     </Disclosure>
   );
 }

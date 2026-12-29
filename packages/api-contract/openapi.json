@@ -34802,6 +34802,12 @@
                                         ]
                                       },
                                       "answer": {},
+                                      "later": {
+                                        "type": "boolean",
+                                        "enum": [
+                                          true
+                                        ]
+                                      },
                                       "related": {
                                         "type": "array",
                                         "items": {
@@ -46926,13 +46932,65 @@
                           "kept"
                         ]
                       }
+                    },
+                    "laterQuestions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "personId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "question": {
+                            "type": "string",
+                            "enum": [
+                              "birthDate",
+                              "citizenships",
+                              "residenceCountry",
+                              "educationLevel",
+                              "qualifications",
+                              "studying",
+                              "languages",
+                              "workPeriods",
+                              "registrations",
+                              "jobOffers",
+                              "incomes",
+                              "dependsOn",
+                              "assets",
+                              "allAssets",
+                              "residencePeriods",
+                              "immigrationHistory",
+                              "allSpouses",
+                              "allPartners",
+                              "allChildren",
+                              "allParents",
+                              "relationships"
+                            ]
+                          },
+                          "decides": {
+                            "type": "integer",
+                            "minimum": 1
+                          },
+                          "kept": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "personId",
+                          "question",
+                          "decides",
+                          "kept"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "rulesAsOf",
                     "engineCommit",
                     "results",
-                    "questions"
+                    "questions",
+                    "laterQuestions"
                   ]
                 }
               }
