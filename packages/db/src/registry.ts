@@ -304,7 +304,7 @@ export const registry: Registry = {
       strategy: 'delete',
       owner: ownedByAccount('account_id'),
       pool: 'app_jobs',
-      export: ['kind', 'created_at'],
+      export: ['kind', 'created_at', 'secret_unsaved'],
       label: 'dataExport.tables.vaultEnvelopes',
     },
     {

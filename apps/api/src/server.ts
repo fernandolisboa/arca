@@ -572,7 +572,7 @@ const app = createApp({
       vaultService().then((vault) => vault.resealRecovery(accountId, request)),
     confirmSecret: (accountId, request) =>
       vaultService().then((vault) => vault.confirmSecret(accountId, request)),
-    reset: (accountId) => vaultService().then((vault) => vault.reset(accountId)),
+    reset: (accountId, request) => vaultService().then((vault) => vault.reset(accountId, request)),
     sharingState: (accountId) => vaultService().then((vault) => vault.sharingState(accountId)),
     storeSharingState: (accountId, request) =>
       vaultService().then((vault) => vault.storeSharingState(accountId, request)),

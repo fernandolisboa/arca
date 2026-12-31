@@ -127,8 +127,8 @@ function setup({
       calls.push(['confirmSecret', accountId, request]);
       return Promise.resolve(confirmed);
     },
-    reset: (accountId) => {
-      calls.push(['reset', accountId]);
+    reset: (accountId, request) => {
+      calls.push(['reset', accountId, request]);
       return Promise.resolve(reset ?? (stored ? 'reset' : 'no_vault'));
     },
     sharingState: (accountId) => {
@@ -318,7 +318,7 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
   it.each([
     ['POST', '/vault/rotate', rotateBody],
     ['PUT', '/vault/recovery-envelopes', resealBody],
-    ['DELETE', '/vault', {}],
+    ['DELETE', '/vault', { recipient }],
   ] as const)('answers 403 to %s %s without its step-up', async (method, path, body) => {
     const { call, calls } = setup({ approved: false });
     const response = await call(method, path, body);
@@ -418,7 +418,6 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
 
   it.each([
     ['confirmed', 200, undefined],
-    ['no_vault', 404, 'not_found'],
     ['changed', 409, 'vault_changed'],
   ] as const)('answers a %s secret with %i, without a step-up', async (outcome, status, code) => {
     const { call, calls, spent } = setup({ confirmed: outcome, unlocked: false });
@@ -438,18 +437,31 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
 
   it('resets the vault after its step-up, and 404 with nothing to reset', async () => {
     const { call, calls, spent } = setup();
-    expect((await call('DELETE', '/vault', {})).status).toBe(200);
+    expect((await call('DELETE', '/vault', { recipient })).status).toBe(200);
     expect(spent).toEqual([
-      { purpose: 'sensitive_settings', action: { action: 'resetVault', targets: [], nonce } },
+      {
+        purpose: 'sensitive_settings',
+        action: { action: 'resetVault', targets: [], fields: { recipient }, nonce },
+      },
     ]);
-    expect(calls).toEqual([['reset', owner.accountId]]);
-    expect((await setup({ stored: false }).call('DELETE', '/vault', {})).status).toBe(404);
+    expect(calls).toEqual([['reset', owner.accountId, { recipient }]]);
+    const none = setup({ stored: false });
+    expect((await none.call('DELETE', '/vault', { recipient })).status).toBe(404);
   });
 
-  it('refuses a reset with 409 while the account owns a document', async () => {
-    const response = await setup({ reset: 'has_documents' }).call('DELETE', '/vault', {});
+  it.each([
+    ['while the account owns a document', 'has_documents', 'vault_has_documents'],
+    ['of a vault that is no longer current', 'changed', 'vault_changed'],
+  ] as const)('refuses a reset %s with 409', async (_, reset, code) => {
+    const response = await setup({ reset }).call('DELETE', '/vault', { recipient });
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ error: { code: 'vault_has_documents' } });
+    expect(await errorOf(response)).toBe(code);
+  });
+
+  it('refuses a reset that does not name the vault, spending no step-up', async () => {
+    const { call, calls, spent } = setup();
+    expect((await call('DELETE', '/vault', {})).status).toBe(400);
+    expect([...calls, ...spent]).toEqual([]);
   });
 });
 

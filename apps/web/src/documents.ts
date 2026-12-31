@@ -24,6 +24,7 @@ import { base64url, fromBase64url } from './base64url.js';
 import { saveFile } from './download.js';
 import { sendUpload } from './uploads.js';
 import { reach } from './requests.js';
+import { sha256Of } from './sha256.js';
 import { openVaultWindow, stepUpFor } from './step-up.js';
 import { identitiesOf, type UnlockedVault } from './vault-session.js';
 
@@ -61,9 +62,6 @@ export interface OpenedDocument {
 
 const bytesOf = async (stream: ReadableStream<Uint8Array>) =>
   new Uint8Array(await new Response(stream).arrayBuffer());
-
-export const sha256Of = async (bytes: Uint8Array<ArrayBuffer>) =>
-  new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((byte, index) => byte === b[index]);
@@ -175,6 +173,7 @@ export async function addDocument(
       size: ciphertext.length,
       sha256: base64url(sha256),
       label: base64url(label),
+      recipient: vault.recipient,
       ...(country === undefined ? {} : { country }),
     }),
   );

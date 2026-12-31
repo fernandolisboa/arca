@@ -39,7 +39,8 @@ const sha256 = createHash('sha256').update('ciphertext').digest('base64url');
 const labelBytes = Buffer.from('sealed label');
 const label = labelBytes.toString('base64url');
 const labelSha256 = createHash('sha256').update(labelBytes).digest('base64url');
-const createBody = { typeKey: 'passport', size: 1024, sha256, label };
+const recipient = `age1pq1${'q'.repeat(80)}`;
+const createBody = { typeKey: 'passport', size: 1024, sha256, label, recipient };
 const presigned: ObjectUploadUrlResponse = {
   type: 'blob.generate-presigned-url',
   presignedUrlPayload: { delegationToken: 'token', signature: 'signature', params: {} },
@@ -198,6 +199,7 @@ describe('creating a document (spec 0005, R4)', () => {
     [{ unlocked: false }, 403, 'step_up_required'],
     [{ allowed: false }, 429, 'rate_limited'],
     [{ created: 'no_vault' as const }, 404, 'not_found'],
+    [{ created: 'vault_changed' as const }, 409, 'vault_changed'],
     [{ created: 'over_quota' as const }, 409, 'document_quota'],
     [{ created: 'unknown_country' as const }, 400, 'invalid_request'],
   ])('answers %o with %i', async (options, status, code) => {

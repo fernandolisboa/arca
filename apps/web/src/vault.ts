@@ -18,9 +18,9 @@ import {
 } from '@arca/vault';
 import { api } from './api.js';
 import { base64url, fromBase64url } from './base64url.js';
-import { sha256Of } from './documents.js';
 import { reportCaught } from './monitoring.js';
 import { commonFailure, reach } from './requests.js';
+import { sha256Of } from './sha256.js';
 import { checkedView, forgetVersion, rememberVersion, rotatedSharingState } from './sharing.js';
 import { approvedWith, openVaultWindow, stepUpFor } from './step-up.js';
 import { signOutWaitMs, within } from './time-limit.js';
@@ -177,9 +177,7 @@ export async function confirmVaultSecret({ envelope }: NewSecret): Promise<boole
     await reach(api.call(routes.confirmVaultSecret, { recoveryEnvelope: envelope }));
     return true;
   } catch (error) {
-    if (error instanceof ApiError && ['vault_changed', 'not_found'].includes(error.code)) {
-      return false;
-    }
+    if (error instanceof ApiError && error.code === 'vault_changed') return false;
     throw error;
   }
 }
@@ -227,6 +225,15 @@ export interface SecretNeeded {
   readonly openWithSecret: (secret: string) => Promise<void>;
 }
 
+/** What is left when neither the passkey nor the device opened the vault. */
+export interface UnopenedVault extends SecretNeeded {
+  /**
+   * Deletes this vault, which nobody can open, so another can be set up (spec 0005, R2). The
+   * server refuses while it holds a document, or once another vault took its place.
+   */
+  readonly startOver: () => Promise<void>;
+}
+
 async function check(identity: VaultIdentity, recipient: string): Promise<VaultIdentity> {
   if ((await recipientOf(identity)) !== recipient) throw new WrongVaultIdentity();
   return identity;
@@ -240,7 +247,7 @@ async function check(identity: VaultIdentity, recipient: string): Promise<VaultI
 export async function unlockVault(
   device: VaultDevice,
   accountId: string,
-): Promise<SecretNeeded | undefined> {
+): Promise<UnopenedVault | undefined> {
   const step = startVaultStep();
   const credentialId = await openVaultWindow(device.passkeys);
   const kept: VaultEnvelopesResponse = await reach(api.call(routes.vaultEnvelopes));
@@ -280,6 +287,7 @@ export async function unlockVault(
   const recovery = ofCurrent.find((envelope) => envelope.kind === 'recovery');
   if (recovery === undefined) throw new Error('the current recipient has no recovery envelope');
   return {
+    startOver: () => resetVault(device, accountId, current.recipient),
     openWithSecret: async (secret) => {
       const opening = startVaultStep();
       const identity = await check(
@@ -390,17 +398,19 @@ export async function replaceVaultSecret(
   return { secret, envelope: await digestOf(ownCiphertext) };
 }
 
-/**
- * Deletes a vault nobody can open, so another can be set up (spec 0005, R2). The server refuses
- * while it holds a document. One already deleted, as by a request whose answer was lost, is done.
- */
-export async function resetVault(device: VaultDevice, accountId: string): Promise<void> {
+/** One already deleted, as by a request whose answer was lost, is done. */
+async function resetVault(
+  device: VaultDevice,
+  accountId: string,
+  recipient: string,
+): Promise<void> {
   const approved = await stepUpFor(device.passkeys, {
     action: routes.resetVault.operationId,
     targets: [],
+    fields: { recipient },
   });
   try {
-    await reach(approved.call(routes.resetVault, {}));
+    await reach(approved.call(routes.resetVault, { recipient }));
   } catch (error) {
     if (!(error instanceof ApiError && error.code === 'not_found')) throw error;
   }

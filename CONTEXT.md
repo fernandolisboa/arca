@@ -207,6 +207,8 @@ This repo keeps its glossary as a table, not the `**Term**:` list of the `domain
 | Passkey | Chave de acesso | A WebAuthn credential that signs a person in; the only way to sign in |
 | Recovery code | Código de recuperação | The secret in the recovery kit that, with the email link, restores account access |
 | Vault recovery secret | Segredo de recuperação do cofre | The secret in the recovery kit that opens the vault when no passkey can |
+| Unsaved vault secret | Segredo que você não confirmou que guardou | A vault recovery secret nobody confirmed keeping, so each opening of the vault offers another one |
+| Vault reset | Apagar o cofre vazio | Deleting a vault that nobody can open and that holds no document, so another can be set up; reached from "Não tenho o segredo" |
 | Device | Dispositivo | A browser or app where the person is signed in, shown in the device list through the passkey it uses, with the sessions that passkey signed in and each session's coarse browser and system description |
 | Owner enrollment | Cadastro inicial | The one-time creation of the first account of an empty production database, with a single-use code |
 | Designated adult | Adulto de confiança | An adult in the case whom a person names in advance to approve their account recovery (with the case model) |

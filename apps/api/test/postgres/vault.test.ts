@@ -225,7 +225,7 @@ describe('a vault recovery secret nobody confirmed keeping (#657)', () => {
     const { resealDue, secretUnsaved } = await vault.status(owner.accountId);
     return { resealDue, secretUnsaved };
   };
-  const unsaved = { resealDue: true, secretUnsaved: true };
+  const unsaved = { resealDue: false, secretUnsaved: true };
   const kept = { resealDue: false, secretUnsaved: false };
 
   it('is due from set-up until the person confirms it, more than once', async () => {
@@ -266,11 +266,25 @@ describe('a vault recovery secret nobody confirmed keeping (#657)', () => {
     ).toBe(0);
   });
 
+  it('stays due apart from a new kit or a recovery, which confirming does not settle', async () => {
+    const owner = await fixtures.account(1);
+    const { recoveryEnvelope } = await setUp(owner, [credentialOf(owner)], false);
+    await auditLog(testDatabase.auditDb).record({
+      code: 'recovery_kit_regenerated',
+      subjectAccountId: owner.accountId,
+      actorAccountId: owner.accountId,
+      details: {},
+    });
+    expect(await due(owner)).toEqual({ resealDue: true, secretUnsaved: true });
+    expect(await confirm(owner, recoveryEnvelope)).toBe('confirmed');
+    expect(await due(owner)).toEqual({ resealDue: true, secretUnsaved: false });
+  });
+
   it("confirms nothing before set-up, nor another account's secret", async () => {
     const owner = await fixtures.account(1);
     const stranger = await fixtures.account(1);
     const { recoveryEnvelope } = await setUp(stranger, [credentialOf(stranger)], false);
-    expect(await confirm(owner, recoveryEnvelope)).toBe('no_vault');
+    expect(await confirm(owner, recoveryEnvelope)).toBe('changed');
     await setUp(owner);
     expect(await confirm(owner, recoveryEnvelope)).toBe('changed');
     expect(await due(stranger)).toEqual(unsaved);
@@ -469,6 +483,11 @@ const recipientsOf = (owner: Account) =>
 const currentId = async (owner: Account) =>
   (await recipientsOf(owner)).find(({ rotated }) => !rotated)?.id ?? randomUUID();
 
+const resetCurrent = async (owner: Account) =>
+  vault.reset(owner.accountId, {
+    recipient: (await vault.status(owner.accountId)).recipient ?? recipientText(),
+  });
+
 const recoveryOf = (owner: Account) =>
   testDatabase.asAdmin(async (client) => {
     const { rows } = await client.query<{ recipientId: string; ciphertext: Buffer }>(
@@ -538,7 +557,7 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     ]);
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: next.recipient,
-      resealDue: true,
+      resealDue: false,
       secretUnsaved: true,
       rotationDue: false,
     });
@@ -606,13 +625,19 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
         ['changed', 'resealed'],
       ]).toContainEqual([rotated, resealed]);
 
+      const before = await recipientsOf(owner);
+      const last = await identity(owner, await currentId(owner));
+      const { recipient = '' } = before.find(({ rotated }) => !rotated) ?? {};
       const [again, reset] = await Promise.all([
-        vault.rotate(owner.accountId, await identity(owner, await currentId(owner))),
-        vault.reset(owner.accountId),
+        vault.rotate(owner.accountId, last),
+        vault.reset(owner.accountId, { recipient }),
       ]);
-      expect(['rotated', 'no_vault']).toContain(again);
-      expect(reset).toBe('reset');
-      expect(await recipientsOf(owner)).toEqual([]);
+      // Whichever commits first replaces the recipient the other one names.
+      expect([
+        ['rotated', 'changed'],
+        ['no_vault', 'reset'],
+      ]).toContainEqual([again, reset]);
+      expect(await recipientsOf(owner)).toHaveLength(reset === 'reset' ? 0 : before.length + 1);
     }
   });
 
@@ -653,7 +678,7 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     expect(await vault.rotate(owner.accountId, await identity(owner, stale))).toBe('changed');
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: newer.recipient,
-      resealDue: true,
+      resealDue: false,
       secretUnsaved: true,
       rotationDue: false,
     });
@@ -724,16 +749,25 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
         [owner.accountId, randomBytes(32), `documents/${randomUUID()}`],
       ),
     );
-    expect(await vault.reset(owner.accountId)).toBe('has_documents');
+    expect(await resetCurrent(owner)).toBe('has_documents');
     expect(await recipientsOf(owner)).toHaveLength(1);
     expect(await envelopeRows(owner)).not.toEqual([]);
     expect(await fixtures.events(owner, ['vault_reset'])).toEqual([]);
   });
 
+  it('refuses a reset of a vault another one took the place of, and changes nothing', async () => {
+    const owner = await fixtures.account(1);
+    const { recipient } = await setUp(owner);
+    expect(await vault.reset(owner.accountId, { recipient })).toBe('reset');
+    const { recipient: newer } = await setUp(owner);
+    expect(await vault.reset(owner.accountId, { recipient })).toBe('changed');
+    expect((await vault.status(owner.accountId)).recipient).toBe(newer);
+  });
+
   it("resets the account's vault and nothing of another's, so it can be set up again", async () => {
     const owner = await fixtures.account(1);
     const stranger = await fixtures.account(1);
-    expect(await vault.reset(owner.accountId)).toBe('no_vault');
+    expect(await resetCurrent(owner)).toBe('no_vault');
     await setUp(owner);
     await vault.rotate(owner.accountId, await identity(owner, await currentId(owner)));
     await setUp(stranger);
@@ -743,7 +777,7 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
         [owner.accountId, Buffer.from('{}'), randomBytes(32)],
       ),
     );
-    expect(await vault.reset(owner.accountId)).toBe('reset');
+    expect(await resetCurrent(owner)).toBe('reset');
     expect(await recipientsOf(owner)).toEqual([]);
     expect(await envelopeRows(owner)).toEqual([]);
     expect(
@@ -874,7 +908,7 @@ describe('the sharing state (spec 0005, R4; ADR-0018)', () => {
     expect(await vault.sharingState(owner.accountId)).toEqual(retagged);
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: next.recipient,
-      resealDue: true,
+      resealDue: false,
       secretUnsaved: true,
       rotationDue: false,
     });
@@ -909,7 +943,7 @@ describe('the sharing state (spec 0005, R4; ADR-0018)', () => {
         expectedVersion: null,
         sharingState: tagged(1),
       }),
-      vault.reset(owner.accountId),
+      vault.reset(owner.accountId, { recipient }),
     ]);
     expect(['stored', 'no_vault']).toContain(stored);
     expect(reset).toBe('reset');
@@ -936,7 +970,7 @@ describe('the sharing state (spec 0005, R4; ADR-0018)', () => {
       expectedVersion: null,
       sharingState: tagged(1),
     });
-    expect(await vault.reset(owner.accountId)).toBe('reset');
+    expect(await resetCurrent(owner)).toBe('reset');
     expect(await vault.sharingState(owner.accountId)).toBeNull();
   });
 });

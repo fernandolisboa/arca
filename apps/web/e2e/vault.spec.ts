@@ -1091,9 +1091,18 @@ test('offers another secret when the page went away before the last one was kept
   await expect(opened(page)).toBeVisible();
 
   // Every opening offers it again, until a secret is kept.
-  await page.reload();
+  await page.getByRole('button', { name: 'Fechar o cofre' }).click();
   await page.getByRole('button', { name: 'Abrir o cofre' }).click();
-  await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
+  await expect(page.getByRole('button', { name: 'Deixar para depois' })).toBeVisible();
+
+  // After a recovery the old secret must go, so that one cannot wait.
+  await recordEvent(userId, 'recovery_completed');
+  await page.reload();
+  await expect(page.getByText(/^Seu kit de recuperação mudou/)).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await expect(page.getByText(/^Como a conta foi recuperada/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Deixar para depois' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Só criar o novo segredo' }).click();
   await keepSecret(page);
   await page.reload();
   await page.getByRole('button', { name: 'Abrir o cofre' }).click();
@@ -1133,16 +1142,22 @@ test('starts over with an empty vault nobody can open, never with documents in i
   const { secret } = await setUp(page);
   await addFile(page, 'certidao-exemplo.txt', 'synthetic birth certificate');
 
+  const versionKey = `arca.sharing-version.${userId}`;
+  const rememberedVersion = () => page.evaluate((key) => localStorage.getItem(key), versionKey);
   const startOver = async () => {
     await signOutAndIn(page, email);
     await openVaultPage(page);
     await page.getByRole('button', { name: 'Abrir o cofre' }).click();
     await page.getByRole('button', { name: 'Não tenho o segredo' }).click();
     await expect(page.getByText(/^Se o seu cofre está vazio/)).toBeVisible();
+    await page.evaluate((key) => {
+      localStorage.setItem(key, '4');
+    }, versionKey);
     await page.getByRole('button', { name: 'Apagar o cofre vazio' }).click();
   };
   await startOver();
   await expect(page.getByText(/^Não dá para recomeçar o cofre/)).toBeVisible();
+  expect(await rememberedVersion()).toBe('4');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await page.getByLabel('Segredo de recuperação do cofre').fill(secret);
@@ -1156,6 +1171,7 @@ test('starts over with an empty vault nobody can open, never with documents in i
 
   await startOver();
   await expect(page.getByRole('button', { name: 'Criar meu cofre' })).toBeVisible();
+  expect(await rememberedVersion()).toBeNull();
   expect((await setUp(page)).secret).not.toBe(secret);
   expect(problems.filter((problem) => !problem.includes('status of 409'))).toEqual([]);
 });
