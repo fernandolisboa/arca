@@ -127,6 +127,14 @@ describe('api', () => {
     );
   });
 
+  it.each(['src/web-import.ts', 'src/web-dynamic-import.ts'])(
+    'forbids importing apps/web, declared only so its changes deploy (%s)',
+    async (file) => {
+      const rules = await ruleIds('api', ['api'], file);
+      expect(rules.join()).toMatch(/no-restricted-(imports|syntax)/);
+    },
+  );
+
   it('allows start() in the helper', async () => {
     expect(await ruleIds('api', ['api'], 'src/workflows/start-workflow.ts')).not.toContain(
       'no-restricted-imports',

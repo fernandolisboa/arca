@@ -519,6 +519,9 @@ importers:
       '@arca/tsconfig':
         specifier: workspace:*
         version: link:../../tooling/tsconfig
+      '@arca/web':
+        specifier: workspace:*
+        version: link:../web
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6

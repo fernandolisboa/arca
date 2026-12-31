@@ -29,6 +29,7 @@ import {
   restrictionRules,
   vaultTypesOnly,
   web,
+  webBuild,
   workflowStart,
   workflowStartHelper,
 } from './boundaries.js';
@@ -49,8 +50,8 @@ const restrictionsByKind = {
   client: [client],
   /** apps/web: the API contract only through its client entry. */
   web: [web],
-  /** apps/api: workflows start only through the shared helper; no AI Gateway. */
-  api: [workflowStart, modelGateway, apiRuntimeRules],
+  /** apps/api: workflows start only through the shared helper; no AI Gateway, no web imports. */
+  api: [workflowStart, modelGateway, apiRuntimeRules, webBuild],
   /** packages/api-contract: ./routes and ./client import no Hono (restricted per file below). */
   contract: [],
   /** packages/db: the role pool, the one place a database driver is imported (R7). */

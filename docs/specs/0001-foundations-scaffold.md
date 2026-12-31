@@ -60,7 +60,7 @@ tooling/
 | Package | May depend on |
 | --- | --- |
 | `apps/web` | `api-contract`, `ui`, `i18n`, `platform`, `telemetry` (added by [spec 0004](0004-real-data-readiness.md)), `vault` (added by [spec 0005](0005-vault-devices-and-notifications.md)) |
-| `apps/api` | `domain`, `api-contract`, `db`, `knowledge` (added by [spec 0002](0002-rules-engine-and-knowledge-base.md)), `i18n` (added by [spec 0003](0003-identity-and-access.md), for email), `telemetry` (added by spec 0004) |
+| `apps/api` | `domain`, `api-contract`, `db`, `knowledge` (added by [spec 0002](0002-rules-engine-and-knowledge-base.md)), `i18n` (added by [spec 0003](0003-identity-and-access.md), for email), `telemetry` (added by spec 0004); `apps/web` in `devDependencies` only, as a build it serves and never imports ([ADR-0030](../adr/0030-no-preview-builds.md)) |
 | `packages/ui` | `i18n` |
 | `packages/knowledge` | `domain` (added by spec 0002) |
 | `packages/platform` | `vault`, for types only (added by spec 0005; ESLint fails any import that would load it at run time) |
