@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { answerKeeper } from '../account-generation.js';
 import { caseQuery, invitesQuery } from '../api.js';
 import { addToCase, caseFailure, type CaseFailure } from '../case.js';
 import { emailInput, nameInput } from '../forms/inputs.js';
@@ -272,6 +273,7 @@ function AddToCase({ email, accountId }: { readonly email: string; readonly acco
     event.preventDefault();
     setFailure(undefined);
     setAdding(true);
+    const keep = answerKeeper(queryClient);
     addToCase(
       passkeys,
       chosen === newPerson
@@ -279,7 +281,7 @@ function AddToCase({ email, accountId }: { readonly email: string; readonly acco
         : { accountId, personId: chosen },
     )
       .then((updated) => {
-        queryClient.setQueryData(caseQuery.queryKey, { case: updated });
+        keep(caseQuery, { case: updated });
       })
       .catch((error: unknown) => {
         setFailure(caseFailure(error));

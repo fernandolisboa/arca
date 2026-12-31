@@ -46,7 +46,7 @@ The wrapping, storage and port details are normative in [spec 0005](../specs/000
   - one envelope encrypted with an age scrypt passphrase recipient whose passphrase is the **vault recovery secret**, 128 random bits generated on the device when the vault is created and shown as the vault part of the recovery kit (ADR-0015) only after the envelope is sealed and opened once as a check.
 - Every envelope holds the identity and a 256-bit **share key**, generated with it, that authenticates the person's sharing state (below).
 - **Who seals what.** The `VaultEnvelopes` port in `packages/platform` owns passkey envelopes, because the PRF ceremony is a platform capability; it takes and returns our own types, and the identity crosses it as an opaque branded type (`VaultIdentity`, with the share key) defined in `packages/vault`, which `packages/platform` imports for types only. `packages/vault` owns document encryption and the scrypt recovery envelope, and never receives a PRF recipient. Both depend on `age-encryption`; no other package does.
-- On a device whose passkey lacks PRF, the person unlocks once with the recovery kit; the identity is then kept wrapped by a non-extractable WebCrypto key held through the `platform` key-storage port. The wrapping is AES-GCM with a 256-bit key generated with `extractable: false` and usages `encrypt` and `decrypt` only, a fresh random 96-bit IV per wrap, and additional authenticated data of the account ID, the relying-party ID and a format version; IV and version are stored beside the ciphertext. The blob is deleted on sign-out, on an account change in that browser and on recovery. A storage that refuses the deletion does not hold the sign-out back (2026-12-29, [#635](https://github.com/fernandolisboa/arca/issues/635); residual R-9 of the threat model). If the browser evicts it, the kit is needed again. Nothing depends on that storage persisting.
+- On a device whose passkey lacks PRF, the person unlocks once with the recovery kit; the identity is then kept wrapped by a non-extractable WebCrypto key held through the `platform` key-storage port. The wrapping is AES-GCM with a 256-bit key generated with `extractable: false` and usages `encrypt` and `decrypt` only, a fresh random 96-bit IV per wrap, and additional authenticated data of the account ID, the relying-party ID and a format version; IV and version are stored beside the ciphertext. The blob is deleted on sign-out, on an account change in that browser and on recovery. A storage that refuses the deletion does not hold the sign-out back (2026-12-29, [#635](https://github.com/fernandolisboa/arca/issues/635); residual R-9 of the threat model). An unlock, set-up or rotation that finishes after its account left holds nothing and stores nothing (2026-12-31, [#647](https://github.com/fernandolisboa/arca/issues/647)). If the browser evicts it, the kit is needed again. Nothing depends on that storage persisting.
 - **Residual on non-PRF devices:** non-extractable means the key cannot be exported, not that using it needs a verification. Script running on our origin can unwrap that identity. It still reaches no document without the server-checked `vault_unlock` step-up below, which needs the person's user-verified passkey, and download responses are never cached; an injected script that gets the person to approve a step-up prompt is covered only by the CSP and Trusted Types. Accepted for those devices.
 
 ### Documents
@@ -85,16 +85,16 @@ The wrapping, storage and port details are normative in [spec 0005](../specs/000
 
 ## Alternatives
 
-| Option | Why not |
-| --- | --- |
-| A custom scheme on WebCrypto (ECDH, HKDF, AES-GCM) | Home-made composition, no shared spec for native apps, no test vectors |
-| libsodium sealed boxes and secretstream | Sound primitives, but no file format: headers, sharing and passkey unlock would be ours to design |
-| X25519-only age recipients | Ten-year-sensitive documents; the hybrid costs about a kilobyte per recipient |
-| Per-case data key wrapped by every member's key (ARCHITECTURE.md's earlier sketch) | Gives every case member access by default, against per-person ownership |
-| Server-side encryption with KMS for documents | The server could read every document |
-| Field encryption with raw KMS `GenerateDataKey` and WebCrypto | Home-made envelope format and context binding; the AWS Encryption SDK provides both, with key commitment |
+| Option                                                                                     | Why not                                                                                                                           |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| A custom scheme on WebCrypto (ECDH, HKDF, AES-GCM)                                         | Home-made composition, no shared spec for native apps, no test vectors                                                            |
+| libsodium sealed boxes and secretstream                                                    | Sound primitives, but no file format: headers, sharing and passkey unlock would be ours to design                                 |
+| X25519-only age recipients                                                                 | Ten-year-sensitive documents; the hybrid costs about a kilobyte per recipient                                                     |
+| Per-case data key wrapped by every member's key (ARCHITECTURE.md's earlier sketch)         | Gives every case member access by default, against per-person ownership                                                           |
+| Server-side encryption with KMS for documents                                              | The server could read every document                                                                                              |
+| Field encryption with raw KMS `GenerateDataKey` and WebCrypto                              | Home-made envelope format and context binding; the AWS Encryption SDK provides both, with key commitment                          |
 | A `VaultEnvelopes` port that only returns the PRF output, with sealing in `packages/vault` | `age-encryption`'s `fido2prf` recipient runs the passkey ceremony itself; splitting them would mean rebuilding its stanza by hand |
-| Keys kept only in browser storage | Safari can evict it; the identity would be lost |
+| Keys kept only in browser storage                                                          | Safari can evict it; the identity would be lost                                                                                   |
 
 ## Consequences
 

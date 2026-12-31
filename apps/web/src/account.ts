@@ -1,6 +1,7 @@
 import type { SessionResponse } from '@arca/api-contract/client';
 import type { QueryClient, QueryKey, QueryState } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { endAccountGeneration } from './account-generation.js';
 import {
   departureChecklistsQuery,
   healthQuery,
@@ -62,6 +63,7 @@ let changing = 0;
  * leads on from here.
  */
 async function resetAccount(queryClient: QueryClient): Promise<void> {
+  endAccountGeneration();
   otherTabs.postMessage(null);
   changing += 1;
   try {
@@ -89,6 +91,7 @@ export const leaveAccount = resetAccount;
  * that fails for lack of a connection cannot bring the account back.
  */
 function endAccount(queryClient: QueryClient): void {
+  endAccountGeneration();
   void forgetDevice();
   queryClient.removeQueries({ predicate: isAccountQuery });
   queryClient
@@ -103,6 +106,7 @@ function endAccount(queryClient: QueryClient): void {
  * keeps already belongs to the new account; the screens fetch their own data again.
  */
 function switchAccount(queryClient: QueryClient): void {
+  endAccountGeneration();
   lockVault();
   void queryClient.resetQueries({ predicate: isAccountQuery });
   startScreensOver();
