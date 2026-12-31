@@ -62,7 +62,7 @@ export interface OpenedDocument {
 const bytesOf = async (stream: ReadableStream<Uint8Array>) =>
   new Uint8Array(await new Response(stream).arrayBuffer());
 
-const sha256Of = async (bytes: Uint8Array<ArrayBuffer>) =>
+export const sha256Of = async (bytes: Uint8Array<ArrayBuffer>) =>
   new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 
 const sameBytes = (a: Uint8Array, b: Uint8Array) =>

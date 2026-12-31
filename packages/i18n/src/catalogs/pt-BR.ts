@@ -2659,11 +2659,25 @@ export const ptBR = {
     secretLead:
       'Neste dispositivo, a sua chave de acesso ainda não abre o cofre. Digite o segredo de recuperação do cofre, o que está no seu kit de recuperação. Você só precisa fazer isso uma vez aqui.',
     secretSubmit: 'Abrir com o segredo',
+    /** Offered where only the secret opens the vault, for a vault with nothing in it. */
+    startOver: {
+      open: 'Não tenho o segredo',
+      lead: 'Se o seu cofre está vazio, dá para apagar e criar outro, com chave e segredo novos. Se ele já tem documentos, o Arca não apaga: tente abrir em um dispositivo onde o cofre já abria.',
+      shared:
+        'Os documentos que outras pessoas compartilham com você voltam a abrir quando elas salvarem o compartilhamento de novo.',
+      confirm: 'Apagar o cofre vazio',
+      back: 'Voltar',
+    },
     resealPending:
       'Seu kit de recuperação mudou e ainda falta um novo segredo de recuperação do cofre. Abra o cofre para criar o novo. Até lá, o segredo antigo continua valendo.',
     resealLead:
       'Crie agora o novo segredo de recuperação do cofre. Quando ele estiver pronto, o segredo antigo deixa de abrir o cofre.',
     reseal: 'Criar o novo segredo',
+    unsavedPending:
+      'Você não confirmou que guardou o segredo de recuperação do cofre. Abra o cofre para criar outro. Se você anotou o segredo, ele vale até lá.',
+    unsavedLead:
+      'Você não confirmou que guardou o último segredo de recuperação do cofre. Crie outro e guarde. O anterior deixa de abrir o cofre.',
+    unsavedLater: 'Deixar para depois',
     resealRotateLead:
       'Como a conta foi recuperada, o melhor é trocar a chave do cofre. Você recebe o novo segredo de recuperação do cofre do mesmo jeito, e a chave antiga para de abrir os seus documentos assim que eles passarem para a nova.',
     resealOnly: 'Só criar o novo segredo',
@@ -2778,6 +2792,9 @@ export const ptBR = {
       fileText:
         'Segredo de recuperação do cofre do Arca\n\n{code}\n\nEste segredo abre o seu cofre quando nenhuma chave de acesso consegue. Quem tiver o segredo e entrar na sua conta consegue ler os seus documentos, então guarde num lugar seguro.',
       saved: 'Guardei o segredo num lugar seguro',
+      replaced:
+        'O cofre mudou em outro dispositivo enquanto este segredo estava na tela. O segredo que você acabou de guardar não abre o cofre: pode jogar fora.',
+      replacedContinue: 'Voltar ao cofre',
     },
   },
   /** Account recovery (spec 0003, R6): the emailed link, the recovery code, the new passkey. */

@@ -16,12 +16,15 @@ import { RecoveryCodeSheet } from '../recovery-code.js';
 import { commonFailure, type CommonFailure } from '../requests.js';
 import { SharingStateInvalid } from '../sharing.js';
 import {
+  confirmVaultSecret,
   replaceVaultSecret,
+  resetVault,
   RotatedVaultIdentity,
   rotateVault,
   setUpVault,
   unlockVault,
   WrongVaultIdentity,
+  type NewSecret,
   type SecretNeeded,
   type SecretScreen,
 } from '../vault.js';
@@ -84,7 +87,7 @@ function useStep() {
 }
 
 /** Runs a step that ends with a new vault recovery secret, then shows the secret. */
-type IssueSecret = (step: (screen: SecretScreen) => Promise<string>) => Promise<void>;
+type IssueSecret = (step: (screen: SecretScreen) => Promise<NewSecret>) => Promise<void>;
 
 /**
  * The vault (spec 0005, R2): set up on first use, opened with a passkey or, where the passkey
@@ -103,10 +106,16 @@ function Vault() {
     unanswered: boolean;
     askAgain?: (() => void) | undefined;
   }>();
-  const [secret, setSecret] = useState<string>();
+  const [secret, setSecret] = useState<NewSecret>();
+  /** The secret just kept opens nothing: another device replaced it meanwhile. */
+  const [replaced, setReplaced] = useState(false);
+  /** A new secret only offered because nobody confirmed the last one can wait for another visit. */
+  const [postponed, setPostponed] = useState(false);
   useHoldLeaving(making !== undefined || secret !== undefined);
   const leavingRef = useRef<AbortController>(undefined);
   useEffect(() => () => leavingRef.current?.abort(), []);
+  const refreshStatus = () =>
+    queryClient.invalidateQueries({ queryKey: vaultStatusQuery.queryKey });
   const issue: IssueSecret = async (step) => {
     if (status.data === undefined) return;
     const started = { status: status.data, unanswered: false };
@@ -120,7 +129,7 @@ function Vault() {
     } finally {
       setMaking(undefined);
     }
-    await queryClient.invalidateQueries({ queryKey: vaultStatusQuery.queryKey });
+    await refreshStatus();
   };
 
   const current = making?.status ?? status.data;
@@ -137,12 +146,29 @@ function Vault() {
       <Section lead={t('vault.kit.lead')}>
         <RecoveryCodeSheet
           part="vault"
-          code={secret}
-          onSaved={() => {
+          code={secret.secret}
+          onSaved={async () => {
+            const opens = await confirmVaultSecret(secret);
+            // With the secret still up, so no screen shows from the status it just changed.
+            await refreshStatus();
+            setReplaced(!opens);
             setSecret(undefined);
-            return Promise.resolve();
           }}
         />
+      </Section>
+    );
+  }
+  if (accountId !== undefined && replaced) {
+    return (
+      <Section>
+        <p role="status">{t('vault.kit.replaced')}</p>
+        <Button
+          onClick={() => {
+            setReplaced(false);
+          }}
+        >
+          {t('vault.kit.replacedContinue')}
+        </Button>
       </Section>
     );
   }
@@ -175,11 +201,24 @@ function Vault() {
   }
   if (current.recipient === null) return <SetUp accountId={accountId} issue={issue} />;
   if (unlocked === undefined) {
-    return <Locked accountId={accountId} resealDue={current.resealDue} />;
+    return <Locked accountId={accountId} status={current} onReset={refreshStatus} />;
   }
-  const { resealDue, rotationDue } = current;
-  if (resealDue) {
-    return <NewSecret vault={unlocked} rotationDue={rotationDue} issue={issue} />;
+  const { resealDue, secretUnsaved, rotationDue } = current;
+  if (resealDue && !(secretUnsaved && postponed)) {
+    return (
+      <MakeSecret
+        vault={unlocked}
+        rotationDue={rotationDue}
+        issue={issue}
+        onLater={
+          secretUnsaved
+            ? () => {
+                setPostponed(true);
+              }
+            : undefined
+        }
+      />
+    );
   }
   return <Opened vault={unlocked} rotationDue={rotationDue} issue={issue} />;
 }
@@ -237,20 +276,23 @@ function SetUp({ accountId, issue }: { readonly accountId: string; readonly issu
   );
 }
 
-function Locked({
-  accountId,
-  resealDue,
-}: {
+interface LockedProps {
   readonly accountId: string;
-  readonly resealDue: boolean;
-}) {
+  readonly status: VaultStatusResponse;
+  /** The vault was deleted, so the status changed. */
+  readonly onReset: () => Promise<void>;
+}
+
+function Locked({ accountId, status: { resealDue, secretUnsaved }, onReset }: LockedProps) {
   const { t } = useTranslation();
   const { waiting, failure, run } = useStep();
   const [needed, setNeeded] = useState<SecretNeeded>();
-  if (needed !== undefined) return <EnterSecret needed={needed} />;
+  if (needed !== undefined) {
+    return <EnterSecret accountId={accountId} needed={needed} onReset={onReset} />;
+  }
   return (
     <Section>
-      {resealDue && <p>{t('vault.resealPending')}</p>}
+      {resealDue && <p>{t(secretUnsaved ? 'vault.unsavedPending' : 'vault.resealPending')}</p>}
       <p>{t('vault.unlockLead')}</p>
       <Button
         disabled={waiting}
@@ -268,10 +310,26 @@ function Locked({
   );
 }
 
-function EnterSecret({ needed }: { readonly needed: SecretNeeded }) {
+function EnterSecret({
+  accountId,
+  needed,
+  onReset,
+}: Omit<LockedProps, 'status'> & { readonly needed: SecretNeeded }) {
   const { t } = useTranslation();
   const { waiting, failure, run } = useStep();
   const [secret, setSecret] = useState('');
+  const [startingOver, setStartingOver] = useState(false);
+  if (startingOver) {
+    return (
+      <StartOver
+        accountId={accountId}
+        onReset={onReset}
+        onBack={() => {
+          setStartingOver(false);
+        }}
+      />
+    );
+  }
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     run(() => needed.openWithSecret(secret));
@@ -293,6 +351,48 @@ function EnterSecret({ needed }: { readonly needed: SecretNeeded }) {
         </Button>
       </form>
       <StepStatus waiting={waiting} failure={failure} />
+      <Button
+        variant="quiet"
+        disabled={waiting}
+        onClick={() => {
+          setStartingOver(true);
+        }}
+      >
+        {t('vault.startOver.open')}
+      </Button>
+    </Section>
+  );
+}
+
+/** Deletes a vault nobody can open, which the server allows only while it holds no document. */
+function StartOver({
+  accountId,
+  onReset,
+  onBack,
+}: Omit<LockedProps, 'status'> & { readonly onBack: () => void }) {
+  const { t } = useTranslation();
+  const { waiting, failure, run } = useStep();
+  return (
+    <Section>
+      <p>{t('vault.startOver.lead')}</p>
+      <p className="text-muted">{t('vault.startOver.shared')}</p>
+      <Button variant="secondary" disabled={waiting} onClick={onBack}>
+        {t('vault.startOver.back')}
+      </Button>
+      <Button
+        variant="quiet-danger"
+        disabled={waiting}
+        aria-busy={waiting}
+        onClick={() => {
+          run(async () => {
+            await resetVault(vaultDevice, accountId);
+            await onReset();
+          });
+        }}
+      >
+        {t('vault.startOver.confirm')}
+      </Button>
+      <StepStatus waiting={waiting} failure={failure} />
     </Section>
   );
 }
@@ -306,9 +406,15 @@ interface VaultStepProps {
 /**
  * After an account recovery or a new recovery kit, the vault part of the kit comes next: a new
  * secret sealed in before it is shown (spec 0003, R6). After a recovery, a rotation does that too
- * and is offered first (ADR-0018).
+ * and is offered first (ADR-0018). With `onLater` it follows a secret nobody confirmed keeping,
+ * and can wait: the vault may hold an older identity that only the lost secret opens.
  */
-function NewSecret({ vault, rotationDue, issue }: VaultStepProps) {
+function MakeSecret({
+  vault,
+  rotationDue,
+  issue,
+  onLater,
+}: VaultStepProps & { readonly onLater: (() => void) | undefined }) {
   const { t } = useTranslation();
   const { waiting, failure, run } = useStep();
   const reseal = () => {
@@ -316,9 +422,10 @@ function NewSecret({ vault, rotationDue, issue }: VaultStepProps) {
   };
   return (
     <Section>
+      {onLater !== undefined && <p>{t('vault.unsavedLead')}</p>}
       {rotationDue ? (
         <>
-          <p>{t('vault.resealRotateLead')}</p>
+          <p>{t(onLater === undefined ? 'vault.resealRotateLead' : 'vault.rotationDue')}</p>
           <Button
             disabled={waiting}
             aria-busy={waiting}
@@ -339,11 +446,16 @@ function NewSecret({ vault, rotationDue, issue }: VaultStepProps) {
         </>
       ) : (
         <>
-          <p>{t('vault.resealLead')}</p>
+          {onLater === undefined && <p>{t('vault.resealLead')}</p>}
           <Button disabled={waiting} aria-busy={waiting} onClick={reseal}>
             {t('vault.reseal')}
           </Button>
         </>
+      )}
+      {onLater !== undefined && (
+        <Button variant="quiet" disabled={waiting} onClick={onLater}>
+          {t('vault.unsavedLater')}
+        </Button>
       )}
       <StepStatus waiting={waiting} failure={failure} />
       {failure === 'rotated_unopened' && <OpenRetained vault={vault} />}

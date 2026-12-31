@@ -52,6 +52,15 @@ export function rememberVersion(accountId: string, version: number): void {
   }
 }
 
+/** After a vault reset, the versions start over. */
+export function forgetVersion(accountId: string): void {
+  try {
+    localStorage.removeItem(versionKey(accountId));
+  } catch {
+    // Without storage there is nothing to forget.
+  }
+}
+
 /** The stored sharing state, verified on this device under the current identity's share key. */
 export async function checkedView(vault: UnlockedVault): Promise<SharingView> {
   const seen = highestSeen(vault.accountId);

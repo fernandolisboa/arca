@@ -1,5 +1,5 @@
 import type { AuditEventCode } from '@arca/api-contract/routes';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { accounts, credentialStore } from '../../src/auth/auth.js';
@@ -72,14 +72,22 @@ const envelopeRows = (owner: Account) =>
       ).rows,
   );
 
-async function setUp(owner: Account, passkeys = [credentialOf(owner)]) {
+const digestOf = (ciphertext: string) =>
+  createHash('sha256').update(Buffer.from(ciphertext, 'base64url')).digest('base64url');
+
+/** A new vault whose secret the person kept, unless `keep` is false. */
+async function setUp(owner: Account, passkeys = [credentialOf(owner)], keep = true) {
   const recipient = recipientText();
+  const recoveryEnvelope = sealed();
   const outcome = await vault.setUp(owner.accountId, {
     recipient,
     passkeyEnvelopes: passkeys.map((credentialId) => ({ credentialId, ciphertext: sealed() })),
-    recoveryEnvelope: sealed(),
+    recoveryEnvelope,
   });
-  return { recipient, outcome };
+  if (outcome === 'created' && keep) {
+    await vault.confirmSecret(owner.accountId, { recoveryEnvelope: digestOf(recoveryEnvelope) });
+  }
+  return { recipient, outcome, recoveryEnvelope };
 }
 
 describe('vault set-up and status (spec 0005, R2)', () => {
@@ -88,6 +96,7 @@ describe('vault set-up and status (spec 0005, R2)', () => {
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: null,
       resealDue: false,
+      secretUnsaved: false,
       rotationDue: false,
     });
     const { recipient, outcome } = await setUp(owner, [
@@ -98,6 +107,7 @@ describe('vault set-up and status (spec 0005, R2)', () => {
     expect(await vault.status(owner.accountId)).toEqual({
       recipient,
       resealDue: false,
+      secretUnsaved: false,
       rotationDue: false,
     });
     expect(await envelopeRows(owner)).toEqual(
@@ -114,6 +124,7 @@ describe('vault set-up and status (spec 0005, R2)', () => {
     expect(await vault.status(owner.accountId)).toEqual({
       recipient,
       resealDue: false,
+      secretUnsaved: false,
       rotationDue: false,
     });
   });
@@ -132,6 +143,7 @@ describe('vault set-up and status (spec 0005, R2)', () => {
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: null,
       resealDue: false,
+      secretUnsaved: false,
       rotationDue: false,
     });
   });
@@ -192,6 +204,7 @@ describe('a new vault recovery secret due (spec 0003, R6)', () => {
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: null,
       resealDue: false,
+      secretUnsaved: false,
       rotationDue: false,
     });
     const { recipient } = await setUp(stranger);
@@ -199,8 +212,68 @@ describe('a new vault recovery secret due (spec 0003, R6)', () => {
     expect(await vault.status(stranger.accountId)).toEqual({
       recipient,
       resealDue: false,
+      secretUnsaved: false,
       rotationDue: false,
     });
+  });
+});
+
+describe('a vault recovery secret nobody confirmed keeping (#657)', () => {
+  const confirm = (owner: Account, ciphertext: string) =>
+    vault.confirmSecret(owner.accountId, { recoveryEnvelope: digestOf(ciphertext) });
+  const due = async (owner: Account) => {
+    const { resealDue, secretUnsaved } = await vault.status(owner.accountId);
+    return { resealDue, secretUnsaved };
+  };
+  const unsaved = { resealDue: true, secretUnsaved: true };
+  const kept = { resealDue: false, secretUnsaved: false };
+
+  it('is due from set-up until the person confirms it, more than once', async () => {
+    const owner = await fixtures.account(1);
+    const { recoveryEnvelope } = await setUp(owner, [credentialOf(owner)], false);
+    expect(await due(owner)).toEqual(unsaved);
+    expect(await confirm(owner, recoveryEnvelope)).toBe('confirmed');
+    expect(await due(owner)).toEqual(kept);
+    expect(await confirm(owner, recoveryEnvelope)).toBe('confirmed');
+  });
+
+  it('is due again after a re-seal, and the secret it replaced confirms nothing', async () => {
+    const owner = await fixtures.account(1);
+    const { recoveryEnvelope: old } = await setUp(owner);
+    const envelopes = await resealing(owner);
+    await vault.resealRecovery(owner.accountId, { envelopes });
+    expect(await due(owner)).toEqual(unsaved);
+    expect(await confirm(owner, old)).toBe('changed');
+    expect(await due(owner)).toEqual(unsaved);
+    expect(await confirm(owner, envelopes[0]?.ciphertext ?? '')).toBe('confirmed');
+    expect(await due(owner)).toEqual(kept);
+  });
+
+  it('is due after a rotation, whose confirmation covers every kept envelope', async () => {
+    const owner = await fixtures.account(1);
+    await setUp(owner);
+    const next = await identity(owner, await currentId(owner));
+    await vault.rotate(owner.accountId, next);
+    expect(await due(owner)).toEqual(unsaved);
+    expect(await confirm(owner, next.keptRecoveryEnvelopes[0]?.ciphertext ?? '')).toBe('changed');
+    expect(await confirm(owner, next.recoveryEnvelope)).toBe('confirmed');
+    expect(await due(owner)).toEqual(kept);
+    expect(
+      await fixtures.count(
+        'SELECT count(*)::int AS n FROM vault.envelope WHERE account_id = $1 AND secret_unsaved',
+        [owner.accountId],
+      ),
+    ).toBe(0);
+  });
+
+  it("confirms nothing before set-up, nor another account's secret", async () => {
+    const owner = await fixtures.account(1);
+    const stranger = await fixtures.account(1);
+    const { recoveryEnvelope } = await setUp(stranger, [credentialOf(stranger)], false);
+    expect(await confirm(owner, recoveryEnvelope)).toBe('no_vault');
+    await setUp(owner);
+    expect(await confirm(owner, recoveryEnvelope)).toBe('changed');
+    expect(await due(stranger)).toEqual(unsaved);
   });
 });
 
@@ -396,16 +469,38 @@ const recipientsOf = (owner: Account) =>
 const currentId = async (owner: Account) =>
   (await recipientsOf(owner)).find(({ rotated }) => !rotated)?.id ?? randomUUID();
 
+const recoveryOf = (owner: Account) =>
+  testDatabase.asAdmin(async (client) => {
+    const { rows } = await client.query<{ recipientId: string; ciphertext: Buffer }>(
+      `SELECT e.recipient_id AS "recipientId", e.ciphertext
+         FROM vault.envelope e JOIN vault.recipient r ON r.id = e.recipient_id
+        WHERE e.account_id = $1 AND e.kind = 'recovery' ORDER BY r.created_at`,
+      [owner.accountId],
+    );
+    return rows.map(({ recipientId, ciphertext }) => ({
+      recipientId,
+      ciphertext: ciphertext.toString('base64url'),
+    }));
+  });
+
+/** Every kept recovery envelope sealed again, over the ones stored now. */
+const resealing = async (owner: Account) =>
+  (await recoveryOf(owner)).map(({ recipientId, ciphertext }) => ({
+    recipientId,
+    ciphertext: sealed(),
+    replaces: digestOf(ciphertext),
+  }));
+
+const stored = (envelopes: Awaited<ReturnType<typeof resealing>>) =>
+  envelopes.map(({ recipientId, ciphertext }) => ({ recipientId, ciphertext }));
+
 const identity = async (owner: Account, from: string, passkeys = [credentialOf(owner)]) => ({
   from,
   sharingState: null,
   recipient: recipientText(),
   passkeyEnvelopes: passkeys.map((credentialId) => ({ credentialId, ciphertext: sealed() })),
   recoveryEnvelope: sealed(),
-  keptRecoveryEnvelopes: (await recipientsOf(owner)).map(({ id }) => ({
-    recipientId: id,
-    ciphertext: sealed(),
-  })),
+  keptRecoveryEnvelopes: await resealing(owner),
 });
 
 describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
@@ -443,7 +538,8 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     ]);
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: next.recipient,
-      resealDue: false,
+      resealDue: true,
+      secretUnsaved: true,
       rotationDue: false,
     });
     expect((await envelopeRows(owner)).length).toBe(4);
@@ -459,13 +555,11 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     const next = await identity(owner, await currentId(owner));
     expect(next.keptRecoveryEnvelopes).toHaveLength(2);
     expect(await vault.rotate(owner.accountId, next)).toBe('rotated');
-    const recovery = ((await vault.envelopes(owner.accountId))?.envelopes ?? [])
-      .filter(({ kind }) => kind === 'recovery')
-      .map(({ recipientId, ciphertext }) => ({ recipientId, ciphertext }));
+    const recovery = await recoveryOf(owner);
     const [, , newest] = await recipientsOf(owner);
     expect(recovery).toEqual(
       expect.arrayContaining([
-        ...next.keptRecoveryEnvelopes,
+        ...stored(next.keptRecoveryEnvelopes),
         { recipientId: newest?.id, ciphertext: next.recoveryEnvelope },
       ]),
     );
@@ -481,7 +575,11 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     const next = await identity(owner, await currentId(owner));
     for (const keptRecoveryEnvelopes of [
       next.keptRecoveryEnvelopes.slice(1),
-      [...next.keptRecoveryEnvelopes, { recipientId: randomUUID(), ciphertext: sealed() }],
+      [
+        ...next.keptRecoveryEnvelopes,
+        { recipientId: randomUUID(), ciphertext: sealed(), replaces: digestOf(sealed()) },
+      ],
+      next.keptRecoveryEnvelopes.map((kept) => ({ ...kept, replaces: digestOf(sealed()) })),
     ]) {
       expect(await vault.rotate(owner.accountId, { ...next, keptRecoveryEnvelopes })).toBe(
         'changed',
@@ -502,8 +600,11 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
         vault.rotate(owner.accountId, next),
         vault.resealRecovery(owner.accountId, { envelopes: next.keptRecoveryEnvelopes }),
       ]);
-      expect(rotated).toBe('rotated');
-      expect(['resealed', 'changed']).toContain(resealed);
+      // Both replace the same envelopes, so whichever commits second changes nothing.
+      expect([
+        ['rotated', 'changed'],
+        ['changed', 'resealed'],
+      ]).toContainEqual([rotated, resealed]);
 
       const [again, reset] = await Promise.all([
         vault.rotate(owner.accountId, await identity(owner, await currentId(owner))),
@@ -552,7 +653,8 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     expect(await vault.rotate(owner.accountId, await identity(owner, stale))).toBe('changed');
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: newer.recipient,
-      resealDue: false,
+      resealDue: true,
+      secretUnsaved: true,
       rotationDue: false,
     });
   });
@@ -575,26 +677,14 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     const owner = await fixtures.account(1);
     await setUp(owner);
     await vault.rotate(owner.accountId, await identity(owner, await currentId(owner)));
-    const [older, newer] = await recipientsOf(owner);
-    const recoveryOf = async () =>
-      ((await vault.envelopes(owner.accountId))?.envelopes ?? [])
-        .filter(({ kind }) => kind === 'recovery')
-        .map(({ recipientId, ciphertext }) => ({ recipientId, ciphertext }));
-    const before = await recoveryOf();
-    expect(
-      await vault.resealRecovery(owner.accountId, {
-        envelopes: [{ recipientId: newer?.id ?? '', ciphertext: sealed() }],
-      }),
-    ).toBe('changed');
-    expect(await recoveryOf()).toEqual(before);
-    const resealed = [older, newer].map((row) => ({
-      recipientId: row?.id ?? '',
-      ciphertext: sealed(),
-    }));
+    const before = await recoveryOf(owner);
+    const resealed = await resealing(owner);
+    expect(await vault.resealRecovery(owner.accountId, { envelopes: resealed.slice(1) })).toBe(
+      'changed',
+    );
+    expect(await recoveryOf(owner)).toEqual(before);
     expect(await vault.resealRecovery(owner.accountId, { envelopes: resealed })).toBe('resealed');
-    expect(
-      [...(await recoveryOf())].sort((a, b) => a.recipientId.localeCompare(b.recipientId)),
-    ).toEqual([...resealed].sort((a, b) => a.recipientId.localeCompare(b.recipientId)));
+    expect(await recoveryOf(owner)).toEqual(stored(resealed));
     // The rotation re-sealed once already.
     expect(await fixtures.events(owner, ['vault_recovery_resealed'])).toHaveLength(2);
   });
@@ -603,9 +693,25 @@ describe('vault rotation, re-sealing and reset (spec 0005, R2)', () => {
     const owner = await fixtures.account(1);
     expect(
       await vault.resealRecovery(owner.accountId, {
-        envelopes: [{ recipientId: '0b4f6a1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b', ciphertext: sealed() }],
+        envelopes: [
+          {
+            recipientId: '0b4f6a1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b',
+            ciphertext: sealed(),
+            replaces: digestOf(sealed()),
+          },
+        ],
       }),
     ).toBe('no_vault');
+  });
+
+  it('refuses a re-seal that arrives after a newer one (#657)', async () => {
+    const owner = await fixtures.account(1);
+    await setUp(owner);
+    const late = await resealing(owner);
+    const retry = await resealing(owner);
+    expect(await vault.resealRecovery(owner.accountId, { envelopes: retry })).toBe('resealed');
+    expect(await vault.resealRecovery(owner.accountId, { envelopes: late })).toBe('changed');
+    expect(await recoveryOf(owner)).toEqual(stored(retry));
   });
 
   it('refuses a reset while the account owns a document, and changes nothing', async () => {
@@ -756,6 +862,7 @@ describe('the sharing state (spec 0005, R4; ADR-0018)', () => {
     expect(await vault.status(owner.accountId)).toEqual({
       recipient,
       resealDue: false,
+      secretUnsaved: false,
       rotationDue: false,
     });
     const retagged = tagged(2);
@@ -767,7 +874,8 @@ describe('the sharing state (spec 0005, R4; ADR-0018)', () => {
     expect(await vault.sharingState(owner.accountId)).toEqual(retagged);
     expect(await vault.status(owner.accountId)).toEqual({
       recipient: next.recipient,
-      resealDue: false,
+      resealDue: true,
+      secretUnsaved: true,
       rotationDue: false,
     });
   });

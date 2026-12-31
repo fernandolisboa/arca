@@ -2,14 +2,14 @@ import { reportCaught } from './monitoring.js';
 import { keyStorage } from './platform.js';
 import { forgetPush } from './push-device.js';
 import { signOutWaitMs, within } from './time-limit.js';
-import { lockVault, watchVaultActivity } from './vault-session.js';
+import { dropVault, lockVault, watchVaultActivity } from './vault-session.js';
 
 /**
  * Closes the vault and deletes the identity wrapped on this device: on sign-out, an account
  * change, recovery and a session found revoked (ADR-0018; spec 0005, R5).
  */
 export async function forgetVault(): Promise<void> {
-  lockVault();
+  dropVault();
   await keyStorage?.forget();
 }
 

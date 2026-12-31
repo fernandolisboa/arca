@@ -10,7 +10,7 @@ import {
 } from './api.js';
 import { isSignedOut } from './session-state.js';
 import { forgetDevice } from './vault-guard.js';
-import { lockVault } from './vault-session.js';
+import { dropVault } from './vault-session.js';
 
 /**
  * What belongs to no account and stays cached across one: the service status, the public
@@ -103,7 +103,7 @@ function endAccount(queryClient: QueryClient): void {
  * keeps already belongs to the new account; the screens fetch their own data again.
  */
 function switchAccount(queryClient: QueryClient): void {
-  lockVault();
+  dropVault();
   void queryClient.resetQueries({ predicate: isAccountQuery });
   startScreensOver();
 }

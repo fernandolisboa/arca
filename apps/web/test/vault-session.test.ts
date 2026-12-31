@@ -1,8 +1,9 @@
 import type { VaultIdentity } from '@arca/vault';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  holdVault,
+  dropVault,
   lockVault,
+  startVaultStep,
   unlockedVault,
   vaultActivity,
   vaultIdleMinutes,
@@ -28,7 +29,7 @@ afterEach(() => {
 describe('the unlocked vault (spec 0005, R2)', () => {
   it('closes after 15 minutes without activity', () => {
     expect(vaultIdleMinutes).toBe(15);
-    holdVault(vault);
+    startVaultStep().hold(vault);
     vi.advanceTimersByTime(minutes(15) - 1);
     expect(unlockedVault()).toBe(vault);
     vi.advanceTimersByTime(1);
@@ -36,7 +37,7 @@ describe('the unlocked vault (spec 0005, R2)', () => {
   });
 
   it('stays open while there is activity', () => {
-    holdVault(vault);
+    startVaultStep().hold(vault);
     for (let step = 0; step < 4; step += 1) {
       vi.advanceTimersByTime(minutes(10));
       vaultActivity();
@@ -46,14 +47,34 @@ describe('the unlocked vault (spec 0005, R2)', () => {
 
   it('closes on the first activity after the deadline, when a timer fired late', () => {
     const start = Date.now();
-    holdVault(vault, start);
+    startVaultStep().hold(vault, start);
     vaultActivity(start + minutes(15));
     expect(unlockedVault()).toBeUndefined();
   });
 
   it('closes by hand', () => {
-    holdVault(vault);
+    startVaultStep().hold(vault);
     lockVault();
     expect(unlockedVault()).toBeUndefined();
+  });
+
+  it('is not opened by a step still running when the account left (#657)', () => {
+    const step = startVaultStep();
+    step.hold(vault);
+    dropVault();
+    expect(unlockedVault()).toBeUndefined();
+    expect(step.left()).toBe(true);
+    step.hold(vault);
+    expect(unlockedVault()).toBeUndefined();
+    // The next account's step, or this one's after a sign-out that failed, opens it.
+    startVaultStep().hold(vault);
+    expect(unlockedVault()).toBe(vault);
+  });
+
+  it('is still opened by a step that outlasts the idle close', () => {
+    const step = startVaultStep();
+    lockVault();
+    step.hold(vault);
+    expect(unlockedVault()).toBe(vault);
   });
 });
