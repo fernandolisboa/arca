@@ -142,8 +142,10 @@ describe('what the page holds of an account', () => {
     ['a server error', new ApiError(503, 'unavailable')],
   ])('goes when the session ended elsewhere, and %s does not bring it back', async (_, failure) => {
     expect((await check(session('ana'))).data?.accountId).toBe(accountIds.ana);
+    keptFolds.set('visit', 'open', true);
     expect((await check(new ApiError(401, 'unauthorized'))).problem).toBe('signed-out');
     expect(held(accountKeys)).toEqual([]);
+    expect(keptFolds.of('visit')).toEqual({});
     expect(forgetKey).toHaveBeenCalledOnce();
     expect(await check(failure)).toEqual({ data: undefined, problem: 'unreachable' });
   });
@@ -156,8 +158,10 @@ describe('what the page holds of an account', () => {
 
   it('goes when another tab signed in to another account, whose device identity stays', async () => {
     await check(session('ana'));
+    keptFolds.set('visit', 'open', true);
     expect((await check(session('bruno'))).data?.accountId).toBe(accountIds.bruno);
     expect(held(accountKeys)).toEqual([]);
+    expect(keptFolds.of('visit')).toEqual({});
     expect(held(publicKeys)).toEqual(publicKeys);
     expect(forgetKey).not.toHaveBeenCalled();
   });

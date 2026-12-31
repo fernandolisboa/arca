@@ -15,7 +15,7 @@ type Change = (edit: Edit) => void;
 
 /** The panel's anchor, for the link that jumps to it on phones. */
 export const weightsAnchor = 'weights';
-/** The fold that holds the suggestions and the new criterion. */
+/** The fold that holds the suggestions and the person's own criteria. */
 const moreFold = 'more';
 /** Not only spaces: the API takes the name trimmed, and an empty one is refused. */
 const notBlank = '.*\\S.*';
@@ -86,12 +86,14 @@ function SuggestionsAndOwn({
   preferences,
   change,
   words,
+  children,
 }: {
   readonly folded: boolean;
   readonly criteria: DestinationComparison['criteria'];
   readonly preferences: Preferences;
   readonly change: Change;
   readonly words: CompareWords;
+  readonly children?: ReactNode;
 }) {
   const folds = useKeptFolds();
   return (
@@ -106,6 +108,7 @@ function SuggestionsAndOwn({
       className="border-t border-line pt-1"
     >
       <div className="flex flex-col gap-4 pt-2">
+        {children}
         <SuggestionsPanel
           criteria={criteria}
           preferences={preferences}
@@ -162,7 +165,7 @@ export function OwnCriteriaPanel({
   change,
   words,
 }: {
-  /** Suggestions and the new criterion wait behind a fold: a ranking already shows above. */
+  /** Everything under the title waits behind a fold: a ranking already shows above. */
   readonly folded: boolean;
   readonly criteria: DestinationComparison['criteria'];
   readonly preferences: Preferences;
@@ -180,24 +183,25 @@ export function OwnCriteriaPanel({
         </h3>
         <p className="text-small text-muted">{t('compare.ownLead')}</p>
       </div>
-      {own.length > 0 && (
-        <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
-          {own.map((criterion) => (
-            <li key={criterion.id}>
-              <OwnCriterion criterion={criterion} change={change} words={words}>
-                <span className="font-medium break-words">{words.label(criterion)}</span>
-              </OwnCriterion>
-            </li>
-          ))}
-        </ul>
-      )}
       <SuggestionsAndOwn
         folded={folded}
         criteria={criteria}
         preferences={preferences}
         change={change}
         words={words}
-      />
+      >
+        {own.length > 0 && (
+          <ul className="grid gap-x-8 gap-y-3 md:grid-cols-2 xl:grid-cols-3">
+            {own.map((criterion) => (
+              <li key={criterion.id}>
+                <OwnCriterion criterion={criterion} change={change} words={words}>
+                  <span className="font-medium break-words">{words.label(criterion)}</span>
+                </OwnCriterion>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SuggestionsAndOwn>
     </section>
   );
 }

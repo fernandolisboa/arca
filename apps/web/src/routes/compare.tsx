@@ -100,6 +100,7 @@ function Comparison({
   const [filter, setFilter] = useState(noFilter);
   const rankingId = useId();
   const hiddenId = useId();
+  const countriesId = useId();
   // Read once, so a first star that ranks a country closes nothing the person is using.
   const [startedRanked] = useState(() =>
     comparison.countries.some(({ group }) => group === 'ranked'),
@@ -164,7 +165,7 @@ function Comparison({
     ) : ranked.length === 0 ? (
       noneRanked
     ) : (
-      <ol className="flex flex-col gap-2">
+      <ol id={countriesId} className="flex flex-col gap-2">
         {/* One list, so a star that moves a country across the fold keeps its card as it was. */}
         {ranked.map((country, index) => (
           <Fragment key={country.country}>
@@ -173,6 +174,7 @@ function Comparison({
                 <button
                   type="button"
                   aria-expanded={showsAll}
+                  aria-controls={countriesId}
                   className={`${buttonClass('quiet')} w-full justify-between`}
                   onClick={() => {
                     folds.set(restFold, !showsAll);

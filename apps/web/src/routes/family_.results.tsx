@@ -140,7 +140,7 @@ function Evaluated({
       row={selectedRow}
       principalId={selection.principalId}
       onPrincipal={(principalId) => {
-        setChosen({ routeId: selectedRow.routeId, principalId });
+        choose({ routeId: selectedRow.routeId, principalId });
       }}
       inline={!wide}
       name={name}

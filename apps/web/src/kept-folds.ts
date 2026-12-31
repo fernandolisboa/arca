@@ -36,13 +36,13 @@ export function useKeptFolds(filter = ''): FoldState {
   const [visit] = useState(() => router.state.location.state.__TSR_key ?? '');
   const [own, setOwn] = useState(() => keptFolds.of(visit));
   const [filtered, setFiltered] = useState({ filter: '', folds: none });
-  const underFilter = filtered.filter === filter ? filtered.folds : none;
-  const folds = filter === '' ? own : underFilter;
+  if (filtered.filter !== filter) setFiltered({ filter, folds: none });
+  const folds = filter === '' ? own : filtered.folds;
   return {
     isOpen: (fold, fallback) => folds[fold] ?? fallback,
     set(fold, open) {
       if (filter !== '') {
-        setFiltered({ filter, folds: { ...underFilter, [fold]: open } });
+        setFiltered({ filter, folds: { ...filtered.folds, [fold]: open } });
         return;
       }
       keptFolds.set(visit, fold, open);

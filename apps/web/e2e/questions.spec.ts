@@ -532,6 +532,8 @@ test('folds the routes past the first group on Rotas, and a link opens the one i
   await expect(japan).toHaveCount(0);
   await search.fill('japã');
   await expect(japan.first()).toBeVisible();
+  await search.fill('japão');
+  await expect(japan.first()).toBeVisible();
   await search.fill('');
   await expect(japan).toHaveCount(0);
 
