@@ -3,6 +3,7 @@ import { Button } from '@arca/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
+import { answerCacher, requireAccount, trackAccount } from '../account-generation.js';
 import { api, familyPlanQuery } from '../api.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
@@ -38,16 +39,19 @@ export function AdoptStrategy({
   const [asked, setAsked] = useState<{ readonly revision: string; readonly moves: number }>();
   const write = useMutation({
     mutationFn: async (confirmed: { readonly revision: string } | null) => {
+      const stays = trackAccount();
+      const cacheAnswer = answerCacher(queryClient);
       let revision = confirmed?.revision;
       if (revision === undefined) {
         const plan = await reach(queryClient.query({ ...familyPlanQuery, staleTime: 0 }));
         if (plan.moves.length > 0) return { revision: plan.revision, moves: plan.moves.length };
         revision = plan.revision;
       }
+      requireAccount(stays);
       const answer = await reach(
         api.call(routes.writeFamilyPlan, { revision, moves: writtenMoves(strategy.moves) }),
       );
-      queryClient.setQueryData(familyPlanQuery.queryKey, answer);
+      cacheAnswer(familyPlanQuery, answer);
       return null;
     },
     onSuccess: (asking) => {
