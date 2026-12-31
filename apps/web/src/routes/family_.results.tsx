@@ -44,7 +44,7 @@ function Results() {
   if (session.problem !== undefined) {
     return <SessionProblemPage title={title} session={session} signIn={t('results.signIn')} />;
   }
-  if (session.data === undefined) return <PageLoading title={title} side="detail" />;
+  if (session.data === undefined) return <PageLoading title={title} side="detail" above />;
   if (!confirmed) {
     return (
       <Page narrow title={title}>
@@ -81,7 +81,7 @@ function Results() {
   }
   const view = familyCase.data?.case;
   if (view === undefined || evaluations.data === undefined) {
-    return <PageLoading title={title} side="detail" />;
+    return <PageLoading title={title} side="detail" above />;
   }
   return (
     <Page title={title} lead={t('results.lead', { date: words.date(evaluations.data.rulesAsOf) })}>
@@ -118,6 +118,13 @@ function Evaluated({
   const principals = [...new Set(evaluations.results.map(({ principalId }) => principalId))];
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<Selection | null>();
+  // Outlives a closed card, so its group does not fold under the person's finger.
+  const [openedRouteId, setOpenedRouteId] = useState<string>();
+  const choose = (selection: Selection | null) => {
+    setChosen(selection);
+    if (selection !== null) setOpenedRouteId(selection.routeId);
+  };
+  const query = search.trim();
   const shown = rows.filter((row) => rowMatches(row, search, words.country));
   const { hash } = useLocation();
   const linked = anchorCountry(hash);
@@ -133,7 +140,7 @@ function Evaluated({
       row={selectedRow}
       principalId={selection.principalId}
       onPrincipal={(principalId) => {
-        setChosen({ routeId: selectedRow.routeId, principalId });
+        choose({ routeId: selectedRow.routeId, principalId });
       }}
       inline={!wide}
       name={name}
@@ -148,64 +155,75 @@ function Evaluated({
     ) : wide ? (
       <RouteList
         rows={shown}
+        search={query}
+        linkedCountry={linked}
+        openedRouteId={openedRouteId}
         principals={principals}
         selection={selection}
-        onSelect={setChosen}
+        onSelect={choose}
         name={name}
         words={words}
       />
     ) : (
       <RouteCards
         rows={shown}
+        search={query}
+        linkedCountry={linked}
+        openedRouteId={openedRouteId}
         selection={selection}
-        onSelect={setChosen}
+        onSelect={choose}
         name={name}
         words={words}
         detail={detail}
       />
     );
+  const questions = <DecisiveQuestions evaluations={evaluations} name={name} words={words} />;
   return (
-    <div className={`grid items-start gap-6 ${columnsClass.detail} lg:gap-8`}>
-      <div className="flex min-w-0 flex-col gap-4">
-        <h3 className="sr-only">{t('results.routesTitle')}</h3>
-        <div className="w-full sm:w-80">
-          <TextField
-            type="search"
-            label={t('results.searchLabel')}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            autoComplete="off"
-          />
-        </div>
-        <DecisiveQuestions evaluations={evaluations} name={name} words={words} />
-        {list}
-        {unnamed.length > 0 && (
-          <p className="text-small text-muted">
-            {t('results.unnamed', {
-              routes: words.list(
-                unnamed.map(({ country, count }) =>
-                  t('results.unnamedCountry', { n: count, country: words.country(country) }),
+    <>
+      <h3 className="sr-only">{t('results.routesTitle')}</h3>
+      {/* Across the page where there is width, so the routes start higher. */}
+      {wide && questions}
+      <div className={`grid items-start gap-6 ${columnsClass.detail} lg:gap-8`}>
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="w-full sm:w-80">
+            <TextField
+              type="search"
+              label={t('results.searchLabel')}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+              }}
+              autoComplete="off"
+            />
+          </div>
+          {!wide && questions}
+          {list}
+          {unnamed.length > 0 && (
+            <p className="text-small text-muted">
+              {t('results.unnamed', {
+                routes: words.list(
+                  unnamed.map(({ country, count }) =>
+                    t('results.unnamedCountry', { n: count, country: words.country(country) }),
+                  ),
                 ),
-              ),
-            })}{' '}
-            {admin && (
-              <Link to="/knowledge" className={textLinkClass}>
-                {t('results.unnamedAdmin')}
-              </Link>
-            )}
-          </p>
+              })}{' '}
+              {admin && (
+                <Link to="/knowledge" className={textLinkClass}>
+                  {t('results.unnamedAdmin')}
+                </Link>
+              )}
+            </p>
+          )}
+        </div>
+        {wide && shown.length > 0 && (
+          <aside
+            aria-label={t('results.detailTitle')}
+            className={`${cardClass} flex min-w-0 flex-col gap-4 p-4 ${stickyColumnClass}`}
+          >
+            {detail === false ? <p className="text-muted">{t('results.pickRoute')}</p> : detail}
+          </aside>
         )}
       </div>
-      {wide && shown.length > 0 && (
-        <aside
-          aria-label={t('results.detailTitle')}
-          className={`${cardClass} flex min-w-0 flex-col gap-4 p-4 ${stickyColumnClass}`}
-        >
-          {detail === false ? <p className="text-muted">{t('results.pickRoute')}</p> : detail}
-        </aside>
-      )}
-    </div>
+    </>
   );
 }

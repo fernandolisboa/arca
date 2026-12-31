@@ -2,11 +2,14 @@ import type { RouteResult } from '@arca/api-contract/client';
 import { describe, expect, it } from 'vitest';
 import {
   anchorCountry,
+  openStandings,
   resultRows,
   resultsAnchor,
+  resultsByStatus,
   rowGroups,
   rowMatches,
   selectedRoute,
+  sharedStatus,
 } from '../src/results/group.js';
 
 const result = (
@@ -137,5 +140,71 @@ describe('selectedRoute', () => {
     ['a chosen route the search hides', pick('gone'), undefined, true, pick('us-eb5')],
   ] as const)('opens the right route with %s', (_, chosen, linked, wide, expected) => {
     expect(selectedRoute(rows, chosen, linked, wide)).toEqual(expected);
+  });
+});
+
+describe('the statuses of a route', () => {
+  const eb5 = route('EB-5', 'US');
+  const mixed = [
+    result('us-eb5', 'a', eb5, 'eligible'),
+    result('us-eb5', 'b', eb5, 'not_eligible'),
+    result('us-eb5', 'c', eb5, 'eligible'),
+  ];
+
+  it('is shared only when several members all have it', () => {
+    expect(sharedStatus(mixed)).toBeUndefined();
+    expect(sharedStatus(mixed.filter(({ status }) => status === 'eligible'))).toBe('eligible');
+    expect(sharedStatus(mixed.slice(0, 1))).toBeUndefined();
+    expect(sharedStatus([])).toBeUndefined();
+  });
+
+  it('gathers the members of each status, in the order they stand', () => {
+    expect(resultsByStatus(mixed)).toEqual([
+      { status: 'eligible', principalIds: ['a', 'c'] },
+      { status: 'not_eligible', principalIds: ['b'] },
+    ]);
+  });
+});
+
+describe('openStandings', () => {
+  const groups = rowGroups(
+    resultRows(
+      [
+        result('us-eb5', 'a', route('EB-5', 'US'), 'eligible'),
+        result('pt-d7', 'a', route('Visto D7', 'PT')),
+        result('ar-mercosur', 'a', route('Mercosul', 'AR'), 'not_eligible'),
+      ],
+      name,
+      'pt-BR',
+    ).rows,
+  );
+
+  const untouched = { searching: false, linkedCountry: undefined, openedRouteId: undefined };
+
+  it('opens the first group only, whichever it is', () => {
+    expect([...openStandings(groups, untouched)]).toEqual(['fits']);
+    expect([...openStandings(groups.slice(1), untouched)]).toEqual(['open']);
+  });
+
+  it('opens the group a link points into too', () => {
+    expect([...openStandings(groups, { ...untouched, linkedCountry: 'AR' })]).toEqual([
+      'fits',
+      'out',
+    ]);
+  });
+
+  it('keeps open the group of the route the person opened', () => {
+    expect([...openStandings(groups, { ...untouched, openedRouteId: 'pt-d7' })]).toEqual([
+      'fits',
+      'open',
+    ]);
+  });
+
+  it('opens every group during a search', () => {
+    expect([...openStandings(groups, { ...untouched, searching: true })]).toEqual([
+      'fits',
+      'open',
+      'out',
+    ]);
   });
 });
