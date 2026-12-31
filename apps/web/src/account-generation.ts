@@ -7,7 +7,7 @@ export function endAccountGeneration(): void {
   generation += 1;
 }
 
-/** Called as work starts; the answer tells, later on, whether the account that asked is still here. */
+/** Called as work starts; the answer tells later whether the account that asked is still here. */
 export function trackAccount(): () => boolean {
   const started = generation;
   return () => generation === started;
@@ -20,7 +20,7 @@ export class AccountLeft extends Error {
 
 /**
  * For work that sends several requests: called before each later one, so none goes out with the
- * next account's session.
+ * next account's session once the page knows of it.
  */
 export function requireAccount(stays: () => boolean): void {
   if (!stays()) throw new AccountLeft();

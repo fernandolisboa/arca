@@ -103,8 +103,9 @@ function endAccount(queryClient: QueryClient): void {
 }
 
 /**
- * Another tab signed in to a different account. The page's vault closes, but what the device
- * keeps already belongs to the new account, save an identity of the last one; the screens fetch their own data again.
+ * Another tab signed in to a different account. The page's vault closes. What the device keeps
+ * already belongs to the new account, except a stray identity of the last one, which is deleted;
+ * the screens fetch their own data again.
  */
 function switchAccount(queryClient: QueryClient, previous: string): void {
   endAccountGeneration();

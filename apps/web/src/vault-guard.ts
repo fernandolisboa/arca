@@ -1,5 +1,5 @@
 import { reportCaught } from './monitoring.js';
-import { keyStorage } from './platform.js';
+import { keyStorage, relyingPartyId } from './platform.js';
 import { forgetPush } from './push-device.js';
 import { signOutWaitMs, within } from './time-limit.js';
 import { lockVault, watchVaultActivity } from './vault-session.js';
@@ -18,8 +18,8 @@ export async function forgetVault(): Promise<void> {
  * account left, while the page was too busy to hear about it. The next account's own stays.
  */
 export async function forgetVaultOf(accountId: string): Promise<void> {
-  const context = { accountId, relyingPartyId: location.hostname };
-  if ((await keyStorage?.load(context))?.status === 'stored') await keyStorage?.forget();
+  if ((await keyStorage?.load({ accountId, relyingPartyId }))?.status === 'stored')
+    await keyStorage?.forget();
 }
 
 /**

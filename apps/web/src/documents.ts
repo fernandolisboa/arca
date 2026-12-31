@@ -19,6 +19,7 @@ import {
   type VaultIdentity,
 } from '@arca/vault';
 import { queryOptions } from '@tanstack/react-query';
+import { requireAccount, trackAccount } from './account-generation.js';
 import { api } from './api.js';
 import { base64url, fromBase64url } from './base64url.js';
 import { saveFile } from './download.js';
@@ -158,6 +159,7 @@ export async function addDocument(
   fallbackName: string,
   country?: string,
 ) {
+  const stays = trackAccount();
   if (file.size > maxDocumentBytes) throw new DocumentTooLarge();
   const recipients = [vault.recipient];
   const ciphertext = await bytesOf(await encryptDocument(file.stream(), recipients));
@@ -169,15 +171,17 @@ export async function addDocument(
     sha256,
     recipients,
   );
-  const { documentId, upload } = await inVaultWindow(passkeys, () =>
-    api.call(routes.createDocument, {
+  const { documentId, upload } = await inVaultWindow(passkeys, () => {
+    // Encrypting a large file takes seconds, enough for another account to come in.
+    requireAccount(stays);
+    return api.call(routes.createDocument, {
       typeKey: uncataloguedType,
       size: ciphertext.length,
       sha256: base64url(sha256),
       label: base64url(label),
       ...(country === undefined ? {} : { country }),
-    }),
-  );
+    });
+  });
   await send(upload, ciphertext);
   await reach(api.call(routes.confirmDocumentUpload, { documentId }));
 }

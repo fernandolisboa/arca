@@ -289,7 +289,11 @@ describe('saving the intake (spec 0008, R4)', () => {
     expect(made).toEqual(['add Davi', 'answer id-Davi', `relate ${me} id-Davi`]);
   });
 
-  it('sends nothing more once the account left', async () => {
+  const withTwo = draftOf({ people: [...draft.people, { ref: 'n2', role: 'child' }] });
+  it.each([
+    ['people', withTwo, choose(withTwo, { n1: 'Davi', n2: 'Eva' })],
+    ['answers', draft, choices],
+  ])('sends no more %s once the account left', async (_, kept, picked) => {
     const { fake, made } = calls();
     const leaving: IntakeCalls = {
       ...fake,
@@ -299,7 +303,7 @@ describe('saving the intake (spec 0008, R4)', () => {
         return added;
       },
     };
-    await expect(saveIntake(draft, choices, view, empty, leaving, freshProgress())).rejects.toThrow(
+    await expect(saveIntake(kept, picked, view, empty, leaving, freshProgress())).rejects.toThrow(
       AccountLeft,
     );
     expect(made).toEqual(['add Davi']);

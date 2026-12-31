@@ -39,7 +39,7 @@ export const freshProgress = (): IntakeProgress => ({ created: new Map(), done: 
 /**
  * Saves the kept draft through the existing case routes (spec 0008, R4): new people first, then
  * each person's answers, then the new relationships. Answers the case as last written. It stops
- * once the account that started it left, so no person of one family is written to another's case.
+ * once the page knows the account that started it left, so the rest is not written to another case.
  */
 export async function saveIntake(
   draft: IntakeDraft,

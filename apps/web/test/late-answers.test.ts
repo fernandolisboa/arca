@@ -27,7 +27,6 @@ const { slot, keyStorage, respond, derivation } = vi.hoisted(() => {
   const respond = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
   // The API client keeps the fetch it finds when it loads.
   vi.stubGlobal('fetch', respond);
-  vi.stubGlobal('location', { hostname: 'example.test' });
   const slot: { secret: Uint8Array | undefined } = { secret: undefined };
   return {
     respond,
@@ -48,6 +47,7 @@ const { slot, keyStorage, respond, derivation } = vi.hoisted(() => {
   };
 });
 vi.mock('../src/platform.js', () => ({
+  relyingPartyId: 'example.test',
   keyStorage,
   notifications: { unsubscribe: () => Promise.resolve(undefined) },
   notificationsUnavailable: undefined,

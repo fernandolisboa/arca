@@ -16,7 +16,6 @@ const { forgetKey, unsubscribe, respond } = vi.hoisted(() => {
   const respond = vi.fn<(url: string) => Promise<Response>>();
   // The API client keeps the fetch it finds when it loads.
   vi.stubGlobal('fetch', respond);
-  vi.stubGlobal('location', { hostname: 'example.test' });
   return {
     forgetKey: vi.fn(() => Promise.resolve()),
     unsubscribe: vi.fn(() => Promise.resolve(undefined)),
@@ -24,6 +23,7 @@ const { forgetKey, unsubscribe, respond } = vi.hoisted(() => {
   };
 });
 vi.mock('../src/platform.js', () => ({
+  relyingPartyId: 'example.test',
   keyStorage: { forget: forgetKey, load: () => Promise.resolve({ status: 'not stored' }) },
   notifications: { unsubscribe },
   notificationsUnavailable: undefined,
