@@ -21,9 +21,7 @@ import {
   type RedeemFailure,
 } from '../recovery.js';
 import { useLinkToken } from '../use-link-token.js';
-import { forgetVault } from '../vault-guard.js';
-import { reportCaught } from '../monitoring.js';
-import { signOutWaitMs, within } from '../time-limit.js';
+import { forgetVaultOrReport } from '../vault-guard.js';
 import { usePasskeyAvailable } from '../use-passkey-available.js';
 
 export const Route = createFileRoute('/recover')({
@@ -216,7 +214,7 @@ function CreatePasskey({ token }: { readonly token: string }) {
     setState('waiting');
     createRecoveryPasskey(passkeys, token)
       // A recovery forgets the vault identity wrapped on this device (ADR-0018), best effort.
-      .then(() => within(signOutWaitMs, forgetVault()).catch(reportCaught))
+      .then(forgetVaultOrReport)
       .then(() => {
         setState('done');
       })
