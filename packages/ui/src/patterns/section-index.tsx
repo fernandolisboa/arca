@@ -96,6 +96,9 @@ function jumpTo(id: string) {
   heading.focus({ preventScroll: true });
 }
 
+/** Room for the focus ring at the ends of the phone's row; the wide screen's column needs none. */
+const rowFrame = '-mx-1 lg:mx-0';
+
 /**
  * The sections of a long page as links, marking the one in view (`aria-current="location"`): a
  * column beside the page on a wide screen, a row that scrolls sideways above it on a phone. Each
@@ -117,7 +120,7 @@ export function SectionIndex({ label, entries }: SectionIndexProps) {
     <nav aria-label={label}>
       <ScrollRow
         current={current}
-        frameClassName="-mx-1 lg:mx-0"
+        frameClassName={rowFrame}
         className="flex gap-2 overflow-x-auto px-1 py-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0"
       >
         {entries.map((entry) => {
