@@ -71,6 +71,7 @@ tooling/
   - `packages/domain`: no imports of `node:*`, database clients, HTTP clients or `fetch`; no `Date.now()` or `new Date()` without arguments (time is passed in).
   - `apps/web`, `packages/ui`: no `navigator.userAgent`, `navigator.platform` or `navigator.userAgentData`; no imports of Capacitor or Tauri APIs (native access goes through `packages/platform`); `i18next/no-literal-string` in JSX, so text goes through i18n; React rules from `@eslint-react/eslint-plugin` and `eslint-plugin-react-hooks`.
   - `apps/web`: imports from `@arca/api-contract` only through `@arca/api-contract/client`.
+  - `apps/api`: no imports of `@arca/web`, static or dynamic.
   - `packages/api-contract/src/routes` and `src/client`: no imports of `hono` or `@hono/*`.
   - `apps/api/src/workflows`: `start` from `workflow/api` may be imported only by the shared start helper (R6).
   - `packages/knowledge/src`: the `packages/domain` rules, since the runtime entry is pure; its build scripts and tests read files; only its entry points import the built catalog ([spec 0002](0002-rules-engine-and-knowledge-base.md) R1).

@@ -43,7 +43,7 @@ export const allowedDependencies: Readonly<Record<string, readonly string[]>> = 
  * Workspace packages whose build a package ships without importing them, declared in
  * devDependencies so Vercel, which reads only package.json, deploys when they change.
  */
-const buildDependencies: Readonly<Record<string, readonly string[]>> = {
+const buildOnlyDependencies: Readonly<Record<string, readonly string[]>> = {
   '@arca/api': ['@arca/web'],
 };
 
@@ -82,7 +82,7 @@ export function checkBoundaries(manifests: readonly Manifest[], rootDir: string)
           isTooling ||
           !(
             (allowed ?? []).includes(name) ||
-            (field === 'devDependencies' && buildDependencies[manifest.name]?.includes(name))
+            (field === 'devDependencies' && buildOnlyDependencies[manifest.name]?.includes(name))
           )
         ) {
           violations.push({ where, problem: 'is not allowed by the boundary matrix' });

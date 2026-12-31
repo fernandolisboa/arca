@@ -49,6 +49,7 @@ describe('boundary matrix', () => {
     ['apps/web', '@arca/web', 'dependencies', '@arca/domain'],
     ['apps/web', '@arca/web', 'devDependencies', '@arca/db'],
     ['apps/api', '@arca/api', 'peerDependencies', '@arca/ui'],
+    ['packages/ui', '@arca/ui', 'devDependencies', '@arca/web'],
     ['packages/ui', '@arca/ui', 'optionalDependencies', '@arca/platform'],
     ['packages/domain', '@arca/domain', 'dependencies', '@arca/db'],
     ['packages/db', '@arca/db', 'devDependencies', '@arca/domain'],

@@ -1,6 +1,6 @@
 # ADR-0030: Vercel builds production only
 
-- Status: Accepted, amended in place on 2026-11-14 (branch rules replace `ignoreCommand`; `main` must stay the Vercel production branch)
+- Status: Accepted, amended in place on 2026-11-14 (branch rules replace `ignoreCommand`; `main` must stay the Vercel production branch) and on 2026-12-31 (`apps/api` declares `@arca/web`, so UI-only merges deploy)
 - Date: 2026-11-13
 - Amends: [ADR-0010](0010-stack-revised.md) (hosting: no preview deployment per pull request); [ADR-0012](0012-automation-first-setup.md) (Git pushes no longer deploy previews); [ADR-0008](0008-database-security-and-environments.md) (preview deployments)
 
@@ -29,5 +29,4 @@ The first form, `ignoreCommand: [ "$VERCEL_ENV" != production ]`, also cancelled
 
 ## Amendment 2026-12-31
 
-Vercel also cancels a `main` deployment when it finds the project unaffected by the merge ([skipping unaffected projects](https://vercel.com/docs/monorepos#skipping-unaffected-projects), read 2026-12-31). It reads that graph from `package.json` files only, and `apps/api`, the project root, served `apps/web/dist` without declaring `@arca/web`: the merge of #664, which touched only the web client and `packages/ui`, never deployed (#668). `@arca/web` is now a `devDependencies` entry of `apps/api`, a build-only edge that the boundary check allows and ESLint keeps `apps/api` from importing. The declaration was preferred over turning the skip off, which is a project setting outside the repository.
-
+Vercel also cancels a `main` deployment when it finds the project unaffected by the merge ([skipping unaffected projects](https://vercel.com/docs/monorepos#skipping-unaffected-projects), read 2026-12-31). It reads that graph from `package.json` files only, and `apps/api`, the project root, served `apps/web/dist` without declaring `@arca/web`: the merge of #664, which touched only the web client and `packages/ui`, never deployed (#668). `@arca/web` is now a `devDependencies` entry of `apps/api`, a build-only edge that the boundary check allows and ESLint keeps `apps/api` from importing. The declaration was preferred over turning the skip off, which is a project setting outside the repository. The same edge makes `--filter=@arca/api^...` in CI build the web client too. Vercel's page does not say whether `devDependencies` count, so the first later merge that touches only the web client or its packages confirms the fix.
