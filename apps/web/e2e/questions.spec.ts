@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addPerson, family, signedIn } from './case-accounts.js';
 import { pickCountry } from './country-picker.js';
 import { resetRateLimits } from './postgres/accounts.js';
+import { sliverPastEdges } from './layouts.js';
 import { watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
 
@@ -258,6 +259,14 @@ test.describe('with a browser in English', () => {
 
     const people = page.getByRole('navigation', { name: 'Respostas de' });
     const child = people.getByRole('button', { name: /^Criança/ });
+    if ((page.viewportSize()?.width ?? 0) < 640) {
+      // Narrower than any phone in use, so three people are enough to overflow the row.
+      const phone = page.viewportSize() ?? { width: 390, height: 844 };
+      await page.setViewportSize({ ...phone, width: 280 });
+      await expect(people.locator('[data-more-edge="end"]')).toBeVisible();
+      expect(await sliverPastEdges(people)).toBe(0);
+      await page.setViewportSize(phone);
+    }
     const total = async () => Number(/\/(\d+)/.exec((await child.textContent()) ?? '')?.[1]);
     await child.click();
     const asked = await total();
