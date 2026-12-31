@@ -52,12 +52,19 @@ export function HeroGreeting({
   );
 }
 
-export function Shortcuts({ children }: { readonly children: ReactNode }) {
+export function Shortcuts({
+  paired = false,
+  children,
+}: {
+  /** Two to a row, for four cards: side by side they get narrow, and the short ones hollow. */
+  readonly paired?: boolean;
+  readonly children: ReactNode;
+}) {
   const { t } = useTranslation();
   return (
     <section
       aria-label={t('home.shortcuts')}
-      className="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-6"
+      className={`grid gap-6 ${paired ? 'sm:grid-cols-2' : 'grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))]'}`}
     >
       {children}
     </section>
@@ -96,7 +103,7 @@ export function LogbookHome({ name, view, summary, briefUpdatedAt, admin }: Home
           {cards[besideCrossing]}
         </div>
       </div>
-      <Shortcuts>
+      <Shortcuts paired={admin}>
         {shortcutRow.map((area) => cards[area])}
         {admin && <RulesCard />}
       </Shortcuts>

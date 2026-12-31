@@ -243,6 +243,14 @@ test('opens a route’s document checklist from the results and reads two people
     const tabs = page.getByRole('tablist', { name: 'De quem é a lista' });
     await expect(tabs.getByRole('tab')).toHaveText(['Ana', 'Criança', 'Família toda']);
     await expect(list('Ana')).toContainText('Passaporte válido');
+    // On a row too narrow for them, each edge that hides tabs says so (#661).
+    const usual = page.viewportSize();
+    await page.setViewportSize({ width: 240, height: 844 });
+    await expect(tabs).toHaveAttribute('data-hidden-end', '');
+    await expect(tabs).not.toHaveAttribute('data-hidden-start');
+    await tabs.getByRole('tab', { name: 'Família toda' }).click();
+    await expect(tabs).toHaveAttribute('data-hidden-start', '');
+    if (usual !== null) await page.setViewportSize(usual);
     await tabs.getByRole('tab', { name: 'Criança' }).click();
   } else {
     // The lists sit side by side.

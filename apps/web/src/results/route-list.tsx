@@ -1,13 +1,26 @@
-import { StatusChip, cardClass } from '@arca/ui';
-import { type ReactNode, useId } from 'react';
+import type { RouteResult } from '@arca/api-contract/client';
+import { Disclosure, StatusChip, cardClass } from '@arca/ui';
+import type { ReactNode } from 'react';
 import { FlagLead } from '../country-flag.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { type RouteRow, type Selection, resultsAnchor, rowGroups } from './group.js';
+import { useKeptFolds } from '../use-kept-folds.js';
+import {
+  type RouteRow,
+  type Selection,
+  openStandings,
+  resultsAnchor,
+  resultsByStatus,
+  rowGroups,
+  sharedStatus,
+} from './group.js';
 import { totalShort } from './route-detail.js';
 import { statusTones } from './status-tone.js';
 
 interface RowsProps {
   readonly rows: readonly RouteRow[];
+  readonly searching: boolean;
+  /** The country a link from another screen opened. */
+  readonly linkedCountry: string | undefined;
   readonly selection: Selection | undefined;
   /** `null` closes the open card on a phone. */
   readonly onSelect: (selection: Selection | null) => void;
@@ -26,47 +39,61 @@ function anchors(rows: readonly RouteRow[]): Map<string, string> {
 
 interface GroupClasses {
   readonly group: string;
-  readonly heading: string;
   readonly list: string;
   readonly item: (chosen: boolean) => string;
 }
 
 const listClasses: GroupClasses = {
-  group: 'border-b border-line last:border-b-0',
-  heading: 'border-b border-line px-3 pt-4 pb-2 text-small font-medium',
-  list: '',
+  group: 'border-b border-line px-3 py-1 last:border-b-0',
+  list: '-mx-3 -mb-1 border-t border-line',
   item: (chosen) =>
     `flex scroll-mt-24 flex-col gap-1 border-b border-line p-3 last:border-b-0 ${chosen ? 'bg-soft' : ''}`,
 };
 
 const cardClasses: GroupClasses = {
-  group: 'flex flex-col gap-3',
-  heading: 'text-small font-medium',
+  group: 'flex flex-col gap-1',
   list: 'flex flex-col gap-3',
   item: () => `${cardClass} flex scroll-mt-24 flex-col gap-3 p-4`,
 };
 
-/** The routes under where each stands, each group a list named by that standing. */
+/** The routes under where each stands, each group a list named by that standing, which folds it. */
 function RouteGroups({
   rows,
+  searching,
+  linkedCountry,
   selection,
   words,
   classes,
   children,
-}: Pick<RowsProps, 'rows' | 'selection' | 'words'> & {
+}: Pick<RowsProps, 'rows' | 'searching' | 'linkedCountry' | 'selection' | 'words'> & {
   readonly classes: GroupClasses;
   readonly children: (row: RouteRow, chosen: boolean) => ReactNode;
 }) {
-  const headingId = useId();
+  const [folds, setFold] = useKeptFolds('routes');
   const anchorOf = anchors(rows);
-  return rowGroups(rows).map((group) => {
-    const id = `${headingId}-${group.standing}`;
+  const groups = rowGroups(rows);
+  const linkedRouteId = rows.find(({ route }) => route.country === linkedCountry)?.routeId;
+  const open = openStandings(groups, {
+    searching,
+    ...(linkedRouteId === undefined ? {} : { linkedRouteId }),
+  });
+  return groups.map((group) => {
+    const title = words.t('results.standing', { standing: group.standing, n: group.rows.length });
+    // A search, or a link, opens a group the person had folded before it.
+    const fold = [group.standing, searching ? 'search' : '', linkedCountry ?? ''].join(' ');
     return (
-      <div key={group.standing} className={classes.group}>
-        <h4 id={id} className={classes.heading}>
-          {words.t('results.standing', { standing: group.standing, n: group.rows.length })}
-        </h4>
-        <ul aria-labelledby={id} className={classes.list}>
+      <Disclosure
+        key={group.standing}
+        title={title}
+        level={4}
+        open={folds[fold] ?? open.has(group.standing)}
+        onOpenChange={(next) => {
+          setFold(fold, next);
+        }}
+        region={false}
+        className={classes.group}
+      >
+        <ul aria-label={title} className={classes.list}>
           {group.rows.map((row) => {
             const chosen = selection?.routeId === row.routeId;
             return (
@@ -76,19 +103,21 @@ function RouteGroups({
             );
           })}
         </ul>
-      </div>
+      </Disclosure>
     );
   });
 }
 
 /**
  * The results on a wide screen: a route per row, under where it stands, its title across the list
- * and each member as principal below it, with their status and total cost. The members wrap onto
- * more lines instead of running out of view, and keep the same places from row to row. A member
- * opens that route for them in the panel beside the list.
+ * and each member as principal below it, with their total cost and status. A status they all share
+ * is written once beside the country. The members wrap onto more lines instead of running out of
+ * view. A member opens that route for them in the panel beside the list.
  */
 export function RouteList({
   rows,
+  searching,
+  linkedCountry,
   principals,
   selection,
   onSelect,
@@ -98,69 +127,103 @@ export function RouteList({
   const { t } = words;
   return (
     <section aria-label={t('results.listLabel')} className={`${cardClass} flex flex-col`}>
-      <RouteGroups rows={rows} selection={selection} words={words} classes={listClasses}>
-        {(row, chosen) => (
-          <>
-            <p className="flex flex-col gap-0.5">
-              <span className="text-small text-muted">
-                <FlagLead code={row.route.country} />
-                {words.country(row.route.country)}
-              </span>
-              <span className="font-medium break-words">{row.route.title}</span>
-            </p>
-            <div className="-mx-2 grid grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))] gap-1">
-              {principals.map((principalId) => {
-                const result = row.results.find((each) => each.principalId === principalId);
-                // Holds the member's place, so every row reads in the same columns.
-                if (result === undefined) return <span key={principalId} />;
-                const pressed = chosen && selection?.principalId === principalId;
-                const total = totalShort(result, words);
-                return (
-                  <button
-                    key={principalId}
-                    type="button"
-                    aria-pressed={pressed}
-                    onClick={() => {
-                      onSelect({ routeId: row.routeId, principalId });
-                    }}
-                    className={`flex min-h-touch min-w-0 flex-wrap content-start items-baseline gap-x-3 gap-y-1 rounded-control p-2 text-left hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${pressed ? 'ring-2 ring-primary' : ''}`}
-                  >
-                    <span className="sr-only">
-                      {t('results.openCell', {
-                        route: row.route.title,
-                        name: name(principalId),
-                      })}
+      <RouteGroups
+        rows={rows}
+        searching={searching}
+        linkedCountry={linkedCountry}
+        selection={selection}
+        words={words}
+        classes={listClasses}
+      >
+        {(row, chosen) => {
+          const shared = sharedStatus(row.results);
+          return (
+            <>
+              <div className="flex flex-col gap-0.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <p className="text-small text-muted">
+                    <FlagLead code={row.route.country} />
+                    {words.country(row.route.country)}
+                  </p>
+                  {/* Each member's button says it too, so here it is only for the eye. */}
+                  {shared !== undefined && (
+                    <span aria-hidden="true">
+                      <RouteStatusChip status={shared} words={words} />
                     </span>
-                    <span aria-hidden="true" className="max-w-full text-small break-words">
-                      {name(principalId)}
-                    </span>
-                    {/* Under the name and the cost, though read before the cost. */}
-                    <span className="order-last basis-full">
-                      <StatusChip
-                        tone={statusTones[result.status]}
-                        label={t('results.status', { status: result.status })}
-                      />
-                    </span>
-                    {total !== null && (
-                      <span className="ml-auto text-small text-muted tabular-nums">{total}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
+                  )}
+                </div>
+                <p className="font-medium break-words">{row.route.title}</p>
+              </div>
+              <div
+                className={`-mx-2 grid gap-1 ${shared === undefined ? 'grid-cols-[repeat(auto-fill,minmax(min(13rem,100%),1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(min(10.5rem,100%),1fr))]'}`}
+              >
+                {principals.map((principalId) => {
+                  const result = row.results.find((each) => each.principalId === principalId);
+                  // Holds the member's place, so every row reads in the same columns.
+                  if (result === undefined) return <span key={principalId} />;
+                  const pressed = chosen && selection?.principalId === principalId;
+                  const total = totalShort(result, words);
+                  return (
+                    <button
+                      key={principalId}
+                      type="button"
+                      aria-pressed={pressed}
+                      onClick={() => {
+                        onSelect({ routeId: row.routeId, principalId });
+                      }}
+                      className={`flex min-h-touch min-w-0 rounded-control px-2 text-left hover:bg-soft ${shared === undefined ? 'flex-wrap content-start items-baseline gap-x-3 gap-y-1 py-2' : 'flex-col py-1'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${pressed ? 'ring-2 ring-primary' : ''}`}
+                    >
+                      <span className="sr-only">
+                        {t('results.openCell', {
+                          route: row.route.title,
+                          name: name(principalId),
+                        })}
+                      </span>
+                      <span aria-hidden="true" className="max-w-full text-small break-words">
+                        {name(principalId)}
+                      </span>
+                      {/* Under the name and the cost, though read before the cost. */}
+                      {shared === undefined ? (
+                        <span className="order-last basis-full">
+                          <RouteStatusChip status={result.status} words={words} />
+                        </span>
+                      ) : (
+                        <span className="sr-only">{t('results.status', { status: shared })}</span>
+                      )}
+                      {total !== null && (
+                        <span
+                          className={`text-small text-muted tabular-nums ${shared === undefined ? 'ml-auto' : ''}`}
+                        >
+                          {total}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          );
+        }}
       </RouteGroups>
     </section>
   );
 }
 
+function RouteStatusChip({
+  status,
+  words,
+}: Pick<RowsProps, 'words'> & { readonly status: RouteResult['status'] }) {
+  return <StatusChip tone={statusTones[status]} label={words.t('results.status', { status })} />;
+}
+
 /**
- * The results on a phone: a card per route, under where it stands, with each member's status; the
+ * The results on a phone: a card per route, under where it stands, with who has each status; the
  * chosen card opens its detail right under it, so the list never loses its place.
  */
 export function RouteCards({
   rows,
+  searching,
+  linkedCountry,
   selection,
   onSelect,
   name,
@@ -169,8 +232,15 @@ export function RouteCards({
 }: RowsProps & { readonly detail: ReactNode }) {
   const { t } = words;
   return (
-    <section aria-label={t('results.listLabel')} className="flex flex-col gap-6">
-      <RouteGroups rows={rows} selection={selection} words={words} classes={cardClasses}>
+    <section aria-label={t('results.listLabel')} className="flex flex-col gap-3">
+      <RouteGroups
+        rows={rows}
+        searching={searching}
+        linkedCountry={linkedCountry}
+        selection={selection}
+        words={words}
+        classes={cardClasses}
+      >
         {(row, chosen) => (
           <>
             <button
@@ -192,13 +262,12 @@ export function RouteCards({
               </span>
               <span className="font-medium break-words">{row.route.title}</span>
               <span className="flex flex-col gap-1">
-                {row.results.map((result) => (
-                  <span key={result.principalId} className="flex flex-wrap items-center gap-2">
-                    <span className="text-small">{name(result.principalId)}</span>
-                    <StatusChip
-                      tone={statusTones[result.status]}
-                      label={t('results.status', { status: result.status })}
-                    />
+                {resultsByStatus(row.results).map(({ status, principalIds }) => (
+                  <span key={status} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <RouteStatusChip status={status} words={words} />
+                    <span className="min-w-0 text-small break-words">
+                      {words.list(principalIds.map(name))}
+                    </span>
                   </span>
                 ))}
               </span>

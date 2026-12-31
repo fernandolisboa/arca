@@ -3,9 +3,10 @@ import {
   ownCriterionNameLimit,
   type DestinationComparison,
 } from '@arca/api-contract/client';
-import { Button, ScaleChoice, cardClass, buttonClass } from '@arca/ui';
+import { Button, Disclosure, ScaleChoice, cardClass, buttonClass } from '@arca/ui';
 import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
 import { TextField } from '../forms/text-field.js';
+import { useKeptFolds } from '../use-kept-folds.js';
 import type { Edit, Preferences } from './edits.js';
 import { SuggestionsPanel } from './suggestions-panel.js';
 import { measured, type CompareWords, type Criterion } from './words.js';
@@ -14,6 +15,8 @@ type Change = (edit: Edit) => void;
 
 /** The panel's anchor, for the link that jumps to it on phones. */
 export const weightsAnchor = 'weights';
+/** The fold that holds the suggestions and the new criterion. */
+const moreFold = 'more';
 /** Not only spaces: the API takes the name trimmed, and an empty one is refused. */
 const notBlank = '.*\\S.*';
 
@@ -125,11 +128,14 @@ function WeightRow({
  * screen their weights sit in the table, so only the names are here.
  */
 export function OwnCriteriaPanel({
+  folded,
   criteria,
   preferences,
   change,
   words,
 }: {
+  /** Suggestions and the new criterion wait behind a fold: a ranking already shows above. */
+  readonly folded: boolean;
   readonly criteria: DestinationComparison['criteria'];
   readonly preferences: Preferences;
   readonly change: Change;
@@ -137,6 +143,7 @@ export function OwnCriteriaPanel({
 }) {
   const { t } = words;
   const titleId = useId();
+  const [folds, setFold] = useKeptFolds('own-criteria');
   const own = criteria.filter((criterion) => criterion.kind === 'own');
   return (
     <section aria-labelledby={titleId} className={`${cardClass} flex flex-col gap-4 p-4 sm:p-5`}>
@@ -157,22 +164,33 @@ export function OwnCriteriaPanel({
           ))}
         </ul>
       )}
-      <div className={own.length > 0 ? 'border-t border-line pt-5' : ''}>
-        <SuggestionsPanel
-          criteria={criteria}
-          preferences={preferences}
-          change={change}
-          words={words}
-        />
-      </div>
-      <div className="max-w-md">
-        <AddCriterion
-          count={preferences.ownCriteria.length}
-          separated
-          change={change}
-          words={words}
-        />
-      </div>
+      <Disclosure
+        title={t('compare.suggestionsAndOwn')}
+        level={4}
+        open={folds[moreFold] ?? !folded}
+        onOpenChange={(open) => {
+          setFold(moreFold, open);
+        }}
+        region={false}
+        className="border-t border-line pt-1"
+      >
+        <div className="flex flex-col gap-4 pt-2">
+          <SuggestionsPanel
+            criteria={criteria}
+            preferences={preferences}
+            change={change}
+            words={words}
+          />
+          <div className="max-w-md">
+            <AddCriterion
+              count={preferences.ownCriteria.length}
+              separated
+              change={change}
+              words={words}
+            />
+          </div>
+        </div>
+      </Disclosure>
     </section>
   );
 }

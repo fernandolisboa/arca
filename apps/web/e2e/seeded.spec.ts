@@ -506,6 +506,8 @@ async function memberReportsARequirement(browser: Browser) {
   await signedIn(page);
   await family(page);
   await page.getByRole('link', { name: 'Ver as rotas para a família' }).click();
+  // The search opens whichever group holds the route.
+  await page.getByRole('searchbox', { name: 'Buscar país ou rota' }).fill('EB-5');
   // The list opens a route for one member in the panel beside it, its titles in Portuguese.
   await page
     .getByRole('region', {
@@ -648,7 +650,10 @@ async function memberCompares(browser: Browser) {
   const hidden = page.getByRole('region', { name: 'Países ocultos' });
   await expect(hidden).toContainText('Uruguai');
   // A suggestion becomes a column at its weight, and the last step can be undone.
+  // The suggestions wait behind a fold once a ranking shows.
   const own = page.getByRole('region', { name: 'Seus critérios' });
+  await expect(own.getByRole('button', { name: 'Pedir sugestões ao Arca' })).toBeHidden();
+  await own.getByRole('button', { name: 'Sugestões e critérios próprios' }).click();
   await saved(own.getByRole('button', { name: 'Usar Voo direto para o Brasil' }).click());
   await expect(weight('Voo direto para o Brasil')).toHaveValue('2');
   await saved(own.getByRole('button', { name: 'Desfazer' }).click());
@@ -680,6 +685,14 @@ async function memberCompares(browser: Browser) {
   await page.setViewportSize({ width: 390, height: 844 });
   const cards = ranking.getByRole('heading', { level: 4 });
   await expect(cards.nth(0)).toHaveText('1º lugar Austrália');
+  // The ranking starts with its first countries, the others behind a fold that a search ignores.
+  const cardsShown = ranking.getByRole('article');
+  await expect(cardsShown).toHaveCount(8);
+  await page.getByRole('searchbox', { name: 'Buscar país' }).fill('u');
+  await expect(ranking.getByRole('button', { name: /^Mais \d+ países$/ })).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Buscar país' }).fill('');
+  await ranking.getByRole('button', { name: /^Mais \d+ países$/ }).click();
+  expect(await cardsShown.count()).toBeGreaterThan(10);
   // Cards stay compact until opened: what keeps the phone page short.
   const heights = await ranking
     .getByRole('article')

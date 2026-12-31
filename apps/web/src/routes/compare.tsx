@@ -1,5 +1,5 @@
 import { ApiError } from '@arca/api-contract/client';
-import { Button, cardClass, buttonClass } from '@arca/ui';
+import { Button, Disclosure, cardClass, buttonClass } from '@arca/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useId, useState } from 'react';
@@ -8,6 +8,7 @@ import { FlagLead } from '../country-flag.js';
 import { ComparisonTable } from '../compare/comparison-table.js';
 import { CountryCard } from '../compare/country-card.js';
 import { noFilter, passesFilter } from '../compare/filters.js';
+import { leadingCountries } from '../compare/leading.js';
 import { activationNotice } from '../compare/notice.js';
 import { CompareToolbar } from '../compare/toolbar.js';
 import { useComparison, type ComparisonEditor } from '../compare/use-comparison.js';
@@ -15,6 +16,7 @@ import { OwnCriteriaPanel, WeightsPanel, weightsAnchor } from '../compare/weight
 import { useCompareWords, type CompareWords } from '../compare/words.js';
 import { textLinkClass } from '../forms/text-link.js';
 import { Page, PageLoading } from '../page.js';
+import { useKeptFolds } from '../use-kept-folds.js';
 import { useMediaQuery } from '../use-media-query.js';
 import { useSession } from '../session.js';
 import { SessionProblemPage } from '../session-problem.js';
@@ -26,6 +28,9 @@ export const Route = createFileRoute('/compare')({
 
 /** Wide enough for the table, with a criterion per column, and a pointer for its small stars. */
 const tableQuery = '(min-width: 64rem) and (pointer: fine)';
+
+/** The fold with the countries past the first ones. */
+const restFold = 'rest';
 
 /** Comparar destinos (ADR-0026): the person's own ranking of the countries that have a route. */
 function Compare() {
@@ -93,8 +98,12 @@ function Comparison({
   const wide = useMediaQuery(tableQuery);
   const [filter, setFilter] = useState(noFilter);
   const rankingId = useId();
-  const fewDataId = useId();
   const hiddenId = useId();
+  const [folds, setFold] = useKeptFolds('compare');
+  // Read once, so a first star that ranks a country closes nothing the person is using.
+  const [startedRanked] = useState(() =>
+    comparison.countries.some(({ group }) => group === 'ranked'),
+  );
   // A country the person just hid leaves the list at once; the API's answer catches up.
   const hidden = new Set(preferences.hidden);
   const shown = (country: (typeof comparison.countries)[number]) =>
@@ -129,6 +138,8 @@ function Comparison({
     />
   );
   const notice = activationNotice(comparison);
+  const { first, rest } = leadingCountries(ranked, filtered);
+  const fewDataFold = filtered ? 'few-data filtered' : 'few-data';
   const rankingBody =
     comparison.countries.length === 0 ? (
       <p className="text-muted">{t('compare.empty')}</p>
@@ -151,7 +162,25 @@ function Comparison({
     ) : ranked.length === 0 ? (
       noneRanked
     ) : (
-      <ol className="flex flex-col gap-2">{ranked.map(card)}</ol>
+      <>
+        <ol className="flex flex-col gap-2">{first.map(card)}</ol>
+        {rest.length > 0 && (
+          <Disclosure
+            title={t('compare.moreCountries', { count: rest.length })}
+            level={4}
+            open={folds[restFold] ?? false}
+            onOpenChange={(open) => {
+              setFold(restFold, open);
+            }}
+            region={false}
+            className="flex flex-col gap-1"
+          >
+            <ol start={first.length + 1} className="flex flex-col gap-2">
+              {rest.map((country, index) => card(country, index))}
+            </ol>
+          </Disclosure>
+        )}
+      </>
     );
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -186,18 +215,25 @@ function Comparison({
         {rankingBody}
       </section>
       {!wide && fewData.length > 0 && (
-        <section aria-labelledby={fewDataId} className="flex flex-col gap-3">
-          <h3 id={fewDataId} className="font-display text-lead">
-            {t('compare.fewDataTitle')}
-          </h3>
+        <Disclosure
+          title={t('compare.fewDataCount', { count: fewData.length })}
+          level={3}
+          // Once a country is ranked, these wait; a filter always shows what it found.
+          open={folds[fewDataFold] ?? (filtered || !startedRanked)}
+          onOpenChange={(open) => {
+            setFold(fewDataFold, open);
+          }}
+          className="flex flex-col gap-1"
+        >
           <p className="max-w-prose text-small text-muted">{t('compare.fewDataLead')}</p>
           <ul className="flex flex-col gap-2">
             {fewData.map((country, index) => card(country, ranked.length + index))}
           </ul>
-        </section>
+        </Disclosure>
       )}
       {wide ? (
         <OwnCriteriaPanel
+          folded={startedRanked}
           criteria={comparison.criteria}
           preferences={preferences}
           change={change}

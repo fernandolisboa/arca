@@ -109,6 +109,40 @@ export function rowGroups(rows: readonly RouteRow[]): readonly RowGroup[] {
   });
 }
 
+/** The status every member has on a route with several of them, written once for all. */
+export function sharedStatus(results: readonly RouteResult[]): Status | undefined {
+  const [first, ...others] = results;
+  return others.length > 0 && others.every(({ status }) => status === first?.status)
+    ? first?.status
+    : undefined;
+}
+
+/** The members of a route by status, each status where its first member stood. */
+export function resultsByStatus(results: readonly RouteResult[]) {
+  return [...Map.groupBy(results, ({ status }) => status)].map(([status, own]) => ({
+    status,
+    principalIds: own.map(({ principalId }) => principalId),
+  }));
+}
+
+/**
+ * The standings open before the person folds any: the first, which holds the best routes; the one
+ * a link from another screen points into; every one during a search.
+ */
+export function openStandings(
+  groups: readonly RowGroup[],
+  { searching, linkedRouteId }: { readonly searching: boolean; readonly linkedRouteId?: string },
+): ReadonlySet<Standing> {
+  return new Set(
+    groups
+      .filter(
+        (group, index) =>
+          index === 0 || searching || group.rows.some(({ routeId }) => routeId === linkedRouteId),
+      )
+      .map(({ standing }) => standing),
+  );
+}
+
 /** Whether a row answers the search, by its country's name or its title. */
 export function rowMatches(
   row: RouteRow,
