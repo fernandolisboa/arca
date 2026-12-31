@@ -24,7 +24,8 @@ const { forgetKey, unsubscribe, respond } = vi.hoisted(() => {
   };
 });
 vi.mock('../src/platform.js', () => ({
-  keyStorage: { forget: forgetKey },
+  relyingPartyId: 'example.test',
+  keyStorage: { forget: forgetKey, load: () => Promise.resolve({ status: 'not stored' }) },
   notifications: { unsubscribe },
   notificationsUnavailable: undefined,
 }));

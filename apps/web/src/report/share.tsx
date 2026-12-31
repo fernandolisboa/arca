@@ -2,6 +2,7 @@ import { type ReportAccess, type ReportReader, routes } from '@arca/api-contract
 import { Button, Icon, Sheet, iconButtonClass, buttonClass } from '@arca/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { answerCacher } from '../account-generation.js';
 import { api, familyReportQuery, familyReportsQuery, reportAccessQuery } from '../api.js';
 import { CheckRow } from '../forms/check-row.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
@@ -118,6 +119,7 @@ function SharePeople({
     });
   };
   const change = useMutation({
+    onMutate: () => answerCacher(queryClient),
     mutationFn: ({ accountId, shared }: { accountId: string; shared: boolean }) =>
       reach(
         api.call(shared ? routes.grantReportAccess : routes.revokeReportAccess, {
@@ -125,8 +127,8 @@ function SharePeople({
           accountId,
         }),
       ),
-    onSuccess: (answer: ReportAccess, { accountId }) => {
-      queryClient.setQueryData(reportAccessQuery(reportId).queryKey, answer);
+    onSuccess: (answer: ReportAccess, { accountId }, cacheAnswer) => {
+      cacheAnswer(reportAccessQuery(reportId), answer);
       settle(accountId);
     },
     onError: (_error, { accountId }) => {

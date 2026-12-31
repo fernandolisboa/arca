@@ -15,6 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { answerCacher } from '../account-generation.js';
 import { casePlaybackQuery, caseQuery, caseQuestionsQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { SelectField } from '../forms/select-field.js';
@@ -450,20 +451,18 @@ function StepForm({
   );
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<CaseFailure>();
-  const refetch = (updated: CaseView | null) => {
-    queryClient.setQueryData(caseQuery.queryKey, { case: updated });
-    return Promise.all([
-      queryClient.invalidateQueries({ queryKey: caseQuestionsQuery.queryKey }),
-      queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),
-    ]);
-  };
   /** Runs one write, then refetches the case's questions before `done`. */
   const run = (written: Promise<CaseView | null>, done: () => void) => {
     setFailure(undefined);
     setPending(true);
+    const cacheAnswer = answerCacher(queryClient);
     written
       .then(async (updated) => {
-        await refetch(updated);
+        if (!cacheAnswer(caseQuery, { case: updated })) return;
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: caseQuestionsQuery.queryKey }),
+          queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),
+        ]);
         done();
       })
       .catch((error: unknown) => {

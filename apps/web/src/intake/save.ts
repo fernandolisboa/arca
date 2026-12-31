@@ -3,6 +3,7 @@ import type {
   CaseQuestions,
   CaseView,
 } from '@arca/api-contract/client';
+import { requireAccount, trackAccount } from '../account-generation.js';
 import {
   type IntakeChoices,
   type IntakeDraft,
@@ -37,7 +38,8 @@ export const freshProgress = (): IntakeProgress => ({ created: new Map(), done: 
 
 /**
  * Saves the kept draft through the existing case routes (spec 0008, R4): new people first, then
- * each person's answers, then the new relationships. Answers the case as last written.
+ * each person's answers, then the new relationships. Answers the case as last written. It stops
+ * once the page knows the account that started it left, so the rest is not written to another case.
  */
 export async function saveIntake(
   draft: IntakeDraft,
@@ -47,6 +49,7 @@ export async function saveIntake(
   calls: IntakeCalls,
   progress: IntakeProgress,
 ): Promise<CaseView | null> {
+  const stays = trackAccount();
   let current: CaseView | null = view;
   for (const { ref, displayName, caseMember } of newPeople(draft, choices)) {
     if (progress.created.has(ref)) continue;
@@ -54,6 +57,7 @@ export async function saveIntake(
       ...(current?.people.map(({ id }) => id) ?? []),
       ...progress.created.values(),
     ]);
+    requireAccount(stays);
     current = await calls.addPerson({ displayName, caseMember });
     const added = current?.people.find(({ id }) => !before.has(id));
     if (added === undefined) throw new Error('The new person is missing from the case');
@@ -65,6 +69,7 @@ export async function saveIntake(
     ...progress.writes.relationships.map((body) => () => calls.relate(body)),
   ];
   for (const write of writes.slice(progress.done)) {
+    requireAccount(stays);
     current = await write();
     progress.done += 1;
   }
