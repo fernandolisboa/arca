@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useId, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { answerCacher } from '../account-generation.js';
 import {
   api,
   caseEvaluationsQuery,
@@ -142,10 +143,11 @@ function Importing({ countries }: { readonly countries: readonly string[] }) {
     event.preventDefault();
     setFailure(undefined);
     setPending('saving');
+    const cacheAnswer = answerCacher(queryClient);
     try {
       const confirmation = confirmationOf(feudoFigures(summary), matched, choices);
       const updated = await writeCase(passkeys, routes.importFeudoSummary, confirmation);
-      queryClient.setQueryData(caseQuery.queryKey, { case: updated });
+      if (!cacheAnswer(caseQuery, { case: updated })) return;
       await Promise.all(
         [caseQuestionsQuery, casePlaybackQuery, caseEvaluationsQuery].map(({ queryKey }) =>
           queryClient.invalidateQueries({ queryKey }),

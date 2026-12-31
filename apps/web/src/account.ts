@@ -1,6 +1,7 @@
 import type { SessionResponse } from '@arca/api-contract/client';
 import type { QueryClient, QueryKey, QueryState } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import { endAccountGeneration } from './account-generation.js';
 import {
   departureChecklistsQuery,
   healthQuery,
@@ -8,8 +9,9 @@ import {
   onRefused,
   sessionQuery,
 } from './api.js';
+import { reportCaught } from './monitoring.js';
 import { isSignedOut } from './session-state.js';
-import { forgetDevice } from './vault-guard.js';
+import { forgetDevice, forgetVaultOf } from './vault-guard.js';
 import { lockVault } from './vault-session.js';
 
 /**
@@ -62,6 +64,7 @@ let changing = 0;
  * leads on from here.
  */
 async function resetAccount(queryClient: QueryClient): Promise<void> {
+  endAccountGeneration();
   otherTabs.postMessage(null);
   changing += 1;
   try {
@@ -89,6 +92,7 @@ export const leaveAccount = resetAccount;
  * that fails for lack of a connection cannot bring the account back.
  */
 function endAccount(queryClient: QueryClient): void {
+  endAccountGeneration();
   void forgetDevice();
   queryClient.removeQueries({ predicate: isAccountQuery });
   queryClient
@@ -99,11 +103,14 @@ function endAccount(queryClient: QueryClient): void {
 }
 
 /**
- * Another tab signed in to a different account. The page's vault closes, but what the device
- * keeps already belongs to the new account; the screens fetch their own data again.
+ * Another tab signed in to a different account. The page's vault closes. What the device keeps
+ * already belongs to the new account, except a stray identity of the last one, which is deleted;
+ * the screens fetch their own data again.
  */
-function switchAccount(queryClient: QueryClient): void {
+function switchAccount(queryClient: QueryClient, previous: string): void {
+  endAccountGeneration();
   lockVault();
+  forgetVaultOf(previous).catch(reportCaught);
   void queryClient.resetQueries({ predicate: isAccountQuery });
   startScreensOver();
 }
@@ -134,7 +141,7 @@ export function watchAccount(queryClient: QueryClient): () => void {
     } else if (status === 'success' && data.accountId !== shown) {
       const previous = shown;
       shown = data.accountId;
-      if (previous !== undefined) switchAccount(queryClient);
+      if (previous !== undefined) switchAccount(queryClient, previous);
     }
   });
   return () => {
