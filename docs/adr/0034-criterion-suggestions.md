@@ -22,6 +22,7 @@ On 2026-11-21 the owner found "Comparar destinos" hard to start: an empty "creat
 - The comparison screen offers a starting point with no model call at all, and the button adds variety at a cost of a fraction of a cent per press.
 - A model suggestion can still be a poor criterion. It is only a name the person may add and rate; nothing is scored from it until they give stars.
 - Where the comparison shows cards instead of the table (narrow and touch screens), the suggestions and the own-criterion field wait behind "Sugestões e critérios próprios", under the weights, to keep the page short (2026-12-29, [#639](https://github.com/fernandolisboa/arca/issues/639)).
+- Beside the table they wait behind the same fold once a country is ranked, and start open while none is, since then they are the next step (2026-12-31, [#661](https://github.com/fernandolisboa/arca/issues/661)).
 
 ## Alternatives considered
 

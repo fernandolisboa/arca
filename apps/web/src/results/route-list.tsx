@@ -3,7 +3,7 @@ import { Disclosure, StatusChip, cardClass } from '@arca/ui';
 import type { ReactNode } from 'react';
 import { FlagLead } from '../country-flag.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
-import { useKeptFolds } from '../use-kept-folds.js';
+import { useKeptFolds } from '../kept-folds.js';
 import {
   type RouteRow,
   type Selection,
@@ -18,9 +18,12 @@ import { statusTones } from './status-tone.js';
 
 interface RowsProps {
   readonly rows: readonly RouteRow[];
-  readonly searching: boolean;
+  /** What the list was filtered by; empty for no search. */
+  readonly search: string;
   /** The country a link from another screen opened. */
   readonly linkedCountry: string | undefined;
+  /** The route the person last opened, whose group stays open. */
+  readonly openedRouteId: string | undefined;
   readonly selection: Selection | undefined;
   /** `null` closes the open card on a phone. */
   readonly onSelect: (selection: Selection | null) => void;
@@ -59,36 +62,38 @@ const cardClasses: GroupClasses = {
 /** The routes under where each stands, each group a list named by that standing, which folds it. */
 function RouteGroups({
   rows,
-  searching,
+  search,
   linkedCountry,
+  openedRouteId,
   selection,
   words,
   classes,
   children,
-}: Pick<RowsProps, 'rows' | 'searching' | 'linkedCountry' | 'selection' | 'words'> & {
+}: Pick<
+  RowsProps,
+  'rows' | 'search' | 'linkedCountry' | 'openedRouteId' | 'selection' | 'words'
+> & {
   readonly classes: GroupClasses;
   readonly children: (row: RouteRow, chosen: boolean) => ReactNode;
 }) {
-  const [folds, setFold] = useKeptFolds('routes');
+  const folds = useKeptFolds(search);
   const anchorOf = anchors(rows);
   const groups = rowGroups(rows);
-  const linkedRouteId = rows.find(({ route }) => route.country === linkedCountry)?.routeId;
   const open = openStandings(groups, {
-    searching,
-    ...(linkedRouteId === undefined ? {} : { linkedRouteId }),
+    searching: search !== '',
+    linkedCountry,
+    openedRouteId,
   });
   return groups.map((group) => {
     const title = words.t('results.standing', { standing: group.standing, n: group.rows.length });
-    // A search, or a link, opens a group the person had folded before it.
-    const fold = [group.standing, searching ? 'search' : '', linkedCountry ?? ''].join(' ');
     return (
       <Disclosure
         key={group.standing}
         title={title}
         level={4}
-        open={folds[fold] ?? open.has(group.standing)}
+        open={folds.isOpen(group.standing, open.has(group.standing))}
         onOpenChange={(next) => {
-          setFold(fold, next);
+          folds.set(group.standing, next);
         }}
         region={false}
         className={classes.group}
@@ -116,8 +121,9 @@ function RouteGroups({
  */
 export function RouteList({
   rows,
-  searching,
+  search,
   linkedCountry,
+  openedRouteId,
   principals,
   selection,
   onSelect,
@@ -129,8 +135,9 @@ export function RouteList({
     <section aria-label={t('results.listLabel')} className={`${cardClass} flex flex-col`}>
       <RouteGroups
         rows={rows}
-        searching={searching}
+        search={search}
         linkedCountry={linkedCountry}
+        openedRouteId={openedRouteId}
         selection={selection}
         words={words}
         classes={listClasses}
@@ -159,7 +166,7 @@ export function RouteList({
               >
                 {principals.map((principalId) => {
                   const result = row.results.find((each) => each.principalId === principalId);
-                  // Holds the member's place, so every row reads in the same columns.
+                  // Holds the member's place, so the rows of a kind read in the same columns.
                   if (result === undefined) return <span key={principalId} />;
                   const pressed = chosen && selection?.principalId === principalId;
                   const total = totalShort(result, words);
@@ -222,8 +229,9 @@ function RouteStatusChip({
  */
 export function RouteCards({
   rows,
-  searching,
+  search,
   linkedCountry,
+  openedRouteId,
   selection,
   onSelect,
   name,
@@ -235,8 +243,9 @@ export function RouteCards({
     <section aria-label={t('results.listLabel')} className="flex flex-col gap-3">
       <RouteGroups
         rows={rows}
-        searching={searching}
+        search={search}
         linkedCountry={linkedCountry}
+        openedRouteId={openedRouteId}
         selection={selection}
         words={words}
         classes={cardClasses}

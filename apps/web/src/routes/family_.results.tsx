@@ -118,7 +118,13 @@ function Evaluated({
   const principals = [...new Set(evaluations.results.map(({ principalId }) => principalId))];
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<Selection | null>();
-  const searching = search.trim() !== '';
+  // Outlives a closed card, so its group does not fold under the person's finger.
+  const [openedRouteId, setOpenedRouteId] = useState<string>();
+  const choose = (selection: Selection | null) => {
+    setChosen(selection);
+    if (selection !== null) setOpenedRouteId(selection.routeId);
+  };
+  const query = search.trim();
   const shown = rows.filter((row) => rowMatches(row, search, words.country));
   const { hash } = useLocation();
   const linked = anchorCountry(hash);
@@ -149,21 +155,23 @@ function Evaluated({
     ) : wide ? (
       <RouteList
         rows={shown}
-        searching={searching}
+        search={query}
         linkedCountry={linked}
+        openedRouteId={openedRouteId}
         principals={principals}
         selection={selection}
-        onSelect={setChosen}
+        onSelect={choose}
         name={name}
         words={words}
       />
     ) : (
       <RouteCards
         rows={shown}
-        searching={searching}
+        search={query}
         linkedCountry={linked}
+        openedRouteId={openedRouteId}
         selection={selection}
-        onSelect={setChosen}
+        onSelect={choose}
         name={name}
         words={words}
         detail={detail}

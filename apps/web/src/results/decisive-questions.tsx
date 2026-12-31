@@ -2,6 +2,7 @@ import { type CaseEvaluations, unionQuestionsFromAge } from '@arca/api-contract/
 import { Disclosure, cardClass } from '@arca/ui';
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
+import { useKeptFolds } from '../kept-folds.js';
 import { textLinkClass } from '../forms/text-link.js';
 import type { KnowledgeWords } from '../knowledge/words.js';
 import { type DecisiveQuestion, type PersonQuestions, questionGroups } from './questions.js';
@@ -14,6 +15,9 @@ interface NamedProps {
 const questionSearch = ({ personId, question }: DecisiveQuestion) =>
   ({ person: personId, question, from: 'routes' }) as const;
 
+/** The fold with the questions past the first ones. */
+const questionsFold = 'questions';
+
 /** The few questions that change most results, with the rest folded, so the routes stay in view. */
 export function DecisiveQuestions({
   evaluations: { questions, laterQuestions },
@@ -24,6 +28,7 @@ export function DecisiveQuestions({
 }) {
   const { t } = words;
   const titleId = useId();
+  const folds = useKeptFolds();
   const { top, rest, restCount } = questionGroups(questions);
   const answerable = laterQuestions.find(({ kept }) => kept);
   return (
@@ -44,7 +49,10 @@ export function DecisiveQuestions({
         <Disclosure
           title={t('results.moreQuestions', { count: restCount })}
           level={5}
-          defaultOpen={false}
+          open={folds.isOpen(questionsFold, false)}
+          onOpenChange={(open) => {
+            folds.set(questionsFold, open);
+          }}
           region={false}
           className="border-t border-line pt-1"
         >
@@ -69,21 +77,39 @@ export function DecisiveQuestions({
   );
 }
 
+/** Across a wide page: the people side by side, or the questions of a lone one. */
+const wideColumns = 'lg:grid lg:grid-cols-2 lg:gap-x-10';
+
 function QuestionsByPerson({
   people,
   name,
   words,
 }: NamedProps & { readonly people: readonly PersonQuestions[] }) {
   return (
-    <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:gap-x-10">
+    <div className={`flex flex-col gap-3 ${people.length > 1 ? wideColumns : ''}`}>
       {people.map((person) => (
-        <QuestionsOf key={person.personId} person={person} name={name} words={words} />
+        <QuestionsOf
+          key={person.personId}
+          person={person}
+          alone={people.length === 1}
+          name={name}
+          words={words}
+        />
       ))}
     </div>
   );
 }
 
-function QuestionsOf({ person, name, words }: NamedProps & { readonly person: PersonQuestions }) {
+function QuestionsOf({
+  person,
+  alone,
+  name,
+  words,
+}: NamedProps & {
+  readonly person: PersonQuestions;
+  /** The only person with questions, whose list then takes both columns. */
+  readonly alone: boolean;
+}) {
   const { t } = words;
   const nameId = useId();
   const personName = name(person.personId);
@@ -92,7 +118,10 @@ function QuestionsOf({ person, name, words }: NamedProps & { readonly person: Pe
       <p id={nameId} className="text-small font-medium break-words text-muted">
         {person.kept ? personName : t('results.askKeeperOf', { name: personName })}
       </p>
-      <ul aria-labelledby={nameId} className="flex flex-col divide-y divide-line">
+      <ul
+        aria-labelledby={nameId}
+        className={`flex flex-col divide-y divide-line ${alone ? `${wideColumns} lg:divide-y-0` : ''}`}
+      >
         {person.questions.map((question) => {
           const asked = t(`questions.asked.${question.question}`, { name: personName });
           return (

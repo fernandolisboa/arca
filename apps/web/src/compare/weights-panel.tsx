@@ -6,7 +6,7 @@ import {
 import { Button, Disclosure, ScaleChoice, cardClass, buttonClass } from '@arca/ui';
 import { useId, useState, type ReactNode, type SubmitEvent } from 'react';
 import { TextField } from '../forms/text-field.js';
-import { useKeptFolds } from '../use-kept-folds.js';
+import { useKeptFolds } from '../kept-folds.js';
 import type { Edit, Preferences } from './edits.js';
 import { SuggestionsPanel } from './suggestions-panel.js';
 import { measured, type CompareWords, type Criterion } from './words.js';
@@ -68,27 +68,55 @@ export function WeightsPanel({
       </div>
       {group(t('compare.measuredTitle'), t('compare.measuredLead'), objective)}
       {group(t('compare.personalTitle'), t('compare.personalLead'), personal)}
-      {/* Secondary to the weights, and long: folded so the cards' page stays short. */}
-      <details className="border-t border-line pt-3">
-        <summary className={`${buttonClass('quiet')} cursor-pointer`}>
-          {t('compare.suggestionsAndOwn')}
-        </summary>
-        <div className="mt-4 flex flex-col gap-6">
-          <SuggestionsPanel
-            criteria={criteria}
-            preferences={preferences}
-            change={change}
-            words={words}
-          />
-          <AddCriterion
-            count={preferences.ownCriteria.length}
-            separated
-            change={change}
-            words={words}
-          />
-        </div>
-      </details>
+      <SuggestionsAndOwn
+        folded
+        criteria={criteria}
+        preferences={preferences}
+        change={change}
+        words={words}
+      />
     </section>
+  );
+}
+
+/** Secondary to the weights, and long: a fold keeps the page short. */
+function SuggestionsAndOwn({
+  folded,
+  criteria,
+  preferences,
+  change,
+  words,
+}: {
+  readonly folded: boolean;
+  readonly criteria: DestinationComparison['criteria'];
+  readonly preferences: Preferences;
+  readonly change: Change;
+  readonly words: CompareWords;
+}) {
+  const folds = useKeptFolds();
+  return (
+    <Disclosure
+      title={words.t('compare.suggestionsAndOwn')}
+      level={4}
+      open={folds.isOpen(moreFold, !folded)}
+      onOpenChange={(open) => {
+        folds.set(moreFold, open);
+      }}
+      region={false}
+      className="border-t border-line pt-1"
+    >
+      <div className="flex flex-col gap-4 pt-2">
+        <SuggestionsPanel
+          criteria={criteria}
+          preferences={preferences}
+          change={change}
+          words={words}
+        />
+        <div className="max-w-md">
+          <AddCriterion count={preferences.ownCriteria.length} change={change} words={words} />
+        </div>
+      </div>
+    </Disclosure>
   );
 }
 
@@ -143,7 +171,6 @@ export function OwnCriteriaPanel({
 }) {
   const { t } = words;
   const titleId = useId();
-  const [folds, setFold] = useKeptFolds('own-criteria');
   const own = criteria.filter((criterion) => criterion.kind === 'own');
   return (
     <section aria-labelledby={titleId} className={`${cardClass} flex flex-col gap-4 p-4 sm:p-5`}>
@@ -164,33 +191,13 @@ export function OwnCriteriaPanel({
           ))}
         </ul>
       )}
-      <Disclosure
-        title={t('compare.suggestionsAndOwn')}
-        level={4}
-        open={folds[moreFold] ?? !folded}
-        onOpenChange={(open) => {
-          setFold(moreFold, open);
-        }}
-        region={false}
-        className="border-t border-line pt-1"
-      >
-        <div className="flex flex-col gap-4 pt-2">
-          <SuggestionsPanel
-            criteria={criteria}
-            preferences={preferences}
-            change={change}
-            words={words}
-          />
-          <div className="max-w-md">
-            <AddCriterion
-              count={preferences.ownCriteria.length}
-              separated
-              change={change}
-              words={words}
-            />
-          </div>
-        </div>
-      </Disclosure>
+      <SuggestionsAndOwn
+        folded={folded}
+        criteria={criteria}
+        preferences={preferences}
+        change={change}
+        words={words}
+      />
     </section>
   );
 }
@@ -285,13 +292,10 @@ function OwnCriterion({
 
 function AddCriterion({
   count,
-  separated,
   change,
   words,
 }: {
   readonly count: number;
-  /** A line above it, when something comes before it in the panel. */
-  readonly separated: boolean;
   readonly change: Change;
   readonly words: CompareWords;
 }) {
@@ -300,10 +304,7 @@ function AddCriterion({
   // Remounting the form empties it after each criterion is added.
   const [round, setRound] = useState(0);
   return (
-    <section
-      aria-labelledby={titleId}
-      className={`flex flex-col gap-2 ${separated ? 'border-t border-line pt-5' : ''}`}
-    >
+    <section aria-labelledby={titleId} className="flex flex-col gap-2 border-t border-line pt-5">
       <h4 id={titleId} className="font-medium">
         {t('compare.addTitle')}
       </h4>

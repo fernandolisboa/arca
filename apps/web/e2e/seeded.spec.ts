@@ -95,10 +95,14 @@ test('the seed admin activates a version, reads and closes its reports, then rej
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     // No tab sits past the right edge, where a phone would cut it.
-    for (const tab of await page.getByRole('tab').all()) {
-      const box = await tab.boundingBox();
-      expect((box?.x ?? 0) + (box?.width ?? width)).toBeLessThanOrEqual(width);
-    }
+    // Read at once: resizing swaps the lists, and a tab that goes away cannot be measured alone.
+    await expect
+      .poll(() =>
+        page
+          .getByRole('tab')
+          .evaluateAll((all) => Math.max(...all.map((tab) => tab.getBoundingClientRect().right))),
+      )
+      .toBeLessThanOrEqual(width);
     await expectNoAxeViolations(page);
   }
   const proposed = page.getByRole('region', { name: 'Propostas', exact: true });

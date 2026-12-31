@@ -143,7 +143,7 @@ describe('selectedRoute', () => {
   });
 });
 
-describe('the statuses of a route (#661)', () => {
+describe('the statuses of a route', () => {
   const eb5 = route('EB-5', 'US');
   const mixed = [
     result('us-eb5', 'a', eb5, 'eligible'),
@@ -166,7 +166,7 @@ describe('the statuses of a route (#661)', () => {
   });
 });
 
-describe('openStandings (#661)', () => {
+describe('openStandings', () => {
   const groups = rowGroups(
     resultRows(
       [
@@ -179,19 +179,32 @@ describe('openStandings (#661)', () => {
     ).rows,
   );
 
+  const untouched = { searching: false, linkedCountry: undefined, openedRouteId: undefined };
+
   it('opens the first group only, whichever it is', () => {
-    expect([...openStandings(groups, { searching: false })]).toEqual(['fits']);
-    expect([...openStandings(groups.slice(1), { searching: false })]).toEqual(['open']);
+    expect([...openStandings(groups, untouched)]).toEqual(['fits']);
+    expect([...openStandings(groups.slice(1), untouched)]).toEqual(['open']);
   });
 
   it('opens the group a link points into too', () => {
-    expect([...openStandings(groups, { searching: false, linkedRouteId: 'ar-mercosur' })]).toEqual([
+    expect([...openStandings(groups, { ...untouched, linkedCountry: 'AR' })]).toEqual([
       'fits',
       'out',
     ]);
   });
 
+  it('keeps open the group of the route the person opened', () => {
+    expect([...openStandings(groups, { ...untouched, openedRouteId: 'pt-d7' })]).toEqual([
+      'fits',
+      'open',
+    ]);
+  });
+
   it('opens every group during a search', () => {
-    expect([...openStandings(groups, { searching: true })]).toEqual(['fits', 'open', 'out']);
+    expect([...openStandings(groups, { ...untouched, searching: true })]).toEqual([
+      'fits',
+      'open',
+      'out',
+    ]);
   });
 });

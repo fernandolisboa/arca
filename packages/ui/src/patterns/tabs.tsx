@@ -95,7 +95,7 @@ export function Tabs<V extends string>({
       data-hidden-end={hidden.end ? '' : undefined}
       aria-label={label}
       onKeyDown={move}
-      className={`flex gap-1.5 overflow-x-auto [scrollbar-width:none] md:gap-6 md:border-b md:border-line ${edgeFades} ${wrap ? 'max-md:flex-wrap' : ''} ${className}`}
+      className={`flex gap-1.5 [scrollbar-width:none] md:gap-6 md:border-b md:border-line ${wrap ? 'max-md:flex-wrap md:overflow-x-auto' : `overflow-x-auto ${edgeFades}`} ${className}`}
     >
       {tabs.map((tab) => {
         const selected = tab.value === value;

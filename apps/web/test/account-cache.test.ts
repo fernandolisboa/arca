@@ -10,6 +10,7 @@ import {
   inviteKey,
   sessionQuery,
 } from '../src/api.js';
+import { keptFolds } from '../src/kept-folds.js';
 import { sessionState } from '../src/session-state.js';
 
 const { forgetKey, unsubscribe, respond } = vi.hoisted(() => {
@@ -237,5 +238,17 @@ describe('what the page holds of an account', () => {
     const asked = respond.mock.calls.filter(([url]) => url.endsWith(routes.session.path));
     expect(asked).toHaveLength(1);
     stop();
+  });
+});
+
+describe('the folds a visit kept', () => {
+  it.each([
+    ['signing in', enterAccount],
+    ['signing out', leaveAccount],
+  ])('are forgotten on %s', async (_, change) => {
+    respond.mockImplementation(() => Promise.resolve(Response.json(session('bruno'))));
+    keptFolds.set('visit', 'open', true);
+    await change(new QueryClient());
+    expect(keptFolds.of('visit')).toEqual({});
   });
 });

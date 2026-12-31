@@ -8,6 +8,7 @@ import {
   onRefused,
   sessionQuery,
 } from './api.js';
+import { keptFolds } from './kept-folds.js';
 import { isSignedOut } from './session-state.js';
 import { forgetDevice } from './vault-guard.js';
 import { lockVault } from './vault-session.js';
@@ -37,6 +38,7 @@ const screenListeners = new Set<() => void>();
 
 /** Screens keep typed text and one-time codes in their own state, so they start over. */
 function startScreensOver() {
+  keptFolds.forget();
   screens += 1;
   for (const listener of screenListeners) listener();
 }
@@ -69,6 +71,7 @@ async function resetAccount(queryClient: QueryClient): Promise<void> {
   } finally {
     changing -= 1;
   }
+  keptFolds.forget();
   // Only the session is fetched again; the rest goes, so a screen still open fetches its own
   // list after the session answers, never with the old one's cookie gone.
   queryClient.removeQueries({ predicate: isAccountQuery });

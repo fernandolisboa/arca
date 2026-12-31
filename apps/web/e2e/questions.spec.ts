@@ -508,7 +508,7 @@ test('keeps everyone’s status in view on Rotas with four people in the plan (#
   }
 });
 
-test('folds the routes past the first group on Rotas, and a link opens the one it is about (#661)', async ({
+test('folds the routes past the first group on Rotas, and a link opens the one it is about', async ({
   page,
 }) => {
   const problems = watchProblems(page);
@@ -527,6 +527,11 @@ test('folds the routes past the first group on Rotas, and a link opens the one i
   const search = page.getByRole('searchbox', { name: 'Buscar país ou rota' });
   await search.fill('japão');
   await expect(japan.first()).toBeVisible();
+  // A group closed in one search does not hide what the next one finds.
+  await open.click();
+  await expect(japan).toHaveCount(0);
+  await search.fill('japã');
+  await expect(japan.first()).toBeVisible();
   await search.fill('');
   await expect(japan).toHaveCount(0);
 
@@ -543,5 +548,20 @@ test('folds the routes past the first group on Rotas, and a link opens the one i
   await country.getByRole('link', { name: 'Ver as rotas' }).click();
   await expect(open).toHaveAttribute('aria-expanded', 'true');
   await expect(japan.first()).toBeInViewport();
+
+  // Closed, then reached by the same link: it opens again.
+  await open.click();
+  await expect(open).toHaveAttribute('aria-expanded', 'false');
+  await page.goBack();
+  await country.getByRole('link', { name: 'Ver as rotas' }).click();
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
+  await expect(japan.first()).toBeInViewport();
+
+  // Clearing a search keeps the route opened in it.
+  await page.goto(`${databaseServer.origin}/family/results`);
+  await search.fill('japão');
+  await japan.first().getByRole('button').first().click();
+  await search.fill('');
+  await expect(japan.first()).toBeVisible();
   expect(problems).toEqual([]);
 });
