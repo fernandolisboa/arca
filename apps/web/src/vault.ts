@@ -16,7 +16,7 @@ import {
   sealRecoveryEnvelope,
   type VaultIdentity,
 } from '@arca/vault';
-import { accountStays } from './account-generation.js';
+import { trackAccount } from './account-generation.js';
 import { api } from './api.js';
 import { base64url, fromBase64url } from './base64url.js';
 import { reportCaught } from './monitoring.js';
@@ -170,7 +170,7 @@ export async function setUpVault(
   accountId: string,
   screen: SecretScreen,
 ): Promise<string> {
-  const stays = accountStays();
+  const stays = trackAccount();
   const credentialId = await openVaultWindow(device.passkeys);
   const identity = await generateVaultIdentity();
   const secret = generateRecoverySecret();
@@ -214,7 +214,7 @@ export async function unlockVault(
   device: VaultDevice,
   accountId: string,
 ): Promise<SecretNeeded | undefined> {
-  const stays = accountStays();
+  const stays = trackAccount();
   const credentialId = await openVaultWindow(device.passkeys);
   const kept: VaultEnvelopesResponse = await reach(api.call(routes.vaultEnvelopes));
   const current = kept.recipients.find((candidate) => candidate.current);
@@ -371,7 +371,7 @@ export async function openRetained(
   device: VaultDevice,
   vault: UnlockedVault,
 ): Promise<SecretNeeded | undefined> {
-  const stays = accountStays();
+  const stays = trackAccount();
   const credentialId = await openVaultWindow(device.passkeys);
   const kept: VaultEnvelopesResponse = await reach(api.call(routes.vaultEnvelopes));
   const rotated = kept.recipients.filter(({ current }) => !current);
@@ -430,7 +430,7 @@ export async function rotateVault(
   vault: UnlockedVault,
   screen: SecretScreen,
 ): Promise<string> {
-  const stays = accountStays();
+  const stays = trackAccount();
   const view = await checkedView(vault);
   const { current, sealed } = await sealedIdentities(vault, await keptEnvelopes(device));
   const identity = await generateVaultIdentity();

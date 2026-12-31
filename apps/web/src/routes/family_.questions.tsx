@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type RefObject, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { answerKeeper } from '../account-generation.js';
+import { answerCacher } from '../account-generation.js';
 import { casePlaybackQuery, caseQuery, caseQuestionsQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { SelectField } from '../forms/select-field.js';
@@ -455,10 +455,10 @@ function StepForm({
   const run = (written: Promise<CaseView | null>, done: () => void) => {
     setFailure(undefined);
     setPending(true);
-    const keep = answerKeeper(queryClient);
+    const cacheAnswer = answerCacher(queryClient);
     written
       .then(async (updated) => {
-        if (!keep(caseQuery, { case: updated })) return;
+        if (!cacheAnswer(caseQuery, { case: updated })) return;
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: caseQuestionsQuery.queryKey }),
           queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),

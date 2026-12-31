@@ -1,6 +1,6 @@
 import type { SessionResponse, VaultEnvelopesResponse } from '@arca/api-contract/client';
 import { ApiError, routes } from '@arca/api-contract/client';
-import { EnvelopeNotSealedError } from '@arca/platform';
+import { EnvelopeNotSealedError, type KeyStorage } from '@arca/platform';
 import {
   generateRecoverySecret,
   generateVaultIdentity,
@@ -10,7 +10,7 @@ import {
 } from '@arca/vault';
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { answerKeeper } from '../src/account-generation.js';
+import { answerCacher } from '../src/account-generation.js';
 import { enterAccount, leaveAccount, watchAccount } from '../src/account.js';
 import { caseQuery, sessionQuery } from '../src/api.js';
 import { base64url } from '../src/base64url.js';
@@ -27,6 +27,7 @@ const { slot, keyStorage, respond, derivation } = vi.hoisted(() => {
   const respond = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
   // The API client keeps the fetch it finds when it loads.
   vi.stubGlobal('fetch', respond);
+  vi.stubGlobal('location', { hostname: 'example.test' });
   const slot: { secret: Uint8Array | undefined } = { secret: undefined };
   return {
     respond,
@@ -38,7 +39,7 @@ const { slot, keyStorage, respond, derivation } = vi.hoisted(() => {
         slot.secret = secret;
         return Promise.resolve('stored' as const);
       }),
-      load: vi.fn(() => Promise.resolve({ status: 'not stored' as const })),
+      load: vi.fn<KeyStorage['load']>(() => Promise.resolve({ status: 'not stored' })),
       forget: vi.fn(() => {
         slot.secret = undefined;
         return Promise.resolve();
@@ -108,19 +109,20 @@ beforeEach(async () => {
   onTestFinished(watchAccount(queryClient));
   onTestFinished(lockVault);
   await readSession(() => Promise.resolve(session(ana)));
+  keyStorage.forget.mockClear();
 });
 
 describe.each(changes)('a save that answers after %s', (_, change) => {
   it('leaves the cache as it was', async () => {
-    const keep = answerKeeper(queryClient);
+    const cacheAnswer = answerCacher(queryClient);
     await change();
-    expect(keep(caseQuery, { case: null })).toBe(false);
+    expect(cacheAnswer(caseQuery, { case: null })).toBe(false);
     expect(queryClient.getQueryData(caseQuery.queryKey)).toBeUndefined();
   });
 });
 
 it('a save that answers while its account stays reaches the cache', () => {
-  expect(answerKeeper(queryClient)(caseQuery, { case: null })).toBe(true);
+  expect(answerCacher(queryClient)(caseQuery, { case: null })).toBe(true);
   expect(queryClient.getQueryData(caseQuery.queryKey)).toEqual({ case: null });
 });
 
@@ -215,7 +217,7 @@ describe.each(steps)('a vault %s', (_, start) => {
     derived();
     await finishing;
     expect(unlockedVault()).toBeUndefined();
-    expect(slot.secret).toBeUndefined();
+    expect(keyStorage.store).not.toHaveBeenCalled();
   });
 });
 
@@ -225,7 +227,7 @@ it('an unlock with the identity kept on the device holds nothing after a sign-ou
   keyStorage.load.mockReturnValueOnce(
     new Promise((resolve) => {
       load = () => {
-        resolve({ status: 'stored', secret: vault.identity } as never);
+        resolve({ status: 'stored', secret: vault.identity });
       };
     }),
   );
@@ -261,4 +263,67 @@ it('an identity the device was still storing at the sign-out is deleted once sto
   await opening;
   expect(slot.secret).toBeUndefined();
   expect(unlockedVault()).toBeUndefined();
+});
+
+it('an identity stored while the sign-out is still deleting is deleted again', async () => {
+  await keptVault();
+  const needed = await unlockVault(device, ana);
+  let forgotten: () => void = () => undefined;
+  let store: () => void = () => undefined;
+  keyStorage.store.mockImplementationOnce(
+    (_context, identity) =>
+      new Promise((resolve) => {
+        store = () => {
+          slot.secret = identity;
+          resolve('stored');
+        };
+      }),
+  );
+  const opening = needed?.openWithSecret(secret);
+  await vi.waitFor(() => {
+    expect(keyStorage.store).toHaveBeenCalled();
+  });
+  keyStorage.forget.mockReturnValueOnce(
+    new Promise((resolve) => {
+      forgotten = resolve;
+    }),
+  );
+  const leaving = leaveAccount(queryClient);
+  store();
+  await opening;
+  forgotten();
+  await leaving;
+  expect(slot.secret).toBeUndefined();
+});
+
+it.each([
+  ['of the account that left is deleted', 'stored', 1],
+  ['of the new account stays', 'not stored', 0],
+] as const)('on a switch from another tab, an identity %s', async (_, status, deletions) => {
+  keyStorage.load.mockResolvedValueOnce(
+    status === 'stored' ? { status, secret: new Uint8Array() } : { status },
+  );
+  await readSession(() => Promise.resolve(session(bruno)));
+  await vi.waitFor(() => {
+    expect(keyStorage.load).toHaveBeenCalledWith({
+      accountId: ana,
+      relyingPartyId: 'example.test',
+    });
+  });
+  await Promise.resolve();
+  expect(keyStorage.forget).toHaveBeenCalledTimes(deletions);
+});
+
+it('every screen caches a write through the check, so none can skip it', () => {
+  const sources = import.meta.glob<string>('../src/**/*.{ts,tsx}', {
+    eager: true,
+    query: '?raw',
+    import: 'default',
+  });
+  const direct = Object.keys(sources).filter((path) => sources[path]?.includes('.setQueryData('));
+  // The comparison's saver checks the account itself.
+  expect(direct.sort()).toEqual([
+    '../src/account-generation.ts',
+    '../src/compare/use-comparison.ts',
+  ]);
 });

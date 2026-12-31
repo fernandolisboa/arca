@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { answerKeeper } from '../account-generation.js';
+import { answerCacher } from '../account-generation.js';
 import { api, casePlaybackQuery, caseQuery, caseQuestionsQuery, familyBriefQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { CheckRow } from '../forms/check-row.js';
@@ -193,9 +193,9 @@ function Drafting({
   ) => {
     setOutcome(undefined);
     setBusy(kind);
-    const keep = answerKeeper(queryClient);
+    const cacheAnswer = answerCacher(queryClient);
     void work((next) => {
-      keep(familyBriefQuery, next);
+      cacheAnswer(familyBriefQuery, next);
       setSaved(next.brief);
     }).finally(() => {
       setBusy(undefined);
@@ -453,7 +453,7 @@ function Review({
         setLocked(true);
         setFailure(undefined);
         setPending(true);
-        const keep = answerKeeper(queryClient);
+        const cacheAnswer = answerCacher(queryClient);
         saveIntake(
           draft,
           choices,
@@ -467,7 +467,7 @@ function Review({
           progressRef.current,
         )
           .then(async (updated) => {
-            if (!keep(caseQuery, { case: updated })) return;
+            if (!cacheAnswer(caseQuery, { case: updated })) return;
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: caseQuestionsQuery.queryKey }),
               queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),

@@ -31,7 +31,7 @@ import {
   type SubmitEvent,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { answerKeeper } from '../account-generation.js';
+import { answerCacher } from '../account-generation.js';
 import { adminFailure, grantAdmin, removeAdmin, type AdminFailure } from '../admins.js';
 import { caseAdminsQuery, caseQuery, invitesQuery } from '../api.js';
 import { caseFailure, handOverPerson, leaveCase, writeCase, type CaseFailure } from '../case.js';
@@ -131,10 +131,10 @@ function useCaseWrite() {
   const run = (write: () => Promise<CaseView | null>, then?: (view: CaseView | null) => void) => {
     setFailure(undefined);
     setPending(true);
-    const keep = answerKeeper(queryClient);
+    const cacheAnswer = answerCacher(queryClient);
     write()
       .then((updated) => {
-        if (keep(caseQuery, { case: updated })) then?.(updated);
+        if (cacheAnswer(caseQuery, { case: updated })) then?.(updated);
       })
       .catch((error: unknown) => {
         setFailure(caseFailure(error));

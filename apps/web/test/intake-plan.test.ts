@@ -11,6 +11,7 @@ import {
   newPeople,
   personItems,
 } from '../src/intake/plan.js';
+import { AccountLeft, endAccountGeneration } from '../src/account-generation.js';
 import { type IntakeCalls, freshProgress, saveIntake } from '../src/intake/save.js';
 
 // The intake screen's save plan (spec 0008, R4). Synthetic people only.
@@ -286,6 +287,22 @@ describe('saving the intake (spec 0008, R4)', () => {
     const { fake, made } = calls();
     await saveIntake(draft, choices, view, empty, fake, freshProgress());
     expect(made).toEqual(['add Davi', 'answer id-Davi', `relate ${me} id-Davi`]);
+  });
+
+  it('sends nothing more once the account left', async () => {
+    const { fake, made } = calls();
+    const leaving: IntakeCalls = {
+      ...fake,
+      addPerson: async (body) => {
+        const added = await fake.addPerson(body);
+        endAccountGeneration();
+        return added;
+      },
+    };
+    await expect(saveIntake(draft, choices, view, empty, leaving, freshProgress())).rejects.toThrow(
+      AccountLeft,
+    );
+    expect(made).toEqual(['add Davi']);
   });
 
   it('resumes the writes it planned, even when the case read again has changed', async () => {

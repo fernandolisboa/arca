@@ -9,7 +9,7 @@ import { Button, EmptyState, StatusChip, cardClass, buttonClass } from '@arca/ui
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
-import { answerKeeper } from '../account-generation.js';
+import { answerCacher } from '../account-generation.js';
 import { api, caseEvaluationsQuery, caseQuery, familyPlanQuery } from '../api.js';
 import { hasChecklist } from '../checklist/picks.js';
 import { FlagLead } from '../country-flag.js';
@@ -166,11 +166,11 @@ function PlanBoard({
       : { kind: 'none' },
   );
   const saved = useMutation({
-    onMutate: () => answerKeeper(queryClient),
+    onMutate: () => answerCacher(queryClient),
     mutationFn: (next: readonly WrittenMove[]) =>
       reach(api.call(routes.writeFamilyPlan, { revision: plan.revision, moves: [...next] })),
-    onSuccess: (answer, _next, keep) => {
-      keep(familyPlanQuery, answer);
+    onSuccess: (answer, _next, cacheAnswer) => {
+      cacheAnswer(familyPlanQuery, answer);
       setPanel({ kind: 'none' });
     },
     onError: (error) => {

@@ -9,8 +9,9 @@ import {
   onRefused,
   sessionQuery,
 } from './api.js';
+import { reportCaught } from './monitoring.js';
 import { isSignedOut } from './session-state.js';
-import { forgetDevice } from './vault-guard.js';
+import { forgetDevice, forgetVaultOf } from './vault-guard.js';
 import { lockVault } from './vault-session.js';
 
 /**
@@ -103,11 +104,12 @@ function endAccount(queryClient: QueryClient): void {
 
 /**
  * Another tab signed in to a different account. The page's vault closes, but what the device
- * keeps already belongs to the new account; the screens fetch their own data again.
+ * keeps already belongs to the new account, save an identity of the last one; the screens fetch their own data again.
  */
-function switchAccount(queryClient: QueryClient): void {
+function switchAccount(queryClient: QueryClient, previous: string): void {
   endAccountGeneration();
   lockVault();
+  forgetVaultOf(previous).catch(reportCaught);
   void queryClient.resetQueries({ predicate: isAccountQuery });
   startScreensOver();
 }
@@ -138,7 +140,7 @@ export function watchAccount(queryClient: QueryClient): () => void {
     } else if (status === 'success' && data.accountId !== shown) {
       const previous = shown;
       shown = data.accountId;
-      if (previous !== undefined) switchAccount(queryClient);
+      if (previous !== undefined) switchAccount(queryClient, previous);
     }
   });
   return () => {

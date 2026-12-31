@@ -14,6 +14,15 @@ export async function forgetVault(): Promise<void> {
 }
 
 /**
+ * Deletes the identity wrapped on this device if it is still this account's: one stored after the
+ * account left, while the page was too busy to hear about it. The next account's own stays.
+ */
+export async function forgetVaultOf(accountId: string): Promise<void> {
+  const context = { accountId, relyingPartyId: location.hostname };
+  if ((await keyStorage?.load(context))?.status === 'stored') await keyStorage?.forget();
+}
+
+/**
  * What this device keeps of the account outside the page: the vault's identity and the push
  * subscription. Never rejects: the vault is locked first, and a store that refuses to delete,
  * or never answers, is reported and does not hold a sign-out back.
