@@ -261,10 +261,11 @@ test.describe('with a browser in English', () => {
     const child = people.getByRole('button', { name: /^Criança/ });
     if ((page.viewportSize()?.width ?? 0) < 640) {
       // Narrower than any phone in use, so three people are enough to overflow the row.
-      await page.setViewportSize({ width: 280, height: 844 });
+      const phone = page.viewportSize() ?? { width: 390, height: 844 };
+      await page.setViewportSize({ ...phone, width: 280 });
       await expect(people.locator('[data-more-edge="end"]')).toBeVisible();
       expect(await sliverPastEdges(people)).toBe(0);
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize(phone);
     }
     const total = async () => Number(/\/(\d+)/.exec((await child.textContent()) ?? '')?.[1]);
     await child.click();

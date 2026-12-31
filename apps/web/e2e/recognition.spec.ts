@@ -2,7 +2,7 @@ import type { RecognitionTracks } from '@arca/api-contract/client';
 import { expect, test } from '@playwright/test';
 import { expectAccessible } from './accessible.js';
 import { signedIn } from './case-accounts.js';
-import { horizontalOverflow } from './layouts.js';
+import { horizontalOverflow, sliverPastEdges } from './layouts.js';
 import { resetRateLimits } from './postgres/accounts.js';
 import { watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
@@ -21,6 +21,11 @@ test("Revalidação's section index works by keyboard and keeps every source", a
   const index = page.getByRole('navigation', { name: 'Caminhos por país' });
   const links = index.getByRole('link');
   await expect(links.first()).toHaveAttribute('aria-current', 'location');
+  // A phone's row says there is more past its edge, and shows nothing beyond the arrow.
+  if ((page.viewportSize()?.width ?? 0) < 1024) {
+    await expect(index.locator('[data-more-edge="end"]')).toBeVisible();
+    expect(await sliverPastEdges(index)).toBe(0);
+  }
   const destinations = page.locator('section[id^="recognition-"]');
   await expect(destinations).toHaveCount(await links.count());
 
