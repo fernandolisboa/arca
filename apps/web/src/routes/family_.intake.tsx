@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useId, useRef, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { answerCacher } from '../account-generation.js';
 import { api, casePlaybackQuery, caseQuery, caseQuestionsQuery, familyBriefQuery } from '../api.js';
 import { caseFailure, writeCase, type CaseFailure } from '../case.js';
 import { CheckRow } from '../forms/check-row.js';
@@ -186,19 +187,22 @@ function Drafting({
       />
     );
   }
-  const keepBrief = (next: FamilyBrief) => {
-    queryClient.setQueryData(familyBriefQuery.queryKey, next);
-    setSaved(next.brief);
-  };
-  const run = (kind: Exclude<Busy, undefined>, work: () => Promise<void>) => {
+  const run = (
+    kind: Exclude<Busy, undefined>,
+    work: (keepBrief: (next: FamilyBrief) => void) => Promise<void>,
+  ) => {
     setOutcome(undefined);
     setBusy(kind);
-    void work().finally(() => {
+    const cacheAnswer = answerCacher(queryClient);
+    void work((next) => {
+      cacheAnswer(familyBriefQuery, next);
+      setSaved(next.brief);
+    }).finally(() => {
       setBusy(undefined);
     });
   };
   const save = () => {
-    run('save', () =>
+    run('save', (keepBrief) =>
       reach(api.call(routes.writeFamilyBrief, { text }))
         .then((next) => {
           keepBrief(next);
@@ -211,7 +215,7 @@ function Drafting({
     );
   };
   const remove = () => {
-    run('delete', () =>
+    run('delete', (keepBrief) =>
       reach(api.call(routes.deleteFamilyBrief, {}))
         .then((next) => {
           keepBrief(next);
@@ -449,6 +453,7 @@ function Review({
         setLocked(true);
         setFailure(undefined);
         setPending(true);
+        const cacheAnswer = answerCacher(queryClient);
         saveIntake(
           draft,
           choices,
@@ -462,7 +467,7 @@ function Review({
           progressRef.current,
         )
           .then(async (updated) => {
-            queryClient.setQueryData(caseQuery.queryKey, { case: updated });
+            if (!cacheAnswer(caseQuery, { case: updated })) return;
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: caseQuestionsQuery.queryKey }),
               queryClient.invalidateQueries({ queryKey: casePlaybackQuery.queryKey }),

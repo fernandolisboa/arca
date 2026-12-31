@@ -1,16 +1,25 @@
 import { reportCaught } from './monitoring.js';
-import { keyStorage } from './platform.js';
+import { keyStorage, relyingPartyId } from './platform.js';
 import { forgetPush } from './push-device.js';
 import { signOutWaitMs, within } from './time-limit.js';
-import { dropVault, lockVault, watchVaultActivity } from './vault-session.js';
+import { lockVault, watchVaultActivity } from './vault-session.js';
 
 /**
  * Closes the vault and deletes the identity wrapped on this device: on sign-out, an account
  * change, recovery and a session found revoked (ADR-0018; spec 0005, R5).
  */
 export async function forgetVault(): Promise<void> {
-  dropVault();
+  lockVault();
   await keyStorage?.forget();
+}
+
+/**
+ * Deletes the identity wrapped on this device if it is still this account's: one stored after the
+ * account left, while the page was too busy to hear about it. The next account's own stays.
+ */
+export async function forgetVaultOf(accountId: string): Promise<void> {
+  if ((await keyStorage?.load({ accountId, relyingPartyId }))?.status === 'stored')
+    await keyStorage?.forget();
 }
 
 /**

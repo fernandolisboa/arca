@@ -35,9 +35,6 @@ function changed(): void {
   for (const listener of listeners) listener();
 }
 
-/** Counts the times this page let its account go, so a step still running can tell. */
-let departures = 0;
-
 export function lockVault(): void {
   clearTimeout(timer);
   timer = undefined;
@@ -52,32 +49,10 @@ function extend(now: number): void {
   timer = setTimeout(lockVault, idleMilliseconds);
 }
 
-/** Closes the vault as its account leaves the page; a step still running opens it no more. */
-export function dropVault(): void {
-  departures += 1;
-  lockVault();
-}
-
-/** A step that ends with the vault open, from before its first wait. */
-export interface VaultStep {
-  /** The account left since the step started, so nothing of it may be kept. */
-  readonly left: () => boolean;
-  /** Opens the vault in this page, unless the account left. */
-  readonly hold: (vault: UnlockedVault, now?: number) => void;
-}
-
-export function startVaultStep(): VaultStep {
-  const started = departures;
-  const left = () => departures !== started;
-  return {
-    left,
-    hold: (vault, now = Date.now()) => {
-      if (left()) return;
-      unlocked = vault;
-      extend(now);
-      changed();
-    },
-  };
+export function holdVault(vault: UnlockedVault, now = Date.now()): void {
+  unlocked = vault;
+  extend(now);
+  changed();
 }
 
 /**

@@ -7,6 +7,7 @@ import {
 import { Button, Disclosure, Icon } from '@arca/ui';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { answerCacher } from '../account-generation.js';
 import { api } from '../api.js';
 import { commonFailure, reach } from '../requests.js';
 
@@ -53,10 +54,11 @@ export function useRuleSummary(view: VersionView): RuleSummaryState {
   const query = storedSummaryQuery(view);
   const stored = useQuery(query);
   const asked = useMutation({
+    onMutate: () => answerCacher(queryClient),
     mutationFn: () =>
       reach(api.call(routes.summarizeVersion, { routeId: view.routeId, number: view.number })),
     networkMode: 'always',
-    onSuccess: (summary) => queryClient.setQueryData(query.queryKey, summary),
+    onSuccess: (summary, _asked, cacheAnswer) => cacheAnswer(query, summary),
   });
   return {
     summary: stored.data ?? undefined,

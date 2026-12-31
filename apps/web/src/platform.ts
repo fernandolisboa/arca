@@ -3,6 +3,9 @@ import { createWebPasskeys, createWebPlatform } from '@arca/platform';
 /** The web adapters of the platform ports; a native build swaps this module. */
 export const passkeys = createWebPasskeys();
 
+/** The host, as the API derives it from the same origin (ADR-0015). */
+export const relyingPartyId = location.hostname;
+
 const web = createWebPlatform();
 
 /** Undefined where the device cannot keep a wrapped vault identity. */
