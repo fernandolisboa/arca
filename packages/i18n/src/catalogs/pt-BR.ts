@@ -2660,7 +2660,7 @@ export const ptBR = {
       'Neste dispositivo, a sua chave de acesso ainda não abre o cofre. Digite o segredo de recuperação do cofre, o que está no seu kit de recuperação. Você só precisa fazer isso uma vez aqui.',
     secretSubmit: 'Abrir com o segredo',
     /** Offered where only the secret opens the vault, for a vault with nothing in it. */
-    startOver: {
+    reset: {
       open: 'Não tenho o segredo',
       lead: 'Se o seu cofre está vazio, dá para apagar e criar outro, com chave e segredo novos. Se ele já tem documentos, o Arca não apaga: tente abrir em um dispositivo onde o cofre já abria.',
       shared:

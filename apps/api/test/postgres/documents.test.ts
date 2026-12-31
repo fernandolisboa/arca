@@ -5,6 +5,7 @@ import {
   maxDocumentBytes,
   type ObjectUploadUrlResponse,
 } from '@arca/api-contract/routes';
+import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { createDocuments, type Documents } from '../../src/vault/documents.js';
@@ -122,6 +123,21 @@ const events = (accountId: string) =>
     [accountId],
   );
 
+/** Resolves once another connection waits for a lock this one holds. */
+async function lockWaiter(client: pg.Client) {
+  for (let waited = 0; ; waited += 1) {
+    const [blocked] = (
+      await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      )
+    ).rows;
+    if ((blocked?.n ?? 0) > 0) break;
+    if (waited > 200) throw new Error('the create never waited for the lock');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 describe('creating a document (spec 0005, R4)', () => {
   it('adds a pending document under a fresh pathname with a direct upload grant', async () => {
     const accountId = await owner();
@@ -167,6 +183,30 @@ describe('creating a document (spec 0005, R4)', () => {
     expect(await admin(`SELECT id FROM vault.document WHERE owner_id = $1`, [accountId])).toEqual(
       [],
     );
+  });
+
+  it('says the vault changed when a rotation finished while the document waited for its lock', async () => {
+    const accountId = await owner();
+    await testDatabase.asAdmin(async (client) => {
+      await client.query('BEGIN');
+      await client.query(`UPDATE vault.recipient SET rotated_at = now() WHERE account_id = $1`, [
+        accountId,
+      ]);
+      await client.query(
+        `INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, 'age1pq1zzzz')`,
+        [accountId],
+      );
+      const creating = documents.create(accountId, {
+        typeKey: 'passport',
+        size: 1,
+        sha256: sha256Of(randomBytes(1)),
+        label,
+        recipient,
+      });
+      await lockWaiter(client);
+      await client.query('COMMIT');
+      expect(await creating).toBe('vault_changed');
+    });
   });
 
   it('refuses the document past the quota of documents, pending ones included', async () => {
@@ -238,17 +278,7 @@ describe('creating a document (spec 0005, R4)', () => {
         .finally(() => {
           settled = true;
         });
-      for (let waited = 0; ; waited += 1) {
-        const [blocked] = (
-          await client.query<{ n: number }>(
-            `SELECT count(*)::int AS n FROM pg_stat_activity
-              WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-          )
-        ).rows;
-        if ((blocked?.n ?? 0) > 0) break;
-        if (waited > 200) throw new Error('the create never waited for the lock');
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      await lockWaiter(client);
       expect(settled).toBe(false);
       await client.query('COMMIT');
       expect(typeof (await creating)).toBe('object');

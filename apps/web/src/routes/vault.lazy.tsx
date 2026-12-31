@@ -88,11 +88,6 @@ function useStep() {
 /** Runs a step that ends with a new vault recovery secret, then shows the secret. */
 type IssueSecret = (step: (screen: SecretScreen) => Promise<NewSecret>) => Promise<void>;
 
-/** Whether the new secret put off was also due after a recovery or a new kit. */
-interface Postponed {
-  readonly resealDue: boolean;
-}
-
 /**
  * The vault (spec 0005, R2): set up on first use, opened with a passkey or, where the passkey
  * cannot, the vault recovery secret, and closed by hand, on sign-out or after 15 minutes idle.
@@ -113,9 +108,9 @@ function Vault() {
   const [secret, setSecret] = useState<NewSecret>();
   /** The secret just kept opens nothing: another device replaced it meanwhile. */
   const [replaced, setReplaced] = useState(false);
-  /** A new secret offered because nobody confirmed the last one can wait for another unlock. */
-  const [postponed, setPostponed] = useState<Postponed>();
-  if (postponed !== undefined && unlocked === undefined) setPostponed(undefined);
+  /** The new secret was put off, until the vault closes or the person leaves this page. */
+  const [postponed, setPostponed] = useState(false);
+  if (postponed && unlocked === undefined) setPostponed(false);
   useHoldLeaving(making !== undefined || secret !== undefined);
   const leavingRef = useRef<AbortController>(undefined);
   useEffect(() => () => leavingRef.current?.abort(), []);
@@ -209,15 +204,14 @@ function Vault() {
     return <Locked accountId={accountId} status={current} onReset={refreshStatus} />;
   }
   const { resealDue, secretUnsaved, rotationDue } = current;
-  const waits = postponed !== undefined && (postponed.resealDue || !resealDue);
-  if ((resealDue || secretUnsaved) && !waits) {
+  if ((resealDue || secretUnsaved) && !postponed) {
     return (
       <MakeSecret
         vault={unlocked}
         status={current}
         issue={issue}
         onLater={() => {
-          setPostponed({ resealDue });
+          setPostponed(true);
         }}
       />
     );
@@ -322,14 +316,14 @@ function EnterSecret({ unopened, onReset }: UnopenedProps) {
   const { t } = useTranslation();
   const { waiting, failure, run } = useStep();
   const [secret, setSecret] = useState('');
-  const [startingOver, setStartingOver] = useState(false);
-  if (startingOver) {
+  const [resetting, setResetting] = useState(false);
+  if (resetting) {
     return (
-      <StartOver
+      <ResetVault
         unopened={unopened}
         onReset={onReset}
         onBack={() => {
-          setStartingOver(false);
+          setResetting(false);
         }}
       />
     );
@@ -359,25 +353,29 @@ function EnterSecret({ unopened, onReset }: UnopenedProps) {
         variant="quiet"
         disabled={waiting}
         onClick={() => {
-          setStartingOver(true);
+          setResetting(true);
         }}
       >
-        {t('vault.startOver.open')}
+        {t('vault.reset.open')}
       </Button>
     </Section>
   );
 }
 
 /** Deletes a vault nobody can open, which the server allows only while it holds no document. */
-function StartOver({ unopened, onReset, onBack }: UnopenedProps & { readonly onBack: () => void }) {
+function ResetVault({
+  unopened,
+  onReset,
+  onBack,
+}: UnopenedProps & { readonly onBack: () => void }) {
   const { t } = useTranslation();
   const { waiting, failure, run } = useStep();
   return (
     <Section>
-      <p>{t('vault.startOver.lead')}</p>
-      <p className="text-muted">{t('vault.startOver.shared')}</p>
+      <p>{t('vault.reset.lead')}</p>
+      <p className="text-muted">{t('vault.reset.shared')}</p>
       <Button variant="secondary" disabled={waiting} onClick={onBack}>
-        {t('vault.startOver.back')}
+        {t('vault.reset.back')}
       </Button>
       <Button
         variant="quiet-danger"
@@ -385,12 +383,12 @@ function StartOver({ unopened, onReset, onBack }: UnopenedProps & { readonly onB
         aria-busy={waiting}
         onClick={() => {
           run(async () => {
-            await unopened.startOver();
+            await unopened.reset();
             await onReset();
           });
         }}
       >
-        {t('vault.startOver.confirm')}
+        {t('vault.reset.confirm')}
       </Button>
       <StepStatus waiting={waiting} failure={failure} />
     </Section>
@@ -411,7 +409,7 @@ interface VaultStepProps {
  */
 function MakeSecret({
   vault,
-  status: { resealDue, secretUnsaved, rotationDue },
+  status: { resealDue, rotationDue },
   issue,
   onLater,
 }: Omit<VaultStepProps, 'rotationDue'> & {
@@ -420,7 +418,7 @@ function MakeSecret({
 }) {
   const { t } = useTranslation();
   const { waiting, failure, run } = useStep();
-  const canWait = secretUnsaved && (!resealDue || failure === 'rotated_unopened');
+  const canWait = failure === 'rotated_unopened' || !resealDue;
   const reseal = () => {
     run(() => issue((screen) => replaceVaultSecret(vaultDevice, vault, screen)));
   };

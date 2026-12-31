@@ -1063,6 +1063,34 @@ test('after a rotation and a reload, opens the old key so a new kit can re-seal 
   expect(problems).toEqual([]);
 });
 
+test('a new kit can wait once it needs an old key that only the lost kit opens', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential, undefined, { confirmed: true });
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await openVaultPage(page);
+  await setUp(page);
+  await rotate(page);
+  await addFile(page, 'certidao-exemplo.txt', 'synthetic birth certificate');
+
+  await recordEvent(userId, 'recovery_kit_regenerated');
+  await page.reload();
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  const later = page.getByRole('button', { name: 'Deixar para depois' });
+  await expect(page.getByRole('button', { name: 'Criar o novo segredo' })).toBeVisible();
+  await expect(later).toHaveCount(0);
+  await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
+  await expect(page.getByText(/^Antes, abra neste dispositivo a chave antiga/)).toBeVisible();
+  await expectAccessible(page);
+  await later.click();
+  await expect(opened(page)).toBeVisible();
+  await expect(page.getByText('certidao-exemplo.txt')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
 test('offers another secret when the page went away before the last one was kept', async ({
   page,
 }) => {
@@ -1144,7 +1172,7 @@ test('starts over with an empty vault nobody can open, never with documents in i
 
   const versionKey = `arca.sharing-version.${userId}`;
   const rememberedVersion = () => page.evaluate((key) => localStorage.getItem(key), versionKey);
-  const startOver = async () => {
+  const resetVault = async () => {
     await signOutAndIn(page, email);
     await openVaultPage(page);
     await page.getByRole('button', { name: 'Abrir o cofre' }).click();
@@ -1155,7 +1183,7 @@ test('starts over with an empty vault nobody can open, never with documents in i
     }, versionKey);
     await page.getByRole('button', { name: 'Apagar o cofre vazio' }).click();
   };
-  await startOver();
+  await resetVault();
   await expect(page.getByText(/^Não dá para recomeçar o cofre/)).toBeVisible();
   expect(await rememberedVersion()).toBe('4');
   await expectAccessible(page);
@@ -1169,7 +1197,7 @@ test('starts over with an empty vault nobody can open, never with documents in i
     .click();
   await expect(page.getByText('Documento apagado.')).toBeVisible();
 
-  await startOver();
+  await resetVault();
   await expect(page.getByRole('button', { name: 'Criar meu cofre' })).toBeVisible();
   expect(await rememberedVersion()).toBeNull();
   expect((await setUp(page)).secret).not.toBe(secret);

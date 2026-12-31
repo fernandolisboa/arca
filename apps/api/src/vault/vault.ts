@@ -65,7 +65,7 @@ export interface Vault {
     request: ResealVaultRecoveryRequest,
   ) => Promise<RecoveryResealed>;
   /**
-   * Records that the person kept the recovery secret, until which `status` says it is unsaved;
+   * Records that the person kept the recovery secret, so `status` no longer says it is unsaved;
    * `changed` when no current recovery envelope is the one sealed to it.
    */
   readonly confirmSecret: (

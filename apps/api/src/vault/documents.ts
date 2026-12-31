@@ -188,7 +188,7 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
    * The current recipient, locked: the lock queues the account's creates and replaces, so the
    * quota holds, and orders them with a vault reset, which takes it before checking for documents.
    */
-  const lockVault = async (tx: Transaction, accountId: string) =>
+  const lockCurrentRecipient = async (tx: Transaction, accountId: string) =>
     (
       await tx.execute<{ recipient: string }>(sql`
         SELECT recipient FROM vault.recipient
@@ -345,8 +345,13 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
         if (country !== undefined && !knownCountries.has(country)) {
           return 'unknown_country' as const;
         }
-        const current = await lockVault(tx, accountId);
-        if (current === undefined) return 'no_vault' as const;
+        const current = await lockCurrentRecipient(tx, accountId);
+        if (current === undefined) {
+          // The lock may have waited for a rotation, whose new recipient that query cannot see.
+          const rotated = await tx.execute<{ id: string }>(sql`
+            SELECT id FROM vault.recipient WHERE account_id = ${accountId} LIMIT 1`);
+          return rotated.rows.length > 0 ? ('vault_changed' as const) : ('no_vault' as const);
+        }
         if (current !== recipient) return 'vault_changed' as const;
         const held = await usage(tx, accountId);
         if (
@@ -481,7 +486,7 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
       const ids = documents.map(({ documentId }) => documentId);
       const discarded: string[] = [];
       const outcome = await asAccount(accountId, async (tx): Promise<ReplacementStarted> => {
-        if ((await lockVault(tx, accountId)) === undefined) return 'not_found';
+        if ((await lockCurrentRecipient(tx, accountId)) === undefined) return 'not_found';
         const owned = await tx.execute<{ id: string }>(sql`
           SELECT id FROM vault.document
            WHERE owner_id = ${accountId} AND confirmed_at IS NOT NULL AND id IN ${listOf(ids)}

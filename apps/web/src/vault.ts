@@ -169,7 +169,7 @@ const digestOf = async (ciphertext: Uint8Array) =>
   base64url(await sha256Of(new Uint8Array(ciphertext)));
 
 /**
- * Records that the person kept the secret, until which the vault asks for another one. Answers
+ * Records that the person kept the secret, so the vault stops asking for another one. Answers
  * whether it still opens the vault: another device may have replaced it, or reset the vault.
  */
 export async function confirmVaultSecret({ envelope }: NewSecret): Promise<boolean> {
@@ -231,7 +231,7 @@ export interface UnopenedVault extends SecretNeeded {
    * Deletes this vault, which nobody can open, so another can be set up (spec 0005, R2). The
    * server refuses while it holds a document, or once another vault took its place.
    */
-  readonly startOver: () => Promise<void>;
+  readonly reset: () => Promise<void>;
 }
 
 async function check(identity: VaultIdentity, recipient: string): Promise<VaultIdentity> {
@@ -287,7 +287,7 @@ export async function unlockVault(
   const recovery = ofCurrent.find((envelope) => envelope.kind === 'recovery');
   if (recovery === undefined) throw new Error('the current recipient has no recovery envelope');
   return {
-    startOver: () => resetVault(device, accountId, current.recipient),
+    reset: () => resetVault(device, accountId, current.recipient),
     openWithSecret: async (secret) => {
       const identity = await check(
         await openRecoveryEnvelope(fromBase64url(recovery.ciphertext), secret),
@@ -398,7 +398,7 @@ export async function replaceVaultSecret(
   return { secret, envelope: await digestOf(ownCiphertext) };
 }
 
-/** One already deleted, as by a request whose answer was lost, is done. */
+/** Deletes the vault; `not_found` means an earlier request, whose answer was lost, already did. */
 async function resetVault(
   device: VaultDevice,
   accountId: string,

@@ -102,7 +102,10 @@ export async function seedPasskey(
 }
 
 /** An audit event with no details, as the flow that records it would leave it. */
-export async function recordEvent(userId: string, code: 'recovery_completed'): Promise<void> {
+export async function recordEvent(
+  userId: string,
+  code: 'recovery_completed' | 'recovery_kit_regenerated',
+): Promise<void> {
   await asAdmin((client) =>
     client.query(
       `INSERT INTO audit.event (subject_account_id, actor_account_id, code) VALUES ($1, $1, $2)`,
