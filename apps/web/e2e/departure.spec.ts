@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { signedIn } from './case-accounts.js';
-import { horizontalOverflow } from './layouts.js';
+import { horizontalOverflow, sliverPastEdges } from './layouts.js';
 import { resetRateLimits } from './postgres/accounts.js';
 import { watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
@@ -36,6 +36,7 @@ test("Saída do país's section index jumps to a section", async ({ page }) => {
   if ((page.viewportSize()?.width ?? 0) < 1024) {
     await expect(index.locator('[data-more-edge="end"]')).toBeVisible();
     await expect(index.locator('[data-more-edge="start"]')).toHaveCount(0);
+    expect(await sliverPastEdges(index)).toBe(0);
   }
 
   const target = index.getByRole('link', { name: /^Documentos da família/ });

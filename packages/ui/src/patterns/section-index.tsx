@@ -117,7 +117,8 @@ export function SectionIndex({ label, entries }: SectionIndexProps) {
     <nav aria-label={label}>
       <ScrollRow
         current={current}
-        className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 lg:mx-0 lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0"
+        frameClassName="-mx-1 lg:mx-0"
+        className="flex gap-2 overflow-x-auto px-1 py-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:p-0"
       >
         {entries.map((entry) => {
           const active = entry.id === current;

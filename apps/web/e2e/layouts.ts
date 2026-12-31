@@ -1,5 +1,5 @@
 import { axes as axisList, type AxisName } from '@arca/ui/theme/ids';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** One navigation layout, as the person would store it in Settings. */
 export interface Layout {
@@ -92,3 +92,22 @@ export const smallestNavTarget = (page: Page) =>
       .map((rect) => Math.min(rect.width, rect.height));
     return sides.length === 0 ? 0 : Math.min(...sides);
   });
+
+/**
+ * How far, in px, the list of a `ScrollRow` inside `scope` is drawn past the fade that should cover
+ * what it hides: anything above zero is a sliver of a cut item beyond the arrow (#660).
+ */
+export const sliverPastEdges = (scope: Locator) =>
+  scope.locator('[data-more-edge]').evaluateAll((edges) =>
+    Math.max(
+      ...edges.map((edge) => {
+        const list = edge.parentElement?.querySelector(':scope > ul');
+        if (!list) throw new Error('A row edge with no list beside it');
+        const row = list.getBoundingClientRect();
+        const fade = edge.getBoundingClientRect();
+        return edge.getAttribute('data-more-edge') === 'start'
+          ? fade.left - row.left
+          : row.right - fade.right;
+      }),
+    ),
+  );

@@ -279,7 +279,8 @@ function Answering({
           <ScrollRow
             current={person.personId}
             fadeClass={peopleFade}
-            className="-mx-1 flex min-w-0 gap-1 overflow-x-auto rounded-control px-1 py-1 sm:border sm:border-line sm:bg-surface"
+            frameClassName="-mx-1"
+            className="flex min-w-0 gap-1 overflow-x-auto rounded-control px-1 py-1 sm:border sm:border-line sm:bg-surface"
           >
             {questions.people.map((entry) => {
               const all = entry.steps.flatMap(({ questions: asked }) => asked);

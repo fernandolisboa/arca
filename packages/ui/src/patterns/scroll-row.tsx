@@ -97,24 +97,27 @@ export function MoreEdge({
 
 /**
  * A list on one line that scrolls sideways, saying so at each edge that hides items. `className`
- * styles the list, which must scroll (`overflow-x-auto`).
+ * styles the list, which must scroll (`overflow-x-auto`). The fades cover the frame around it, so
+ * a horizontal margin goes in `frameClassName`: on the list, it would draw items past the arrows.
  */
 export function ScrollRow({
   current,
   className,
+  frameClassName = '',
   fadeClass = 'from-bg',
   children,
 }: {
   /** The id of the `aria-current` item, brought into view when it changes. */
   readonly current?: string | undefined;
   readonly className: string;
+  readonly frameClassName?: string;
   readonly fadeClass?: string;
   readonly children: ReactNode;
 }) {
   const rowRef = useRef<HTMLUListElement>(null);
   const hidden = useHiddenEdges(rowRef, current);
   return (
-    <div className="relative min-w-0">
+    <div className={`relative min-w-0 ${frameClassName}`}>
       <ul ref={rowRef} className={`scroll-px-12 [scrollbar-width:none] ${className}`}>
         {children}
       </ul>

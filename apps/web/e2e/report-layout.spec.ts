@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { reportDocument } from '../test/report-document.js';
 import { signedIn } from './case-accounts.js';
-import { horizontalOverflow } from './layouts.js';
+import { horizontalOverflow, sliverPastEdges } from './layouts.js';
 import { resetRateLimits } from './postgres/accounts.js';
 import { watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
@@ -182,6 +182,7 @@ async function expectSoundReport(page: Page) {
   const tops = await entries.evaluateAll((links) => links.map((a) => a.getBoundingClientRect().y));
   expect(new Set(tops).size).toBe(1);
   await expect(index.locator('[data-more-edge="end"]')).toBeVisible();
+  expect(await sliverPastEdges(index)).toBe(0);
   await entries.last().click();
   await expect(entries.last()).toHaveAttribute('aria-current', 'location');
   await expect(report.getByRole('heading', { name: 'Próximos passos' })).toBeFocused();
