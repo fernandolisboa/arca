@@ -5,6 +5,7 @@ import {
   maxDocumentBytes,
   type ObjectUploadUrlResponse,
 } from '@arca/api-contract/routes';
+import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { createDocuments, type Documents } from '../../src/vault/documents.js';
@@ -64,8 +65,9 @@ const admin = <T extends object>(statement: string, values: unknown[] = []) =>
 /** An account with a current vault recipient. */
 async function owner(): Promise<string> {
   const { accountId } = await fixtures.account(1);
-  await admin(`INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, 'age1pq1qqqq')`, [
+  await admin(`INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, $2)`, [
     accountId,
+    recipient,
   ]);
   return accountId;
 }
@@ -85,6 +87,7 @@ const share = (documentId: string, ownerId: string, recipientId: string) =>
 
 const sha256Of = (body: Uint8Array) => createHash('sha256').update(body).digest('base64url');
 const label = Buffer.from('sealed label').toString('base64url');
+const recipient = 'age1pq1qqqq';
 const newLabel = Buffer.from('sealed label, sealed again').toString('base64url');
 
 async function created(accountId: string, body: Uint8Array, typeKey = 'passport') {
@@ -93,6 +96,7 @@ async function created(accountId: string, body: Uint8Array, typeKey = 'passport'
     size: body.length,
     sha256: sha256Of(body),
     label,
+    recipient,
   });
   if (typeof outcome === 'string') throw new Error(outcome);
   return outcome;
@@ -119,6 +123,21 @@ const events = (accountId: string) =>
     [accountId],
   );
 
+/** Resolves once another connection waits for a lock this one holds. */
+async function lockWaiter(client: pg.Client) {
+  for (let waited = 0; ; waited += 1) {
+    const [blocked] = (
+      await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      )
+    ).rows;
+    if ((blocked?.n ?? 0) > 0) break;
+    if (waited > 200) throw new Error('the create never waited for the lock');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 describe('creating a document (spec 0005, R4)', () => {
   it('adds a pending document under a fresh pathname with a direct upload grant', async () => {
     const accountId = await owner();
@@ -141,8 +160,53 @@ describe('creating a document (spec 0005, R4)', () => {
         size: 1,
         sha256: sha256Of(randomBytes(1)),
         label,
+        recipient,
       }),
     ).toBe('no_vault');
+  });
+
+  it('refuses a document encrypted to a vault another device replaced, storing nothing', async () => {
+    const accountId = await owner();
+    await admin(`DELETE FROM vault.recipient WHERE account_id = $1`, [accountId]);
+    await admin(`INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, 'age1pq1zzzz')`, [
+      accountId,
+    ]);
+    expect(
+      await documents.create(accountId, {
+        typeKey: 'passport',
+        size: 1,
+        sha256: sha256Of(randomBytes(1)),
+        label,
+        recipient,
+      }),
+    ).toBe('vault_changed');
+    expect(await admin(`SELECT id FROM vault.document WHERE owner_id = $1`, [accountId])).toEqual(
+      [],
+    );
+  });
+
+  it('says the vault changed when a rotation finished while the document waited for its lock', async () => {
+    const accountId = await owner();
+    await testDatabase.asAdmin(async (client) => {
+      await client.query('BEGIN');
+      await client.query(`UPDATE vault.recipient SET rotated_at = now() WHERE account_id = $1`, [
+        accountId,
+      ]);
+      await client.query(
+        `INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, 'age1pq1zzzz')`,
+        [accountId],
+      );
+      const creating = documents.create(accountId, {
+        typeKey: 'passport',
+        size: 1,
+        sha256: sha256Of(randomBytes(1)),
+        label,
+        recipient,
+      });
+      await lockWaiter(client);
+      await client.query('COMMIT');
+      expect(await creating).toBe('vault_changed');
+    });
   });
 
   it('refuses the document past the quota of documents, pending ones included', async () => {
@@ -159,6 +223,7 @@ describe('creating a document (spec 0005, R4)', () => {
         size: 1,
         sha256: sha256Of(randomBytes(1)),
         label,
+        recipient,
       }),
     ).toBe('over_quota');
   });
@@ -175,7 +240,13 @@ describe('creating a document (spec 0005, R4)', () => {
     const left = documentQuota.bytes - full * maxDocumentBytes;
     const sha256 = sha256Of(randomBytes(1));
     expect(
-      await documents.create(accountId, { typeKey: 'passport', size: left + 1, sha256, label }),
+      await documents.create(accountId, {
+        typeKey: 'passport',
+        size: left + 1,
+        sha256,
+        label,
+        recipient,
+      }),
     ).toBe('over_quota');
     expect(
       typeof (await documents.create(accountId, {
@@ -183,6 +254,7 @@ describe('creating a document (spec 0005, R4)', () => {
         size: left,
         sha256,
         label,
+        recipient,
       })),
     ).toBe('object');
   });
@@ -201,21 +273,12 @@ describe('creating a document (spec 0005, R4)', () => {
           size: 1,
           sha256: sha256Of(randomBytes(1)),
           label,
+          recipient,
         })
         .finally(() => {
           settled = true;
         });
-      for (let waited = 0; ; waited += 1) {
-        const [blocked] = (
-          await client.query<{ n: number }>(
-            `SELECT count(*)::int AS n FROM pg_stat_activity
-              WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-          )
-        ).rows;
-        if ((blocked?.n ?? 0) > 0) break;
-        if (waited > 200) throw new Error('the create never waited for the lock');
-        await new Promise((resolve) => setTimeout(resolve, 10));
-      }
+      await lockWaiter(client);
       expect(settled).toBe(false);
       await client.query('COMMIT');
       expect(typeof (await creating)).toBe('object');
@@ -381,7 +444,13 @@ describe('document countries', () => {
   it('starts a document under the country it is created with, or under none', async () => {
     const accountId = await owner();
     const body = randomBytes(16);
-    const request = { typeKey: 'passport', size: body.length, sha256: sha256Of(body), label };
+    const request = {
+      typeKey: 'passport',
+      size: body.length,
+      sha256: sha256Of(body),
+      label,
+      recipient,
+    };
     const filed = await documents.create(accountId, { ...request, country: 'PT' });
     if (typeof filed === 'string') throw new Error(filed);
     putObject(objects, await objectKeyOf(filed.documentId), body);
@@ -399,6 +468,7 @@ describe('document countries', () => {
         size: body.length,
         sha256: sha256Of(body),
         label,
+        recipient,
         country: 'ZZ',
       }),
     ).toBe('unknown_country');
@@ -534,6 +604,7 @@ describe('document countries', () => {
       size: body.length,
       sha256: sha256Of(body),
       label,
+      recipient,
       country: 'BR',
     });
     if (typeof pending === 'string') throw new Error(pending);
@@ -742,7 +813,13 @@ describe('replacing, sharing and deleting documents (spec 0005, R4)', () => {
     const left = documentQuota.bytes - 64 - full * maxDocumentBytes;
     const sha256 = sha256Of(randomBytes(1));
     expect(
-      await documents.create(accountId, { typeKey: 'passport', size: left - 99, sha256, label }),
+      await documents.create(accountId, {
+        typeKey: 'passport',
+        size: left - 99,
+        sha256,
+        label,
+        recipient,
+      }),
     ).toBe('over_quota');
     expect(
       await documents.replace(accountId, {

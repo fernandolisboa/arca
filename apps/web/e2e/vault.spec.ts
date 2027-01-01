@@ -1063,6 +1063,193 @@ test('after a rotation and a reload, opens the old key so a new kit can re-seal 
   expect(problems).toEqual([]);
 });
 
+test('a new kit can wait once it needs an old key that only the lost kit opens', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential, undefined, { confirmed: true });
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await openVaultPage(page);
+  await setUp(page);
+  await rotate(page);
+  await addFile(page, 'certidao-exemplo.txt', 'synthetic birth certificate');
+
+  await recordEvent(userId, 'recovery_kit_regenerated');
+  await page.reload();
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  const later = page.getByRole('button', { name: 'Deixar para depois' });
+  await expect(page.getByRole('button', { name: 'Criar o novo segredo' })).toBeVisible();
+  await expect(later).toHaveCount(0);
+  await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
+  await expect(page.getByText(/^Antes, abra neste dispositivo a chave antiga/)).toBeVisible();
+  await expectAccessible(page);
+  await later.click();
+  await expect(opened(page)).toBeVisible();
+  await expect(page.getByText('certidao-exemplo.txt')).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('offers another secret when the page went away before the last one was kept', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  await page.getByRole('button', { name: 'Criar meu cofre' }).click();
+  const secret = page.getByRole('group', { name: 'Segredo de recuperação do cofre' });
+  await expect(secret).toBeVisible(scrypt);
+
+  // As a killed tab would, the page goes without anybody confirming.
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(
+    page.getByText(/^Você não confirmou que guardou o segredo de recuperação do cofre\./),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await expect(
+    page.getByText(/^Você não confirmou que guardou o último segredo de recuperação do cofre\./),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Deixar para depois' }).click();
+  await expect(opened(page)).toBeVisible();
+
+  // Every opening offers it again, until a secret is kept.
+  await page.getByRole('button', { name: 'Fechar o cofre' }).click();
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await expect(page.getByRole('button', { name: 'Deixar para depois' })).toBeVisible();
+
+  // After a recovery the old secret must go, so that one cannot wait.
+  await recordEvent(userId, 'recovery_completed');
+  await page.reload();
+  await expect(page.getByText(/^Seu kit de recuperação mudou/)).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await expect(page.getByText(/^Como a conta foi recuperada/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Deixar para depois' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Só criar o novo segredo' }).click();
+  await keepSecret(page);
+  await page.reload();
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await expect(opened(page)).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test('says when the secret just kept was replaced on another device', async ({ page }) => {
+  const { credential, userId } = await createdPrfCredential(page);
+  const { email } = await seedAccount(credential, userId);
+  await signIn(page, email);
+  await openVaultPage(page);
+  await page.route('**/v1/vault/recovery-envelopes/confirm', (route) =>
+    route.fulfill({ status: 409, json: { error: { code: 'vault_changed' } } }),
+  );
+  await page.getByRole('button', { name: 'Criar meu cofre' }).click();
+  await expect(page.getByRole('group', { name: 'Segredo de recuperação do cofre' })).toBeVisible(
+    scrypt,
+  );
+  await page.getByLabel('Guardei o segredo num lugar seguro').check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText(/^O cofre mudou em outro dispositivo enquanto/)).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Voltar ao cofre' }).click();
+  await expect(page.getByRole('button', { name: 'Criar o novo segredo' })).toBeVisible();
+});
+
+test('starts over with an empty vault nobody can open, never with documents in it', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential, undefined, { confirmed: true });
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await openVaultPage(page);
+  const { secret } = await setUp(page);
+  await addFile(page, 'certidao-exemplo.txt', 'synthetic birth certificate');
+
+  const versionKey = `arca.sharing-version.${userId}`;
+  const rememberedVersion = () => page.evaluate((key) => localStorage.getItem(key), versionKey);
+  const resetVault = async () => {
+    await signOutAndIn(page, email);
+    await openVaultPage(page);
+    await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+    await page.getByRole('button', { name: 'Não tenho o segredo' }).click();
+    await expect(page.getByText(/^Se o seu cofre está vazio/)).toBeVisible();
+    await page.evaluate((key) => {
+      localStorage.setItem(key, '4');
+    }, versionKey);
+    await page.getByRole('button', { name: 'Apagar o cofre vazio' }).click();
+  };
+  await resetVault();
+  await expect(page.getByText(/^Não dá para recomeçar o cofre/)).toBeVisible();
+  expect(await rememberedVersion()).toBe('4');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await page.getByLabel('Segredo de recuperação do cofre').fill(secret);
+  await page.getByRole('button', { name: 'Abrir com o segredo' }).click();
+  await expect(opened(page)).toBeVisible(scrypt);
+  await page
+    .getByRole('list', { name: 'Documentos' })
+    .getByRole('button', { name: 'Apagar' })
+    .click();
+  await expect(page.getByText('Documento apagado.')).toBeVisible();
+
+  await resetVault();
+  await expect(page.getByRole('button', { name: 'Criar meu cofre' })).toBeVisible();
+  expect(await rememberedVersion()).toBeNull();
+  expect((await setUp(page)).secret).not.toBe(secret);
+  expect(problems.filter((problem) => !problem.includes('status of 409'))).toEqual([]);
+});
+
+test('keeps nothing of a vault whose set-up is answered after the sign-out', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential);
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await openVaultPage(page);
+
+  const answer = Promise.withResolvers<undefined>();
+  let stored = false;
+  await page.route(
+    (url) => url.pathname === '/v1/vault',
+    async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const response = await route.fetch();
+      stored = true;
+      await answer.promise;
+      return route.fulfill({ response });
+    },
+  );
+  await page.getByRole('button', { name: 'Criar meu cofre' }).click();
+  await expect.poll(() => stored, scrypt).toBe(true);
+  const menu = page.getByRole('navigation', { name: 'Navegação principal' });
+  await menu.getByRole('button', { name: 'Sair', exact: true }).click();
+  await page.getByRole('button', { name: 'Sair assim mesmo' }).click();
+  const signInLink = page.getByRole('main').getByRole('link', { name: 'Entrar', exact: true });
+  await expect(signInLink).toBeVisible();
+  const answered = page.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.url().endsWith('/v1/vault'),
+  );
+  answer.resolve(undefined);
+  await answered;
+  // Time for a store the step would start now.
+  await page.waitForTimeout(500);
+  expect(
+    await page.evaluate(async () => (await indexedDB.databases()).map(({ name }) => name)),
+  ).not.toContain('arca-key-storage');
+
+  await signInLink.click();
+  await page.getByRole('button', { name: 'Entrar com chave de acesso' }).click();
+  await expect(page.getByText(`Você entrou como ${email}.`)).toBeVisible();
+  await menu.getByRole('link', { name: 'Cofre', exact: true }).click();
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await expect(page.getByLabel('Segredo de recuperação do cofre')).toBeVisible();
+});
+
 test('closes after 15 minutes without activity, and activity keeps it open', async ({ page }) => {
   const problems = watchProblems(page);
   await page.clock.install();

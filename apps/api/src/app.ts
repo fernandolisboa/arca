@@ -40,6 +40,7 @@ import {
   addVaultEnvelope,
   rotateVaultIdentity,
   resealVaultRecovery,
+  confirmVaultSecret,
   resetVault,
   storeSharingState,
   addPushChannel,
@@ -1184,16 +1185,29 @@ export function createApp({
     return c.json({}, 200);
   });
 
+  // Like the account code's, this needs no step-up: naming the envelope takes having read it.
+  v1.openapi(openApiRoutes.confirmVaultSecret, async (c) => {
+    const current = await signedIn(c);
+    if (current === null || vault === undefined) return unauthorized(c);
+    const request = confirmVaultSecret.body.parse(await c.req.json());
+    const outcome = await vault.confirmSecret(current.accountId, request);
+    if (outcome === 'changed') return fail(c, 'vault_changed', 409);
+    return c.json({}, 200);
+  });
+
   v1.openapi(openApiRoutes.resetVault, async (c) => {
     const current = await signedIn(c);
     if (current === null || vault === undefined) return unauthorized(c);
+    const request = resetVault.body.parse(await c.req.json());
     const approved = await stepUpGranted(c, current, 'sensitive_settings', {
       action: resetVault.operationId,
       targets: [],
+      fields: { recipient: request.recipient },
     });
     if (!approved) return fail(c, 'step_up_required', 403);
-    const outcome = await vault.reset(current.accountId);
+    const outcome = await vault.reset(current.accountId, request);
     if (outcome === 'no_vault') return fail(c, 'not_found', 404);
+    if (outcome === 'changed') return fail(c, 'vault_changed', 409);
     if (outcome === 'has_documents') return fail(c, 'vault_has_documents', 409);
     return c.json({}, 200);
   });
@@ -1252,6 +1266,7 @@ export function createApp({
     );
     if (outcome === 'unknown_country') return fail(c, 'invalid_request', 400);
     if (outcome === 'no_vault') return fail(c, 'not_found', 404);
+    if (outcome === 'vault_changed') return fail(c, 'vault_changed', 409);
     if (outcome === 'over_quota') return fail(c, 'document_quota', 409);
     return c.json(outcome, 200);
   });

@@ -1123,9 +1123,14 @@ export const VaultStatusResponse = z.object({
   recipient: VaultRecipient.nullable(),
   /**
    * An account recovery or a new recovery kit came after the vault recovery secret was last
-   * sealed, so the next unlock gives the vault a new secret before anything else (spec 0003, R6).
+   * sealed, so the next unlock offers the vault a new secret before anything else (spec 0003, R6).
    */
   resealDue: z.boolean(),
+  /**
+   * Nobody confirmed keeping the latest vault recovery secret, so it may be lost and the next
+   * unlock offers another one.
+   */
+  secretUnsaved: z.boolean(),
   /**
    * An active passkey was removed, or the account was recovered, after the identity was last
    * created or rotated, so the vault offers a rotation (ADR-0018).
@@ -1258,9 +1263,12 @@ const raisesVersionMessage = 'a higher version than the one it replaces, by at m
 export const SharingStateChange = sharingStateChange.refine(raisesVersion, raisesVersionMessage);
 export type SharingStateChange = z.infer<typeof SharingStateChange>;
 
-/** One recovery envelope per kept recipient, each its identity sealed to one new secret. */
+/**
+ * One recovery envelope per kept recipient, each its identity sealed to one new secret, with the
+ * SHA-256 of the envelope it replaces: a change that arrives late then replaces nothing newer.
+ */
 const KeptRecoveryEnvelopes = z
-  .array(z.strictObject({ recipientId: z.uuid(), ciphertext: VaultCiphertext }))
+  .array(z.strictObject({ recipientId: z.uuid(), ciphertext: VaultCiphertext, replaces: Sha256 }))
   .min(1)
   .max(32)
   .refine((list) => new Set(list.map(({ recipientId }) => recipientId)).size === list.length);
@@ -1288,7 +1296,7 @@ export const rotateVaultIdentity = {
   path: '/vault/rotate',
   operationId: 'rotateVaultIdentity',
   summary:
-    "Makes a new identity's recipient current, with its envelopes, and marks the old one rotated, keeping its envelopes, after a sensitive_settings step-up whose target is the rotated recipient and whose fields carry the new one; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the recipient named is still current and the kept recovery envelopes name exactly the account's recipients, 409 sharing_state_changed unless the request re-tags exactly the stored sharing state's version, 400 invalid_request for a credential that is not an active passkey of the account",
+    "Makes a new identity's recipient current, with its envelopes, and marks the old one rotated, keeping its envelopes, after a sensitive_settings step-up whose target is the rotated recipient and whose fields carry the new one; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the recipient named is still current and the kept recovery envelopes name exactly the account's recipients and the envelopes they replace, 409 sharing_state_changed unless the request re-tags exactly the stored sharing state's version, 400 invalid_request for a credential that is not an active passkey of the account",
   body: RotateVaultIdentityRequest,
   response: { description: 'Identity rotated', schema: RotateVaultIdentityResponse },
 } as const satisfies RouteDefinition<typeof RotateVaultIdentityResponse>;
@@ -1306,10 +1314,34 @@ export const resealVaultRecovery = {
   path: '/vault/recovery-envelopes',
   operationId: 'resealVaultRecovery',
   summary:
-    "Replaces every recovery envelope at once, so the old vault recovery secret opens none, after a sensitive_settings step-up whose targets are the recipient IDs in order; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the list names exactly the account's recipients",
+    "Replaces every recovery envelope at once, so the old vault recovery secret opens none, after a sensitive_settings step-up whose targets are the recipient IDs in order; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the list names exactly the account's recipients and the envelopes it replaces",
   body: ResealVaultRecoveryRequest,
   response: { description: 'Recovery envelopes re-sealed', schema: ResealVaultRecoveryResponse },
 } as const satisfies RouteDefinition<typeof ResealVaultRecoveryResponse>;
+
+export const ConfirmVaultSecretRequest = z.strictObject({
+  /** The SHA-256 of the current recipient's recovery envelope, sealed to the secret kept. */
+  recoveryEnvelope: Sha256,
+});
+export type ConfirmVaultSecretRequest = z.infer<typeof ConfirmVaultSecretRequest>;
+
+export const ConfirmVaultSecretResponse = z.object({});
+
+export const confirmVaultSecret = {
+  method: 'post',
+  path: '/vault/recovery-envelopes/confirm',
+  operationId: 'confirmVaultSecret',
+  summary:
+    'Records that the person kept the vault recovery secret; 401 without a session, 409 vault_changed when another secret took its place or the vault was reset',
+  body: ConfirmVaultSecretRequest,
+  response: { description: 'Recorded', schema: ConfirmVaultSecretResponse },
+} as const satisfies RouteDefinition<typeof ConfirmVaultSecretResponse>;
+
+export const ResetVaultRequest = z.strictObject({
+  /** The current recipient of the vault nobody can open, so one set up since is never deleted. */
+  recipient: VaultRecipient,
+});
+export type ResetVaultRequest = z.infer<typeof ResetVaultRequest>;
 
 export const ResetVaultResponse = z.object({});
 
@@ -1318,8 +1350,8 @@ export const resetVault = {
   path: '/vault',
   operationId: 'resetVault',
   summary:
-    "Deletes the vault's recipients, envelopes and sharing state, so it can be set up again, after a sensitive_settings step-up; 403 step_up_required, 404 not_found before set-up, 409 vault_has_documents while the account owns a document",
-  body: z.strictObject({}),
+    "Deletes the vault's recipients, envelopes and sharing state, so it can be set up again, after a sensitive_settings step-up whose fields carry its current recipient; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the recipient is still current, 409 vault_has_documents while the account owns a document",
+  body: ResetVaultRequest,
   response: { description: 'Vault reset', schema: ResetVaultResponse },
 } as const satisfies RouteDefinition<typeof ResetVaultResponse>;
 
@@ -1518,6 +1550,8 @@ export const CreateDocumentRequest = z.strictObject({
   /** The ciphertext's SHA-256, which the upload must match. */
   sha256: Sha256,
   label: SealedLabel,
+  /** The owner's recipient it is encrypted to, so none is stored for a vault replaced since. */
+  recipient: VaultRecipient,
   /** The document country it starts under; none when left out. */
   country: DocumentCountry.optional(),
 });
@@ -1536,7 +1570,7 @@ export const createDocument = {
   path: '/vault/documents',
   operationId: 'createDocument',
   summary:
-    'Adds a pending document and says where to upload its ciphertext; 401 without a session, 403 account_unconfirmed, 403 step_up_required outside a vault_unlock window, 404 not_found before the vault is set up, 409 document_quota past 300 documents or 1 GiB, 400 invalid_request for a country outside the country dataset, 429 rate_limited',
+    'Adds a pending document and says where to upload its ciphertext; 401 without a session, 403 account_unconfirmed, 403 step_up_required outside a vault_unlock window, 404 not_found before the vault is set up, 409 vault_changed unless the recipient is the current one, 409 document_quota past 300 documents or 1 GiB, 400 invalid_request for a country outside the country dataset, 429 rate_limited',
   body: CreateDocumentRequest,
   response: { description: 'Pending document', schema: CreateDocumentResponse },
 } as const satisfies RouteDefinition<typeof CreateDocumentResponse>;
@@ -1828,6 +1862,7 @@ export const routes = {
   addVaultEnvelope,
   rotateVaultIdentity,
   resealVaultRecovery,
+  confirmVaultSecret,
   resetVault,
   getSharingState,
   storeSharingState,

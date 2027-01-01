@@ -18,7 +18,7 @@ import { ciphertextType, type ObjectStorage } from '../storage/object-storage.js
 import { uuidArray } from '../sql-arrays.js';
 
 export type DocumentCreated =
-  CreateDocumentResponse | 'no_vault' | 'over_quota' | 'unknown_country';
+  CreateDocumentResponse | 'no_vault' | 'vault_changed' | 'over_quota' | 'unknown_country';
 export type CountryChanged = 'changed' | 'not_found' | 'unknown_country';
 export type UploadConfirmed = 'confirmed' | 'not_found' | 'not_uploaded' | 'mismatch';
 export type ReplacementStarted =
@@ -27,7 +27,10 @@ export type ReplacementOutcome = ConfirmReplacementsResponse['results'][number][
 
 /** Documents in the vault (spec 0005, R4): metadata here, ciphertext in the object store. */
 export interface DocumentRequests {
-  /** Adds a pending document, which counts against the quota from now on. */
+  /**
+   * Adds a pending document, which counts against the quota from now on; `vault_changed` when it
+   * is encrypted to a recipient a rotation or reset replaced, as nobody may be able to open it.
+   */
   readonly create: (accountId: string, request: CreateDocumentRequest) => Promise<DocumentCreated>;
   /**
    * The presigned upload for the account's pending document at this pathname, while the document is
@@ -182,15 +185,15 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
     ).rows[0];
 
   /**
-   * The current recipient's lock queues the account's creates and replaces, so the quota holds,
-   * and orders them with a vault reset, which takes it before checking for documents.
+   * The current recipient, locked: the lock queues the account's creates and replaces, so the
+   * quota holds, and orders them with a vault reset, which takes it before checking for documents.
    */
-  const lockVault = async (tx: Transaction, accountId: string) =>
+  const lockCurrentRecipient = async (tx: Transaction, accountId: string) =>
     (
-      await tx.execute<{ id: string }>(sql`
-        SELECT id FROM vault.recipient
+      await tx.execute<{ recipient: string }>(sql`
+        SELECT recipient FROM vault.recipient
          WHERE account_id = ${accountId} AND rotated_at IS NULL FOR UPDATE`)
-    ).rows.length > 0;
+    ).rows[0]?.recipient;
 
   /** Documents and bytes held, replacements included, leaving out the replacements of `except`. */
   const usage = async (tx: Transaction, accountId: string, except: readonly string[] = []) => {
@@ -337,12 +340,19 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
   }
 
   return {
-    create: (accountId, { typeKey, size, sha256, label, country }) =>
+    create: (accountId, { typeKey, size, sha256, label, recipient, country }) =>
       asAccount(accountId, async (tx) => {
         if (country !== undefined && !knownCountries.has(country)) {
           return 'unknown_country' as const;
         }
-        if (!(await lockVault(tx, accountId))) return 'no_vault' as const;
+        const current = await lockCurrentRecipient(tx, accountId);
+        if (current === undefined) {
+          // The lock may have waited for a rotation, whose new recipient that query cannot see.
+          const rotated = await tx.execute<{ id: string }>(sql`
+            SELECT id FROM vault.recipient WHERE account_id = ${accountId} LIMIT 1`);
+          return rotated.rows.length > 0 ? ('vault_changed' as const) : ('no_vault' as const);
+        }
+        if (current !== recipient) return 'vault_changed' as const;
         const held = await usage(tx, accountId);
         if (
           held.documents >= documentQuota.documents ||
@@ -476,7 +486,7 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
       const ids = documents.map(({ documentId }) => documentId);
       const discarded: string[] = [];
       const outcome = await asAccount(accountId, async (tx): Promise<ReplacementStarted> => {
-        if (!(await lockVault(tx, accountId))) return 'not_found';
+        if ((await lockCurrentRecipient(tx, accountId)) === undefined) return 'not_found';
         const owned = await tx.execute<{ id: string }>(sql`
           SELECT id FROM vault.document
            WHERE owner_id = ${accountId} AND confirmed_at IS NOT NULL AND id IN ${listOf(ids)}

@@ -1,0 +1,77 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "dc5e5782-68dc-452d-aa81-6da3baf2e9df",
+  "prevIds": [
+    "7d63dbe3-da6e-4afa-ad5c-af091d7276ac"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "vault",
+        "envelope",
+        "secret_unsaved"
+      ],
+      "writes": [
+        "s|col|vault.envelope.secret_unsaved",
+        "n|col|vault.envelope.secret_unsaved",
+        "e|col|vault.envelope.secret_unsaved"
+      ],
+      "reads": [
+        "n|tbl|vault.envelope",
+        "n|sch|vault"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "vault",
+        "envelope"
+      ],
+      "writes": [
+        "s|ck|vault.envelope.envelope_unsaved_recovery",
+        "n|ck|vault.envelope.envelope_unsaved_recovery",
+        "e|ck|vault.envelope.envelope_unsaved_recovery",
+        "n|con|vault.envelope.envelope_unsaved_recovery"
+      ],
+      "reads": [
+        "n|tbl|vault.envelope",
+        "n|sch|vault",
+        "n|col|vault.envelope.kind",
+        "n|col|vault.envelope.secret_unsaved"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "vault",
+        "table": "envelope",
+        "name": "secret_unsaved",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "vault",
+        "table": "envelope",
+        "name": "envelope_unsaved_recovery",
+        "value": "\"kind\" = 'recovery' OR NOT \"secret_unsaved\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
