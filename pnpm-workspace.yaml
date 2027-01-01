@@ -9,11 +9,6 @@ catalogMode: strict
 
 # Supply chain (spec 0001, R1).
 minimumReleaseAge: 10080
-minimumReleaseAgeExclude:
-  # cross-spawn 7.0.6 has GHSA-ghv9-86vm-4v8m (critical, Windows only). 7.1.2, published 2026-11-29,
-  # completes the fix; the owner waived the 7-day wait on 2026-12-03 to unblock every pull request.
-  # Drop this entry after 2026-12-06, when the release is old enough on its own.
-  - cross-spawn@7.1.2
 strictDepBuilds: true
 # Install scripts never run. The Workflow SDK's compiler (@swc/core) and bundler (esbuild) ship
 # prebuilt binaries as optional dependencies, so their postinstall fallbacks are not needed;
@@ -66,26 +61,29 @@ overrides:
   # `./vite`, `./rollup`, `./webpack` and `./esbuild` entry points do, and source maps are not
   # uploaded (spec 0004 R4). Recheck on every Sentry update.
   '@sentry/node>@sentry/bundler-plugins': '-'
-  # ws 8.22.0 buffers automatic pong replies without limit (GHSA-37g9-w4hg-h9qr, high); 8.23.0 fixes
-  # it in the same major. Pulled in by @vercel/functions and @workflow/world-vercel. A range override
-  # also rewrites wider specs such as `>=8`, so recheck on every Workflow SDK or ws bump, and drop it
-  # once @workflow/world-vercel asks for ^8.23.0 or later (OSV, checked 2026-12-03).
-  'ws@>=8.0.0 <8.23.0': 8.23.0
-  # minimatch 10.x has GHSA-c859-jr93-m5j4 (fixed in 11.0.8) and GHSA-g3hv-75wg-m249 (fixed in
-  # 11.0.1), with no fixed 10.x; 11.0.6 to 11.0.9 have GHSA-3924-r96c-gp9w (low), so the range line
-  # lifts eslint's own ^11 too (it starts at 11.0.0 to cover the older advisories as well). 11.0.10 is the newest 11.x past the release-age gate. eslint takes ^11
-  # since 10.15.0. typescript-estree 8.72.1, @vercel/queue 0.10.0 and @oclif/core 4.11.4 (pinned by
-  # @workflow/cli) still ask for ^10 but only call `minimatch(path, pattern[, options])`, which 11
-  # keeps; 11 drops `makeRe` and `AST`. Recheck those call sites on every bump of these parents, and
-  # drop each line once that parent asks for ^11 itself (npm registry, checked 2026-12-09). A range override
-  # also rewrites wider specs: drop the range line once every ^11 consumer resolves 11.0.10 or later on its own.
+  # ws 8.23.4 is the first 8.x with every fix: 8.22.0 has GHSA-37g9-w4hg-h9qr, 8.23.0 has
+  # GHSA-rx28-c24h-x234 and GHSA-w7p6-25gg-jppr, and everything before 8.23.4 has
+  # GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w (all high). Pulled in by
+  # @vercel/functions and @workflow/world-vercel. A range override also rewrites wider specs such as
+  # `>=8`, so recheck on every Workflow SDK or ws bump, and drop it once @workflow/world-vercel asks
+  # for ^8.23.4 or later (OSV, checked 2027-01-01).
+  'ws@>=8.0.0 <8.23.4': 8.23.4
   # cross-spawn 7.0.6 has GHSA-ghv9-86vm-4v8m (critical, Windows only), fixed in 7.1.x. eslint
   # (^7.0.6) and execa 5 (^7.0.3) both accept it. Drop once both resolve 7.1.2 or later on their own.
   'cross-spawn@<7.1.2': 7.1.2
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
-  '@vercel/queue>minimatch': 11.0.10
-  '@oclif/core>minimatch': 11.0.10
-  'minimatch@>=11.0.0 <11.0.10': 11.0.10
+  # minimatch 10.x has GHSA-c859-jr93-m5j4 and GHSA-g3hv-75wg-m249, with no fixed 10.x; every 11.x
+  # before 11.0.25 has GHSA-p9q2-3w37-w9wr, and some have others, so the range line lifts eslint's
+  # own ^11 too. 11.0.25 is the first release with every fix, and its @isaacs/nonrecursive-glob-match ^1.1.13
+  # leaves GHSA-69rp-mmxg-f33g behind. typescript-estree 8.72.1, @vercel/queue 0.10.0 and @oclif/core
+  # 4.11.4 (pinned by @workflow/cli) still ask for ^10 but only call
+  # `minimatch(path, pattern[, options])`, which 11 keeps; 11 drops `makeRe` and `AST`. Recheck those
+  # call sites on every bump of these parents, and drop each line once that parent asks for ^11
+  # itself. A range override also rewrites wider specs: drop the range line once every ^11 consumer
+  # resolves 11.0.25 or later on its own (npm registry and OSV, checked 2027-01-01).
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.25
+  '@vercel/queue>minimatch': 11.0.25
+  '@oclif/core>minimatch': 11.0.25
+  'minimatch@>=11.0.0 <11.0.25': 11.0.25
   # semver 6.3.1, 7.7.4 and 7.8.5 have GHSA-rfgr-cjwv-66j6 (medium), fixed in 6.3.2 and 7.8.6, the
   # same majors (both published 2026-11-02, with provenance). 6.x reaches lint tooling through
   # @babel/core; 7.x reaches the API at runtime through @workflow/core and @workflow/next, which pin
