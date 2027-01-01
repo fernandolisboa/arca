@@ -5,7 +5,7 @@ import { FoldChevron } from './fold-chevron.js';
 interface DisclosureBase {
   /** The heading, which is also the toggle's name and the region's name. */
   readonly title: string;
-  readonly level: 4 | 5;
+  readonly level: 3 | 4 | 5;
   readonly icon?: IconName;
   /** Shown before the title inside the toggle, such as a flag; decoration without a name. */
   readonly lead?: ReactNode;
@@ -41,6 +41,8 @@ export type DisclosureProps = DisclosureBase &
       }
   );
 
+const headings = { 3: 'h3', 4: 'h4', 5: 'h5' } as const;
+
 /**
  * A titled region whose body folds away behind its heading (the WAI-ARIA disclosure pattern): the
  * heading holds a button that says whether the body is open, so the heading still shows up in a
@@ -65,7 +67,7 @@ export function Disclosure({
   const open = controlled ?? own;
   const titleId = useId();
   const bodyId = useId();
-  const Heading = level === 4 ? 'h4' : 'h5';
+  const Heading = headings[level];
   const Block = region ? 'section' : 'div';
   return (
     <Block aria-labelledby={region ? titleId : undefined} className={className}>

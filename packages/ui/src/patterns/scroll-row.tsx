@@ -27,8 +27,8 @@ export function centeredScroll(
 }
 
 /**
- * The edges of a sideways row that hide content, keeping its `aria-current` item in view whenever
- * `current` changes.
+ * The edges of a sideways row that hide content, keeping its current item or selected tab in view
+ * whenever `current` changes.
  */
 export function useHiddenEdges(
   rowRef: RefObject<HTMLElement | null>,
@@ -48,7 +48,7 @@ export function useHiddenEdges(
     if (row === null) return undefined;
     // The observer also reports once on its own, after the router restored the scroll it had saved.
     const observer = new ResizeObserver(() => {
-      const item = row.querySelector<HTMLElement>('[aria-current]');
+      const item = row.querySelector<HTMLElement>('[aria-current], [aria-selected="true"]');
       if (item !== null) {
         const { left, width } = item.getBoundingClientRect();
         const start = left - row.getBoundingClientRect().left + row.scrollLeft;
@@ -97,24 +97,27 @@ export function MoreEdge({
 
 /**
  * A list on one line that scrolls sideways, saying so at each edge that hides items. `className`
- * styles the list, which must scroll (`overflow-x-auto`).
+ * styles the list, which must scroll (`overflow-x-auto`). The fades cover the frame around it, so
+ * a horizontal margin goes in `frameClassName`: on the list, it would draw items past the arrows.
  */
 export function ScrollRow({
   current,
   className,
+  frameClassName = '',
   fadeClass = 'from-bg',
   children,
 }: {
   /** The id of the `aria-current` item, brought into view when it changes. */
   readonly current?: string | undefined;
   readonly className: string;
+  readonly frameClassName?: string;
   readonly fadeClass?: string;
   readonly children: ReactNode;
 }) {
   const rowRef = useRef<HTMLUListElement>(null);
   const hidden = useHiddenEdges(rowRef, current);
   return (
-    <div className="relative min-w-0">
+    <div className={`relative min-w-0 ${frameClassName}`}>
       <ul ref={rowRef} className={`scroll-px-12 [scrollbar-width:none] ${className}`}>
         {children}
       </ul>

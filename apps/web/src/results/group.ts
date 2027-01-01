@@ -109,6 +109,55 @@ export function rowGroups(rows: readonly RouteRow[]): readonly RowGroup[] {
   });
 }
 
+/** The status every member has on a route with several of them, written once for all. */
+export function sharedStatus(results: readonly RouteResult[]): Status | undefined {
+  const [first, ...others] = results;
+  return others.length > 0 && others.every(({ status }) => status === first?.status)
+    ? first?.status
+    : undefined;
+}
+
+/** The members of a route by status, each status where its first member stood. */
+export function resultsByStatus(results: readonly RouteResult[]) {
+  return [...Map.groupBy(results, ({ status }) => status)].map(([status, own]) => ({
+    status,
+    principalIds: own.map(({ principalId }) => principalId),
+  }));
+}
+
+/** The first route of the country a link from another screen names. */
+const linkedRow = (rows: readonly RouteRow[], country: string | undefined) =>
+  rows.find(({ route }) => route.country === country);
+
+/**
+ * The standings open before the person folds any: the first, which holds the best routes; the ones
+ * with the route a link points to or the person last opened; every one during a search.
+ */
+export function openStandings(
+  groups: readonly RowGroup[],
+  {
+    searching,
+    linkedCountry,
+    openedRouteId,
+  }: {
+    readonly searching: boolean;
+    readonly linkedCountry: string | undefined;
+    readonly openedRouteId: string | undefined;
+  },
+): ReadonlySet<Standing> {
+  const linked = linkedRow(
+    groups.flatMap(({ rows }) => rows),
+    linkedCountry,
+  )?.routeId;
+  const holdsWanted = ({ rows }: RowGroup) =>
+    rows.some(({ routeId }) => routeId === linked || routeId === openedRouteId);
+  return new Set(
+    groups
+      .filter((group, index) => index === 0 || searching || holdsWanted(group))
+      .map(({ standing }) => standing),
+  );
+}
+
 /** Whether a row answers the search, by its country's name or its title. */
 export function rowMatches(
   row: RouteRow,
@@ -138,8 +187,7 @@ export function selectedRoute(
   wide: boolean,
 ): Selection | undefined {
   if (chosen != null && shown.some(({ routeId }) => routeId === chosen.routeId)) return chosen;
-  const linked =
-    chosen === undefined ? shown.find(({ route }) => route.country === linkedCountry) : undefined;
+  const linked = chosen === undefined ? linkedRow(shown, linkedCountry) : undefined;
   const first = (linked ?? (wide ? shown[0] : undefined))?.results[0];
   return first === undefined
     ? undefined

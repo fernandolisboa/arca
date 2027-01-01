@@ -1801,6 +1801,8 @@ export const ptBR = {
     clearStars: 'Tirar a nota',
     clearStarsFor: 'Tirar a nota de {criterion} em {country}',
     fewDataTitle: 'Poucos dados',
+    fewDataCount: 'Poucos dados ({count})',
+    moreCountries: '{count, plural, one {Mais # país} other {Mais # países}}',
     fewDataLead:
       'Menos da metade do seu peso tem nota nestes países. Dê estrelas a eles nos critérios sem sugestão do Arca para que entrem no ranking.',
     hiddenTitle: 'Países ocultos',

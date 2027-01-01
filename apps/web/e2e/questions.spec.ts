@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addPerson, family, signedIn } from './case-accounts.js';
 import { pickCountry } from './country-picker.js';
 import { resetRateLimits } from './postgres/accounts.js';
+import { sliverPastEdges } from './layouts.js';
 import { watchProblems } from './problems.js';
 import { databaseServer } from './servers.js';
 
@@ -258,6 +259,14 @@ test.describe('with a browser in English', () => {
 
     const people = page.getByRole('navigation', { name: 'Respostas de' });
     const child = people.getByRole('button', { name: /^Criança/ });
+    if ((page.viewportSize()?.width ?? 0) < 640) {
+      // Narrower than any phone in use, so three people are enough to overflow the row.
+      const phone = page.viewportSize() ?? { width: 390, height: 844 };
+      await page.setViewportSize({ ...phone, width: 280 });
+      await expect(people.locator('[data-more-edge="end"]')).toBeVisible();
+      expect(await sliverPastEdges(people)).toBe(0);
+      await page.setViewportSize(phone);
+    }
     const total = async () => Number(/\/(\d+)/.exec((await child.textContent()) ?? '')?.[1]);
     await child.click();
     const asked = await total();
@@ -500,4 +509,70 @@ test('keeps everyone’s status in view on Rotas with four people in the plan (#
     ).length;
   });
   expect(cut).toBe(0);
+  // A status they all share is written once in the row, and each member's button still says it.
+  for (const button of await first.getByRole('button').all()) {
+    await expect(button).toHaveAccessibleName(
+      /como requerente principal: .*(Elegível|elegível|Faltam|Depende|Indisponível)/,
+    );
+  }
+});
+
+test('folds the routes past the first group on Rotas, and a link opens the one it is about', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  await signedIn(page);
+  await family(page);
+  await page.goto(`${databaseServer.origin}/family/results`);
+  const list = routesOf(page);
+  const waiting = page.getByText(/^Ainda sem versão ativa/);
+  await expect(list.or(waiting).first()).toBeVisible();
+  const open = list.getByRole('button', { name: /^Falta informação para decidir/ });
+  test.skip((await open.count()) === 0, 'another test left too few active versions');
+  await expect(open).toHaveAttribute('aria-expanded', 'false');
+  const japan = list.getByRole('listitem').filter({ hasText: 'Japão' });
+  await expect(japan).toHaveCount(0);
+
+  const search = page.getByRole('searchbox', { name: 'Buscar país ou rota' });
+  await search.fill('japão');
+  await expect(japan.first()).toBeVisible();
+  // A group closed in one search does not hide what the next one finds.
+  await open.click();
+  await expect(japan).toHaveCount(0);
+  await search.fill('japã');
+  await expect(japan.first()).toBeVisible();
+  await search.fill('japão');
+  await expect(japan.first()).toBeVisible();
+  await search.fill('');
+  await expect(japan).toHaveCount(0);
+
+  // A group the person opened is still open when they come back.
+  await open.click();
+  await expect(japan.first()).toBeVisible();
+  await page.getByRole('link', { name: 'Voltar para Comparar destinos' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Comparar destinos' })).toBeVisible();
+  await page.goBack();
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
+
+  await page.goto(`${databaseServer.origin}/compare`);
+  const country = page.getByRole('row').or(page.getByRole('article')).filter({ hasText: 'Japão' });
+  await country.getByRole('link', { name: 'Ver as rotas' }).click();
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
+  await expect(japan.first()).toBeInViewport();
+
+  // Closed, then reached by the same link: it opens again.
+  await open.click();
+  await expect(open).toHaveAttribute('aria-expanded', 'false');
+  await page.goBack();
+  await country.getByRole('link', { name: 'Ver as rotas' }).click();
+  await expect(open).toHaveAttribute('aria-expanded', 'true');
+  await expect(japan.first()).toBeInViewport();
+
+  // Clearing a search keeps the route opened in it.
+  await page.goto(`${databaseServer.origin}/family/results`);
+  await search.fill('japão');
+  await japan.first().getByRole('button').first().click();
+  await search.fill('');
+  await expect(japan.first()).toBeVisible();
+  expect(problems).toEqual([]);
 });
