@@ -27,8 +27,8 @@ export function centeredScroll(
 }
 
 /**
- * The edges of a sideways row that hide content, keeping its `aria-current` item in view whenever
- * `current` changes.
+ * The edges of a sideways row that hide content, keeping its current item or selected tab in view
+ * whenever `current` changes.
  */
 export function useHiddenEdges(
   rowRef: RefObject<HTMLElement | null>,
@@ -48,7 +48,7 @@ export function useHiddenEdges(
     if (row === null) return undefined;
     // The observer also reports once on its own, after the router restored the scroll it had saved.
     const observer = new ResizeObserver(() => {
-      const item = row.querySelector<HTMLElement>('[aria-current]');
+      const item = row.querySelector<HTMLElement>('[aria-current], [aria-selected="true"]');
       if (item !== null) {
         const { left, width } = item.getBoundingClientRect();
         const start = left - row.getBoundingClientRect().left + row.scrollLeft;

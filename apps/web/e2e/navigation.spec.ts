@@ -506,6 +506,10 @@ test.describe('signed in', () => {
     await expect(page.getByRole('heading', { name: 'Rotas para a família' })).toBeVisible();
     const scrollY = () => page.evaluate(() => Math.round(window.scrollY));
     const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const waiting = page.getByRole('button', { name: /^Falta informação para decidir/ });
+    await expect.poll(height).toBeGreaterThan(1200);
+    // A folded group the person opened is open again on the way back, so the page is as tall.
+    if ((await waiting.count()) > 0) await waiting.click();
     await expect.poll(height).toBeGreaterThan(2000);
     await page.evaluate(() => {
       window.scrollTo(0, 900);
@@ -520,8 +524,10 @@ test.describe('signed in', () => {
     await expect.poll(scrollY).toBe(900);
 
     // From another document, the page has to load its routes again before it is that tall.
+    await page.mouse.wheel(0, -500);
+    await expect.poll(scrollY).toBe(400);
     await page.goto(`${databaseServer.origin}/v1/health`);
     await page.goBack();
-    await expect.poll(scrollY).toBe(900);
+    await expect.poll(scrollY).toBe(400);
   });
 });
