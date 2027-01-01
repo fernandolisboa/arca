@@ -12,7 +12,7 @@ import {
 import { keptFolds } from './kept-folds.js';
 import { reportCaught } from './monitoring.js';
 import { isSignedOut } from './session-state.js';
-import { forgetDevice, forgetVaultOf } from './vault-guard.js';
+import { forgetDevice, forgetVaultOf, forgetVaultOrReport } from './vault-guard.js';
 import { lockVault } from './vault-session.js';
 
 /**
@@ -121,7 +121,9 @@ function switchAccount(queryClient: QueryClient, previous: string): void {
 /**
  * Keeps a page left open from outliving its account. The session is asked again when another tab
  * signs in or out and when the API refuses any call; a session that ended or now belongs to
- * someone else takes everything the page held of the last one with it.
+ * someone else takes everything the page held of the last one with it. A page that loads with the
+ * session already over also deletes the vault identity this device keeps, since any sign-in here
+ * would; the push subscription stays, so its security notices still reach an expired session.
  */
 export function watchAccount(queryClient: QueryClient): () => void {
   const { queryKey } = sessionQuery;
@@ -130,15 +132,22 @@ export function watchAccount(queryClient: QueryClient): () => void {
     void queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false });
   };
   const onOtherTab = () => {
+    // An answer still on its way predates the change, and a page without a session would wait for it.
+    void queryClient.cancelQueries({ queryKey });
     void queryClient.invalidateQueries({ queryKey });
   };
   const stopRefused = onRefused(askAgain);
   otherTabs.addEventListener('message', onOtherTab);
-  const stopSession = queryClient.getQueryCache().subscribe(({ query }) => {
+  const stopSession = queryClient.getQueryCache().subscribe((event) => {
+    const { query } = event;
     const [subject] = query.queryKey as QueryKey;
     if (changing > 0 || subject !== queryKey[0]) return;
     const { data, error, status } = query.state as QueryState<SessionResponse>;
-    if (data === undefined) return;
+    if (data === undefined) {
+      const answered = event.type === 'updated' && event.action.type === 'error';
+      if (answered && isSignedOut(error)) void forgetVaultOrReport();
+      return;
+    }
     if (isSignedOut(error)) {
       endAccount(queryClient);
     } else if (status === 'success' && data.accountId !== shown) {

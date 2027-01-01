@@ -110,6 +110,12 @@ beforeEach(async () => {
 /** As a screen does, so the session is read again when it is no longer fresh. */
 const watchSession = () => new QueryObserver(queryClient, sessionQuery).subscribe(() => undefined);
 
+/** Answers that say nothing about the session. */
+const failures: [string, Error][] = [
+  ['a lost connection', new TypeError('Failed to fetch')],
+  ['a server error', new ApiError(503, 'unavailable')],
+];
+
 describe('what the page holds of an account', () => {
   it('goes on a change of account, all but the public queries', async () => {
     queryClient.setQueryData(sessionQuery.queryKey, session('ana'));
@@ -138,17 +144,61 @@ describe('what the page holds of an account', () => {
     }
   });
 
-  it.each([
-    ['a lost connection', new TypeError('Failed to fetch')],
-    ['a server error', new ApiError(503, 'unavailable')],
-  ])('goes when the session ended elsewhere, and %s does not bring it back', async (_, failure) => {
-    expect((await check(session('ana'))).data?.accountId).toBe(accountIds.ana);
-    keptFolds.set('visit', 'open', true);
-    expect((await check(new ApiError(401, 'unauthorized'))).problem).toBe('signed-out');
-    expect(held(accountKeys)).toEqual([]);
-    expect(keptFolds.of('visit')).toEqual({});
-    expect(forgetKey).toHaveBeenCalledOnce();
-    expect(await check(failure)).toEqual({ data: undefined, problem: 'unreachable' });
+  it.each(failures)(
+    'goes when the session ended elsewhere, and %s does not bring it back',
+    async (_, failure) => {
+      expect((await check(session('ana'))).data?.accountId).toBe(accountIds.ana);
+      keptFolds.set('visit', 'open', true);
+      expect((await check(new ApiError(401, 'unauthorized'))).problem).toBe('signed-out');
+      expect(held(accountKeys)).toEqual([]);
+      expect(keptFolds.of('visit')).toEqual({});
+      expect(forgetKey).toHaveBeenCalledOnce();
+      expect(await check(failure)).toEqual({ data: undefined, problem: 'unreachable' });
+    },
+  );
+
+  it('leaves no identity on the device when the page loads with the session already over', async () => {
+    apiAnswers(401);
+    const stop = watchSession();
+    await vi.waitFor(() => {
+      expect(forgetKey).toHaveBeenCalledOnce();
+    });
+    expect(held(publicKeys)).toEqual(publicKeys);
+    // Its notices still warn a person whose session only expired.
+    expect(unsubscribe).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it.each(failures)('keeps the device identity when the page loads with %s', async (_, failure) => {
+    expect((await check(failure)).problem).toBe('unreachable');
+    expect(forgetKey).not.toHaveBeenCalled();
+  });
+
+  it('keeps the device identity of a sign-in in another tab, whose news overtakes an old refusal', async () => {
+    let refuse: () => void = () => undefined;
+    respond.mockReturnValueOnce(
+      new Promise((resolve) => {
+        refuse = () => {
+          resolve(Response.json({ error: { code: 'unauthorized', message: '' } }, { status: 401 }));
+        };
+      }),
+    );
+    const stop = watchSession();
+    await vi.waitFor(() => {
+      expect(respond).toHaveBeenCalledOnce();
+    });
+    apiAnswers(session('ana'));
+    anotherTab.postMessage(null);
+    // Long enough for the news to arrive first, as it does when the old answer is held back.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    refuse();
+    await vi.waitFor(() => {
+      expect(queryClient.getQueryData(sessionQuery.queryKey)).toEqual(session('ana'));
+    });
+    // The old answer, let through above, has been read by now.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(forgetKey).not.toHaveBeenCalled();
+    stop();
   });
 
   it('stays through a failure that says nothing about the session', async () => {
