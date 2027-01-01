@@ -3626,6 +3626,9 @@
                     "resealDue": {
                       "type": "boolean"
                     },
+                    "secretUnsaved": {
+                      "type": "boolean"
+                    },
                     "rotationDue": {
                       "type": "boolean"
                     }
@@ -3633,6 +3636,7 @@
                   "required": [
                     "recipient",
                     "resealDue",
+                    "secretUnsaved",
                     "rotationDue"
                   ]
                 }
@@ -3767,14 +3771,23 @@
       },
       "delete": {
         "operationId": "resetVault",
-        "summary": "Deletes the vault's recipients, envelopes and sharing state, so it can be set up again, after a sensitive_settings step-up; 403 step_up_required, 404 not_found before set-up, 409 vault_has_documents while the account owns a document",
+        "summary": "Deletes the vault's recipients, envelopes and sharing state, so it can be set up again, after a sensitive_settings step-up whose fields carry its current recipient; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the recipient is still current, 409 vault_has_documents while the account owns a document",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {},
+                "properties": {
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 2100,
+                    "pattern": "^age1pq1[02-9ac-hj-np-z]+$"
+                  }
+                },
+                "required": [
+                  "recipient"
+                ],
                 "additionalProperties": false
               }
             }
@@ -4010,7 +4023,7 @@
     "/vault/rotate": {
       "post": {
         "operationId": "rotateVaultIdentity",
-        "summary": "Makes a new identity's recipient current, with its envelopes, and marks the old one rotated, keeping its envelopes, after a sensitive_settings step-up whose target is the rotated recipient and whose fields carry the new one; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the recipient named is still current and the kept recovery envelopes name exactly the account's recipients, 409 sharing_state_changed unless the request re-tags exactly the stored sharing state's version, 400 invalid_request for a credential that is not an active passkey of the account",
+        "summary": "Makes a new identity's recipient current, with its envelopes, and marks the old one rotated, keeping its envelopes, after a sensitive_settings step-up whose target is the rotated recipient and whose fields carry the new one; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the recipient named is still current and the kept recovery envelopes name exactly the account's recipients and the envelopes they replace, 409 sharing_state_changed unless the request re-tags exactly the stored sharing state's version, 400 invalid_request for a credential that is not an active passkey of the account",
         "requestBody": {
           "required": true,
           "content": {
@@ -4117,11 +4130,16 @@
                           "minLength": 86,
                           "maxLength": 21846,
                           "format": "base64url"
+                        },
+                        "replaces": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{43}$"
                         }
                       },
                       "required": [
                         "recipientId",
-                        "ciphertext"
+                        "ciphertext",
+                        "replaces"
                       ],
                       "additionalProperties": false
                     },
@@ -4187,7 +4205,7 @@
     "/vault/recovery-envelopes": {
       "put": {
         "operationId": "resealVaultRecovery",
-        "summary": "Replaces every recovery envelope at once, so the old vault recovery secret opens none, after a sensitive_settings step-up whose targets are the recipient IDs in order; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the list names exactly the account's recipients",
+        "summary": "Replaces every recovery envelope at once, so the old vault recovery secret opens none, after a sensitive_settings step-up whose targets are the recipient IDs in order; 403 step_up_required, 404 not_found before set-up, 409 vault_changed unless the list names exactly the account's recipients and the envelopes it replaces",
         "requestBody": {
           "required": true,
           "content": {
@@ -4209,11 +4227,16 @@
                           "minLength": 86,
                           "maxLength": 21846,
                           "format": "base64url"
+                        },
+                        "replaces": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{43}$"
                         }
                       },
                       "required": [
                         "recipientId",
-                        "ciphertext"
+                        "ciphertext",
+                        "replaces"
                       ],
                       "additionalProperties": false
                     },
@@ -4232,6 +4255,72 @@
         "responses": {
           "200": {
             "description": "Recovery envelopes re-sealed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "pattern": "^[a-z_]{1,64}$"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vault/recovery-envelopes/confirm": {
+      "post": {
+        "operationId": "confirmVaultSecret",
+        "summary": "Records that the person kept the vault recovery secret; 401 without a session, 409 vault_changed when another secret took its place or the vault was reset",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recoveryEnvelope": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{43}$"
+                  }
+                },
+                "required": [
+                  "recoveryEnvelope"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded",
             "content": {
               "application/json": {
                 "schema": {
@@ -4880,7 +4969,7 @@
     "/vault/documents": {
       "post": {
         "operationId": "createDocument",
-        "summary": "Adds a pending document and says where to upload its ciphertext; 401 without a session, 403 account_unconfirmed, 403 step_up_required outside a vault_unlock window, 404 not_found before the vault is set up, 409 document_quota past 300 documents or 1 GiB, 400 invalid_request for a country outside the country dataset, 429 rate_limited",
+        "summary": "Adds a pending document and says where to upload its ciphertext; 401 without a session, 403 account_unconfirmed, 403 step_up_required outside a vault_unlock window, 404 not_found before the vault is set up, 409 vault_changed unless the recipient is the current one, 409 document_quota past 300 documents or 1 GiB, 400 invalid_request for a country outside the country dataset, 429 rate_limited",
         "requestBody": {
           "required": true,
           "content": {
@@ -4906,6 +4995,11 @@
                     "maxLength": 43691,
                     "pattern": "^[A-Za-z0-9_-]+$"
                   },
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 2100,
+                    "pattern": "^age1pq1[02-9ac-hj-np-z]+$"
+                  },
                   "country": {
                     "type": "string",
                     "pattern": "^[A-Z]{2}$"
@@ -4915,7 +5009,8 @@
                   "typeKey",
                   "size",
                   "sha256",
-                  "label"
+                  "label",
+                  "recipient"
                 ],
                 "additionalProperties": false
               }

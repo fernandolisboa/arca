@@ -1,0 +1,2 @@
+ALTER TABLE "vault"."envelope" ADD COLUMN "secret_unsaved" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "vault"."envelope" ADD CONSTRAINT "envelope_unsaved_recovery" CHECK ("kind" = 'recovery' OR NOT "secret_unsaved");

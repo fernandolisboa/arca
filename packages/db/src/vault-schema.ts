@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import {
+  boolean,
   bytea,
   check,
   foreignKey,
@@ -98,6 +99,8 @@ export const envelope = vault.table(
     credentialId: text('credential_id'),
     /** The age file; ciphertext only. */
     ciphertext: bytea('ciphertext').notNull(),
+    /** Sealed to a recovery secret nobody has confirmed keeping, so it may be lost. */
+    secretUnsaved: boolean('secret_unsaved').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -114,6 +117,10 @@ export const envelope = vault.table(
     check(
       'envelope_credential_format',
       sql`${table.credentialId} ~ '^[A-Za-z0-9_-]+$' AND char_length(${table.credentialId}) BETWEEN 16 AND 1366`,
+    ),
+    check(
+      'envelope_unsaved_recovery',
+      sql`${table.kind} = 'recovery' OR NOT ${table.secretUnsaved}`,
     ),
     check('envelope_age_file', sql`octet_length(${table.ciphertext}) BETWEEN 64 AND 16384`),
     uniqueIndex('envelope_passkey_idx')
