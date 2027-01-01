@@ -64,6 +64,7 @@ const tables = {
     'credential_id',
     'ciphertext',
     'created_at',
+    'secret_unsaved',
   ],
   recipient: ['id', 'account_id', 'recipient', 'created_at', 'rotated_at'],
   sharing_state: ['account_id', 'version', 'state', 'tag', 'updated_at'],
@@ -156,8 +157,15 @@ describe('the vault schema access matrix (spec 0005, R2)', () => {
       usage: { usage: true, create: false },
       envelope: {
         SELECT: tables.envelope,
-        INSERT: ['account_id', 'recipient_id', 'kind', 'credential_id', 'ciphertext'],
-        UPDATE: ['ciphertext'],
+        INSERT: [
+          'account_id',
+          'recipient_id',
+          'kind',
+          'credential_id',
+          'ciphertext',
+          'secret_unsaved',
+        ],
+        UPDATE: ['ciphertext', 'secret_unsaved'],
         DELETE: ['*'],
       },
       recipient: {
@@ -232,6 +240,9 @@ describe('the vault schema access matrix (spec 0005, R2)', () => {
           other,
           sealed,
         ]),
+        client.query(`UPDATE vault.envelope SET secret_unsaved = true WHERE account_id = $1`, [
+          other,
+        ]),
         client.query(`DELETE FROM vault.envelope WHERE account_id = $1`, [other]),
         client.query(`UPDATE vault.recipient SET rotated_at = now() WHERE account_id = $1`, [
           other,
@@ -240,7 +251,7 @@ describe('the vault schema access matrix (spec 0005, R2)', () => {
       ]);
       return results.map((result) => result.rowCount);
     });
-    expect(changed).toEqual([0, 0, 0, 0]);
+    expect(changed).toEqual([0, 0, 0, 0, 0]);
   });
 
   it("refuses an envelope tied to another account's recipient", async () => {
@@ -312,6 +323,17 @@ describe('the vault schema access matrix (spec 0005, R2)', () => {
         ),
       ),
     ).rejects.toThrow(/envelope_credential_for_passkey/);
+  });
+
+  it('refuses a passkey envelope marked as sealed to an unsaved secret', async () => {
+    await expect(
+      as('app_api', owner, (client) =>
+        client.query(
+          `UPDATE vault.envelope SET secret_unsaved = true WHERE account_id = $1 AND kind = 'passkey_prf'`,
+          [owner],
+        ),
+      ),
+    ).rejects.toThrow(/envelope_unsaved_recovery/);
   });
 
   it('refuses an oversized recipient and a rotation dated before creation', async () => {

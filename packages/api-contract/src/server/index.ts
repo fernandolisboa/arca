@@ -69,6 +69,7 @@ export const openApiRoutes = {
   addVaultEnvelope: toOpenApiRoute(routes.addVaultEnvelope),
   rotateVaultIdentity: toOpenApiRoute(routes.rotateVaultIdentity),
   resealVaultRecovery: toOpenApiRoute(routes.resealVaultRecovery),
+  confirmVaultSecret: toOpenApiRoute(routes.confirmVaultSecret),
   resetVault: toOpenApiRoute(routes.resetVault),
   getSharingState: toOpenApiRoute(routes.getSharingState),
   storeSharingState: toOpenApiRoute(routes.storeSharingState),

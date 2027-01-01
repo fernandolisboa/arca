@@ -21,7 +21,8 @@ import { api } from './api.js';
 import { base64url, fromBase64url } from './base64url.js';
 import { reportCaught } from './monitoring.js';
 import { commonFailure, reach } from './requests.js';
-import { checkedView, rememberVersion, rotatedSharingState } from './sharing.js';
+import { sha256Of } from './sha256.js';
+import { checkedView, forgetVersion, rememberVersion, rotatedSharingState } from './sharing.js';
 import { approvedWith, openVaultWindow, stepUpFor } from './step-up.js';
 import { signOutWaitMs, within } from './time-limit.js';
 import { holdVault, type UnlockedVault } from './vault-session.js';
@@ -157,6 +158,30 @@ async function sendNewSecret(
   }
 }
 
+/** A new vault recovery secret, to show once. */
+export interface NewSecret {
+  readonly secret: string;
+  /** The SHA-256 of the current recovery envelope sealed to it, which names it to the server. */
+  readonly envelope: string;
+}
+
+const digestOf = async (ciphertext: Uint8Array) =>
+  base64url(await sha256Of(new Uint8Array(ciphertext)));
+
+/**
+ * Records that the person kept the secret, so the vault stops asking for another one. Answers
+ * whether it still opens the vault: another device may have replaced it, or reset the vault.
+ */
+export async function confirmVaultSecret({ envelope }: NewSecret): Promise<boolean> {
+  try {
+    await reach(api.call(routes.confirmVaultSecret, { recoveryEnvelope: envelope }));
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'vault_changed') return false;
+    throw error;
+  }
+}
+
 const isCurrentRecipient = (recipient: string) => async () =>
   (await api.call(routes.vaultStatus)).recipient === recipient;
 
@@ -169,7 +194,7 @@ export async function setUpVault(
   device: VaultDevice,
   accountId: string,
   screen: SecretScreen,
-): Promise<string> {
+): Promise<NewSecret> {
   const stays = trackAccount();
   const credentialId = await openVaultWindow(device.passkeys);
   const identity = await generateVaultIdentity();
@@ -191,13 +216,22 @@ export async function setUpVault(
   );
   if (sealed === undefined) await keepWrapped(device, accountId, identity, stays);
   if (stays()) holdVault({ accountId, recipient, identity, retained: [] });
-  return secret;
+  return { secret, envelope: await digestOf(recoveryEnvelope) };
 }
 
 /** The window is open but neither the passkey nor the device opened the vault. */
 export interface SecretNeeded {
   /** Opens the vault with the recovery secret, then seals for this passkey where it can. */
   readonly openWithSecret: (secret: string) => Promise<void>;
+}
+
+/** What is left when neither the passkey nor the device opened the vault. */
+export interface UnopenedVault extends SecretNeeded {
+  /**
+   * Deletes this vault, which nobody can open, so another can be set up (spec 0005, R2). The
+   * server refuses while it holds a document, or once another vault took its place.
+   */
+  readonly reset: () => Promise<void>;
 }
 
 async function check(identity: VaultIdentity, recipient: string): Promise<VaultIdentity> {
@@ -213,7 +247,7 @@ async function check(identity: VaultIdentity, recipient: string): Promise<VaultI
 export async function unlockVault(
   device: VaultDevice,
   accountId: string,
-): Promise<SecretNeeded | undefined> {
+): Promise<UnopenedVault | undefined> {
   const stays = trackAccount();
   const credentialId = await openVaultWindow(device.passkeys);
   const kept: VaultEnvelopesResponse = await reach(api.call(routes.vaultEnvelopes));
@@ -253,6 +287,7 @@ export async function unlockVault(
   const recovery = ofCurrent.find((envelope) => envelope.kind === 'recovery');
   if (recovery === undefined) throw new Error('the current recipient has no recovery envelope');
   return {
+    reset: () => resetVault(device, accountId, current.recipient),
     openWithSecret: async (secret) => {
       const identity = await check(
         await openRecoveryEnvelope(fromBase64url(recovery.ciphertext), secret),
@@ -302,28 +337,28 @@ async function sealedIdentities(vault: UnlockedVault, kept: VaultEnvelopesRespon
   const retained = await Promise.all(
     vault.retained.map(async (identity) => ({ identity, recipient: await recipientOf(identity) })),
   );
-  const withRecovery = kept.recipients.filter(({ id }) =>
-    kept.envelopes.some(({ recipientId, kind }) => recipientId === id && kind === 'recovery'),
-  );
-  return {
-    current,
-    sealed: withRecovery.map(({ id, recipient, current: isCurrent }) => {
-      const identity = isCurrent
-        ? vault.identity
-        : retained.find((candidate) => candidate.recipient === recipient)?.identity;
+  const sealed = kept.envelopes
+    .filter(({ kind }) => kind === 'recovery')
+    .map(async ({ recipientId, ciphertext }) => {
+      const recipient = kept.recipients.find(({ id }) => id === recipientId)?.recipient;
+      const identity =
+        recipientId === current.id
+          ? vault.identity
+          : retained.find((candidate) => candidate.recipient === recipient)?.identity;
       if (identity === undefined) throw new RotatedVaultIdentity();
-      return { recipientId: id, identity };
-    }),
-  };
+      return { recipientId, identity, replaces: await digestOf(fromBase64url(ciphertext)) };
+    });
+  return { current, sealed: await Promise.all(sealed) };
 }
 
 const sealedTo = (
   secret: string,
-  sealed: readonly { recipientId: string; identity: VaultIdentity }[],
+  sealed: readonly { recipientId: string; identity: VaultIdentity; replaces: string }[],
 ) =>
   Promise.all(
-    sealed.map(async ({ recipientId, identity }) => ({
+    sealed.map(async ({ recipientId, identity, replaces }) => ({
       recipientId,
+      replaces,
       ciphertext: base64url(await sealRecoveryEnvelope(identity, secret)),
     })),
   );
@@ -338,13 +373,14 @@ export async function replaceVaultSecret(
   device: VaultDevice,
   vault: UnlockedVault,
   screen: SecretScreen,
-): Promise<string> {
+): Promise<NewSecret> {
   const { current, sealed } = await sealedIdentities(vault, await keptEnvelopes(device));
   const secret = generateRecoverySecret();
   const envelopes = await sealedTo(secret, sealed);
   const own = envelopes.find(({ recipientId }) => recipientId === current.id);
   if (own === undefined) throw new WrongVaultIdentity();
-  await check(await openRecoveryEnvelope(fromBase64url(own.ciphertext), secret), vault.recipient);
+  const ownCiphertext = fromBase64url(own.ciphertext);
+  await check(await openRecoveryEnvelope(ownCiphertext, secret), vault.recipient);
   const approved = await stepUpFor(device.passkeys, {
     action: routes.resealVaultRecovery.operationId,
     targets: envelopes.map(({ recipientId }) => recipientId),
@@ -359,7 +395,30 @@ export async function replaceVaultSecret(
           recipientId === current.id && kind === 'recovery' && ciphertext === own.ciphertext,
       ),
   );
-  return secret;
+  return { secret, envelope: await digestOf(ownCiphertext) };
+}
+
+/** Deletes the vault; `not_found` means an earlier request, whose answer was lost, already did. */
+async function resetVault(
+  device: VaultDevice,
+  accountId: string,
+  recipient: string,
+): Promise<void> {
+  const stays = trackAccount();
+  const approved = await stepUpFor(device.passkeys, {
+    action: routes.resetVault.operationId,
+    targets: [],
+    fields: { recipient },
+  });
+  try {
+    await reach(approved.call(routes.resetVault, { recipient }));
+  } catch (error) {
+    if (!(error instanceof ApiError && error.code === 'not_found')) throw error;
+  }
+  forgetVersion(accountId);
+  if (device.keyStorage !== undefined && stays()) {
+    await within(signOutWaitMs, device.keyStorage.forget()).catch(reportCaught);
+  }
 }
 
 /**
@@ -429,7 +488,7 @@ export async function rotateVault(
   device: VaultDevice,
   vault: UnlockedVault,
   screen: SecretScreen,
-): Promise<string> {
+): Promise<NewSecret> {
   const stays = trackAccount();
   const view = await checkedView(vault);
   const { current, sealed } = await sealedIdentities(vault, await keptEnvelopes(device));
@@ -464,12 +523,13 @@ export async function rotateVault(
   );
   if (sharingState !== null) rememberVersion(vault.accountId, sharingState.sharingState.version);
   if (passkeyEnvelope === undefined) await keepWrapped(device, vault.accountId, identity, stays);
-  if (!stays()) return secret;
-  holdVault({
-    accountId: vault.accountId,
-    recipient,
-    identity,
-    retained: [vault.identity, ...vault.retained],
-  });
-  return secret;
+  if (stays()) {
+    holdVault({
+      accountId: vault.accountId,
+      recipient,
+      identity,
+      retained: [vault.identity, ...vault.retained],
+    });
+  }
+  return { secret, envelope: await digestOf(recoveryEnvelope) };
 }

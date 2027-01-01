@@ -1,8 +1,10 @@
 import type {
   AccountLink,
   AuditEventCode,
+  ConfirmVaultSecretRequest,
   PasskeyEnvelope,
   ResealVaultRecoveryRequest,
+  ResetVaultRequest,
   RotateVaultIdentityRequest,
   SetUpVaultRequest,
   SharingStateChange,
@@ -23,6 +25,7 @@ export type EnvelopeAdded = 'added' | 'no_vault' | 'unknown_passkey';
 export type VaultRotation =
   'rotated' | 'no_vault' | 'changed' | 'sharing_state_changed' | 'unknown_passkey';
 export type RecoveryResealed = 'resealed' | 'no_vault' | 'changed';
+export type SecretConfirmed = 'confirmed' | 'changed';
 export type SharingStateStored = 'stored' | 'no_vault' | 'vault_changed' | 'changed';
 
 /**
@@ -54,18 +57,27 @@ export interface Vault {
   ) => Promise<VaultRotation>;
   /**
    * Replaces every recovery envelope, or none: the list must name exactly the recipients that
-   * have one, so no envelope is left sealed to the old secret (spec 0003, R6).
+   * have one, so no envelope is left sealed to the old secret (spec 0003, R6), and each envelope
+   * it replaces, so a re-seal that arrives late never undoes a newer one.
    */
   readonly resealRecovery: (
     accountId: string,
     request: ResealVaultRecoveryRequest,
   ) => Promise<RecoveryResealed>;
   /**
+   * Records that the person kept the recovery secret, so `status` no longer says it is unsaved;
+   * `changed` when no current recovery envelope is the one sealed to it.
+   */
+  readonly confirmSecret: (
+    accountId: string,
+    request: ConfirmVaultSecretRequest,
+  ) => Promise<SecretConfirmed>;
+  /**
    * Deletes the recipients, their envelopes and the sharing state, for a vault whose secret was
    * lost before anything was stored in it: refused while the account owns a document, which only
-   * the lost identity opens.
+   * the lost identity opens, and `changed` when the recipient named is no longer current.
    */
-  readonly reset: (accountId: string) => Promise<VaultReset>;
+  readonly reset: (accountId: string, request: ResetVaultRequest) => Promise<VaultReset>;
   /** The sharing state as the account's device last stored it; null before the first. */
   readonly sharingState: (accountId: string) => Promise<StoredSharingState | null>;
   /**
@@ -83,7 +95,7 @@ export interface Vault {
   readonly links: (accountId: string) => Promise<AccountLink[]>;
 }
 
-export type VaultReset = 'reset' | 'no_vault' | 'has_documents';
+export type VaultReset = 'reset' | 'no_vault' | 'changed' | 'has_documents';
 
 export interface VaultSettings {
   /** A database on the app_api pool. */
@@ -121,6 +133,9 @@ interface NewEnvelope {
   readonly ciphertext: string;
 }
 
+/** An envelope's SHA-256, by which a device names the one it read. */
+const envelopeDigest = sql<Buffer>`sha256(${envelope.ciphertext})`;
+
 // The inserts name only the columns app_api may set: Drizzle's builder lists every column.
 
 /** The new current recipient's ID, or none when the account already has one. */
@@ -139,11 +154,11 @@ const insertEnvelopes = (
   rows: readonly NewEnvelope[],
 ) =>
   tx.execute(sql`
-    INSERT INTO vault.envelope (account_id, recipient_id, kind, credential_id, ciphertext)
+    INSERT INTO vault.envelope (account_id, recipient_id, kind, credential_id, ciphertext, secret_unsaved)
     VALUES ${sql.join(
       rows.map(
         ({ kind, credentialId, ciphertext }) =>
-          sql`(${accountId}, ${recipientId}, ${kind}, ${credentialId}, ${bytes(ciphertext)})`,
+          sql`(${accountId}, ${recipientId}, ${kind}, ${credentialId}, ${bytes(ciphertext)}, ${kind === 'recovery'})`,
       ),
       sql`, `,
     )}
@@ -209,6 +224,17 @@ const current = (tx: Transaction, accountId: string) =>
     .select({ id: recipient.id, recipient: recipient.recipient })
     .from(recipient)
     .where(and(eq(recipient.accountId, accountId), isNull(recipient.rotatedAt)))
+    .then(([found]) => found);
+
+/** The current recipient's recovery envelope: its digest, and whether its secret was kept. */
+const currentRecovery = (tx: Transaction, accountId: string) =>
+  tx
+    .select({ digest: envelopeDigest, secretUnsaved: envelope.secretUnsaved })
+    .from(envelope)
+    .innerJoin(recipient, eq(recipient.id, envelope.recipientId))
+    .where(
+      and(isRecipientOf(accountId), isNull(recipient.rotatedAt), eq(envelope.kind, 'recovery')),
+    )
     .then(([found]) => found);
 
 /** The accounts linked to this one, in either direction. */
@@ -336,9 +362,9 @@ export function createVault({ db, activeCredentials, emailsOf, audit }: VaultSet
 
   /**
    * Seals every kept recovery envelope again, or none unless the list names exactly the
-   * recipients that have one. The recipients are locked first, so a rotation adding one with its
-   * own recovery envelope either commits before this reads (and the list no longer matches) or
-   * waits.
+   * recipients that have one and the envelopes there now. The recipients are locked first, so a
+   * rotation adding one with its own recovery envelope either commits before this reads (and the
+   * list no longer matches) or waits.
    */
   const resealKept = async (
     tx: Transaction,
@@ -347,18 +373,21 @@ export function createVault({ db, activeCredentials, emailsOf, audit }: VaultSet
   ): Promise<RecoveryResealed> => {
     await lockRecipients(tx, accountId);
     const kept = await tx
-      .select({ recipientId: envelope.recipientId })
+      .select({ recipientId: envelope.recipientId, digest: envelopeDigest })
       .from(envelope)
       .where(and(eq(envelope.accountId, accountId), eq(envelope.kind, 'recovery')))
       .for('update');
     if (kept.length === 0) return 'no_vault';
-    const named = new Set(resealed.map(({ recipientId }) => recipientId));
-    if (kept.length !== named.size || !kept.every(({ recipientId }) => named.has(recipientId))) {
+    const replaced = new Map(resealed.map(({ recipientId, replaces }) => [recipientId, replaces]));
+    if (
+      kept.length !== replaced.size ||
+      !kept.every(({ recipientId, digest }) => replaced.get(recipientId) === base64url(digest))
+    ) {
       return 'changed';
     }
     for (const { recipientId, ciphertext } of resealed) {
       await tx.execute(sql`
-        UPDATE vault.envelope SET ciphertext = ${bytes(ciphertext)}
+        UPDATE vault.envelope SET ciphertext = ${bytes(ciphertext)}, secret_unsaved = true
          WHERE account_id = ${accountId} AND recipient_id = ${recipientId}
            AND kind = 'recovery'`);
     }
@@ -369,8 +398,14 @@ export function createVault({ db, activeCredentials, emailsOf, audit }: VaultSet
     status: (accountId) =>
       asAccount(accountId, async (tx) => {
         const found = await current(tx, accountId);
-        if (found === undefined) return { recipient: null, resealDue: false, rotationDue: false };
-        return { recipient: found.recipient, ...(await vaultDue(tx, accountId)) };
+        if (found === undefined) {
+          return { recipient: null, resealDue: false, secretUnsaved: false, rotationDue: false };
+        }
+        return {
+          recipient: found.recipient,
+          ...(await vaultDue(tx, accountId)),
+          secretUnsaved: (await currentRecovery(tx, accountId))?.secretUnsaved === true,
+        };
       }),
 
     setUp: async (accountId, request) => {
@@ -510,22 +545,36 @@ export function createVault({ db, activeCredentials, emailsOf, audit }: VaultSet
         return outcome;
       }),
 
-    reset: (accountId) =>
+    confirmSecret: (accountId, { recoveryEnvelope }) =>
+      asAccount(accountId, async (tx) => {
+        await lockRecipients(tx, accountId);
+        const found = await currentRecovery(tx, accountId);
+        if (found === undefined || base64url(found.digest) !== recoveryEnvelope) {
+          return 'changed' as const;
+        }
+        // One secret opens every kept envelope.
+        await tx
+          .update(envelope)
+          .set({ secretUnsaved: false })
+          .where(and(eq(envelope.accountId, accountId), eq(envelope.secretUnsaved, true)));
+        return 'confirmed' as const;
+      }),
+
+    reset: (accountId, { recipient: unopened }) =>
       asAccount(accountId, async (tx) => {
         // Locked first: a document created meanwhile then commits before the check below sees it.
         await lockRecipients(tx, accountId);
+        const found = await current(tx, accountId);
+        if (found === undefined) return 'no_vault';
+        if (found.recipient !== unopened) return 'changed';
         const owned = await tx
           .select({ id: document.id })
           .from(document)
           .where(eq(document.ownerId, accountId))
           .limit(1);
         if (owned.length > 0) return 'has_documents';
-        const recipients = await tx
-          .delete(recipient)
-          .where(isRecipientOf(accountId))
-          .returning({ id: recipient.id });
+        await tx.delete(recipient).where(isRecipientOf(accountId));
         await tx.delete(sharingState).where(eq(sharingState.accountId, accountId));
-        if (recipients.length === 0) return 'no_vault';
         await record(accountId, 'vault_reset');
         return 'reset';
       }),
