@@ -146,6 +146,9 @@ const backValue: Direction = 'back';
 
 /** The row of people sits on the page on a phone and in a box from 640 px. */
 const peopleFade = 'from-bg sm:from-surface';
+/** The box sits on the frame, so the edge fades stay inside its border; `-mx-1` gives focus room. */
+const peopleFrame =
+  '-mx-1 rounded-control sm:overflow-hidden sm:border sm:border-line sm:bg-surface';
 
 const personClass =
   'flex min-h-touch items-center gap-2 rounded-control border border-line px-3 font-medium transition-colors hover:bg-soft aria-[current]:border-primary aria-[current]:bg-primary aria-[current]:text-on-primary sm:border-transparent';
@@ -280,7 +283,8 @@ function Answering({
           <ScrollRow
             current={person.personId}
             fadeClass={peopleFade}
-            className="-mx-1 flex min-w-0 gap-1 overflow-x-auto rounded-control px-1 py-1 sm:border sm:border-line sm:bg-surface"
+            frameClassName={peopleFrame}
+            className="flex min-w-0 gap-1 overflow-x-auto px-1 py-1"
           >
             {questions.people.map((entry) => {
               const all = entry.steps.flatMap(({ questions: asked }) => asked);

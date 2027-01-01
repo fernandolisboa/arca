@@ -414,6 +414,7 @@ test.describe('cards and sky', () => {
           .getByRole('listitem')
           .first(),
       ).toBeVisible();
+      expect(await emptyCards(), `${style}, admin`).toEqual([]);
       expect(await unevenRows(page), `${style}, admin`).toEqual([]);
     }
   });

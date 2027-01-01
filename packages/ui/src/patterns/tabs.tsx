@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react';
+import { useHiddenEdges } from './scroll-row.js';
 
 export interface Tab<V extends string> {
   readonly value: V;
@@ -54,9 +55,9 @@ export function nextTabIndex(key: string, index: number, count: number): number 
 export const phoneBottomBarClass =
   'max-md:sticky max-md:bottom-[var(--shell-bottom,0px)] max-md:z-10';
 
-/** Chips on one line that scrolls, fading out at the edge that holds more. */
-const scrollingChips =
-  'overflow-x-auto max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]';
+/** Fades the row out at each edge that hides tabs, on whatever ground it sits. */
+const edgeFades =
+  'data-hidden-start:[--fade-start:2rem] data-hidden-end:[--fade-end:2rem] [mask-image:linear-gradient(to_right,transparent,#000_var(--fade-start,0px),#000_calc(100%-var(--fade-end,0px)),transparent)]';
 
 /**
  * The ARIA tabs pattern for a screen that renders only the selected panel: arrow keys, Home and
@@ -71,6 +72,8 @@ export function Tabs<V extends string>({
   className = '',
   wrap = false,
 }: TabsProps<V>) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const hidden = useHiddenEdges(rowRef, value);
   const buttonsRef = useRef(new Map<string, HTMLButtonElement>());
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = nextTabIndex(
@@ -86,10 +89,13 @@ export function Tabs<V extends string>({
   };
   return (
     <div
+      ref={rowRef}
       role="tablist"
+      data-hidden-start={hidden.start ? '' : undefined}
+      data-hidden-end={hidden.end ? '' : undefined}
       aria-label={label}
       onKeyDown={move}
-      className={`flex gap-1.5 [scrollbar-width:none] md:gap-6 md:border-b md:border-line ${wrap ? 'max-md:flex-wrap md:overflow-x-auto' : scrollingChips} ${className}`}
+      className={`flex gap-1.5 [scrollbar-width:none] md:gap-6 md:border-b md:border-line ${wrap ? 'max-md:flex-wrap md:overflow-x-auto' : `overflow-x-auto ${edgeFades}`} ${className}`}
     >
       {tabs.map((tab) => {
         const selected = tab.value === value;

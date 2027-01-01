@@ -75,7 +75,7 @@ export const columnsClass: Readonly<Record<SideAt, string>> = {
 const loadingBlock = 'animate-stage-pulse rounded-card bg-soft';
 
 /** Quiet blocks where the content is about to be; the words are for screen readers. */
-export function LoadingBlocks({ side }: { readonly side?: SideAt }) {
+export function LoadingBlocks({ side, above = false }: Pick<PageLoadingProps, 'side' | 'above'>) {
   const { t } = useTranslation();
   const blocks = (
     <>
@@ -89,6 +89,7 @@ export function LoadingBlocks({ side }: { readonly side?: SideAt }) {
         {t('session.loading')}
       </p>
       <div aria-hidden="true" className="flex flex-col gap-5">
+        {above && <div className={`${loadingBlock} h-80 max-lg:hidden`} />}
         {side === undefined ? (
           blocks
         ) : (
@@ -106,16 +107,18 @@ export interface PageLoadingProps {
   /** Left out when the lead itself waits for the data. */
   readonly lead?: string;
   readonly side?: SideAt;
+  /** On a wide screen, that page starts with a block across both columns. */
+  readonly above?: boolean;
 }
 
 /**
  * A page while its data loads, already as wide and as divided as the page that replaces it, so
  * nothing jumps. `side` is where that page keeps its side column, if it has one.
  */
-export function PageLoading({ title, lead, side }: PageLoadingProps) {
+export function PageLoading({ title, lead, side, above = false }: PageLoadingProps) {
   return (
     <Page title={title} {...(lead === undefined ? {} : { lead })}>
-      <LoadingBlocks {...(side === undefined ? {} : { side })} />
+      <LoadingBlocks above={above} {...(side === undefined ? {} : { side })} />
     </Page>
   );
 }

@@ -19,6 +19,7 @@ import type { CompareWords, ComparedCountry, Criterion } from './words.js';
 export function CountryCard({
   country,
   row,
+  folded,
   criteria,
   preferences,
   change,
@@ -27,6 +28,8 @@ export function CountryCard({
   readonly country: ComparedCountry;
   /** Its place in the list, counted from 0, for the bar's staggered growth. */
   readonly row: number;
+  /** Behind the list's fold: hidden, unless its details were opened. */
+  readonly folded: boolean;
   readonly criteria: DestinationComparison['criteria'];
   readonly preferences: Preferences;
   readonly change: (edit: Edit) => void;
@@ -36,6 +39,8 @@ export function CountryCard({
   const nameId = useId();
   const detailsId = useId();
   const [open, setOpen] = useState(false);
+  // Outlives closed details, so the card does not vanish under the person's finger.
+  const [used, setUsed] = useState(false);
   const name = words.country(country.country);
   const scores = new Map(country.scores.map((score) => [score.criterion, score]));
   // The weights the person just chose decide what is listed; the scores catch up with the API.
@@ -43,7 +48,7 @@ export function CountryCard({
   const counted = criteria.filter((criterion) => weightOf(criterion) > 0);
   const total = country.total === null ? null : words.decimal(country.total);
   return (
-    <li>
+    <li hidden={folded && !used}>
       <article aria-labelledby={nameId} className={`${cardClass} flex flex-col gap-1 px-4 py-2.5`}>
         <div className="flex items-baseline gap-3">
           {country.rank !== null && (
@@ -106,6 +111,7 @@ export function CountryCard({
             {...(open ? { 'aria-controls': detailsId } : {})}
             onClick={() => {
               setOpen(!open);
+              setUsed(true);
             }}
           >
             {t('compare.details', { criteria: counted.length })}
