@@ -19,6 +19,7 @@
     "@arca/scripts": "workspace:*",
     "@arca/security-policy": "workspace:*",
     "@arca/tsconfig": "workspace:*",
+    "@arca/web": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "eslint": "catalog:",

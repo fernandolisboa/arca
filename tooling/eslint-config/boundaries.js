@@ -378,6 +378,15 @@ export const modelGateway = {
   ],
 };
 
+const webBuildOnly =
+  'apps/api declares @arca/web only so that a change to it deploys; its build is served as static files, never imported (spec 0001, R2).';
+
+/** @type {Restrictions} */
+export const webBuild = {
+  paths: [{ name: '@arca/web', message: webBuildOnly }],
+  patterns: [{ regex: '^@arca/web/', message: webBuildOnly }],
+};
+
 /**
  * @param {Restrictions[]} kinds
  * @returns {import('eslint').Linter.RulesRecord}

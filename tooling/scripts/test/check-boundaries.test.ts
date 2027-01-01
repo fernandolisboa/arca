@@ -11,6 +11,7 @@ function manifest(dir: string, name: string, fields: Record<string, Record<strin
 const workspace: Manifest[] = [
   parseManifest(root, JSON.stringify({ name: 'arca' })),
   manifest('packages/domain', '@arca/domain'),
+  manifest('apps/web', '@arca/web'),
   manifest('packages/api-contract', '@arca/api-contract'),
   manifest('packages/ui', '@arca/ui'),
   manifest('packages/i18n', '@arca/i18n'),
@@ -48,6 +49,7 @@ describe('boundary matrix', () => {
     ['apps/web', '@arca/web', 'dependencies', '@arca/domain'],
     ['apps/web', '@arca/web', 'devDependencies', '@arca/db'],
     ['apps/api', '@arca/api', 'peerDependencies', '@arca/ui'],
+    ['packages/ui', '@arca/ui', 'devDependencies', '@arca/web'],
     ['packages/ui', '@arca/ui', 'optionalDependencies', '@arca/platform'],
     ['packages/domain', '@arca/domain', 'dependencies', '@arca/db'],
     ['packages/db', '@arca/db', 'devDependencies', '@arca/domain'],
@@ -57,6 +59,21 @@ describe('boundary matrix', () => {
       { where: `${name} ${field}.${dependency}`, problem: 'is not allowed by the boundary matrix' },
     ]);
   });
+
+  it('accepts apps/web as a build dependency of apps/api', () => {
+    expect(
+      check(manifest('apps/api', '@arca/api', { devDependencies: { '@arca/web': 'workspace:*' } })),
+    ).toEqual([]);
+  });
+
+  it.each(['dependencies', 'peerDependencies', 'optionalDependencies'])(
+    'rejects apps/web in the apps/api %s',
+    (field) => {
+      expect(
+        check(manifest('apps/api', '@arca/api', { [field]: { '@arca/web': 'workspace:*' } })),
+      ).toHaveLength(1);
+    },
+  );
 
   it('rejects tooling outside devDependencies', () => {
     expect(

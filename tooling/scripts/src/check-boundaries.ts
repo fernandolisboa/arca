@@ -39,6 +39,14 @@ export const allowedDependencies: Readonly<Record<string, readonly string[]>> = 
   '@arca/vault': [],
 };
 
+/**
+ * Workspace packages whose build a package ships without importing them, declared in
+ * devDependencies so Vercel, which reads only package.json, deploys when they change.
+ */
+const buildOnlyDependencies: Readonly<Record<string, readonly string[]>> = {
+  '@arca/api': ['@arca/web'],
+};
+
 export function checkBoundaries(manifests: readonly Manifest[], rootDir: string): Violation[] {
   const workspaceNames = new Set(manifests.map((manifest) => manifest.name));
   const toolingNames = new Set(
@@ -70,7 +78,13 @@ export function checkBoundaries(manifests: readonly Manifest[], rootDir: string)
               problem: 'tooling packages are allowed in devDependencies only',
             });
           }
-        } else if (isTooling || !(allowed ?? []).includes(name)) {
+        } else if (
+          isTooling ||
+          !(
+            (allowed ?? []).includes(name) ||
+            (field === 'devDependencies' && buildOnlyDependencies[manifest.name]?.includes(name))
+          )
+        ) {
           violations.push({ where, problem: 'is not allowed by the boundary matrix' });
         }
       }

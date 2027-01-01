@@ -60,7 +60,7 @@ tooling/
 | Package | May depend on |
 | --- | --- |
 | `apps/web` | `api-contract`, `ui`, `i18n`, `platform`, `telemetry` (added by [spec 0004](0004-real-data-readiness.md)), `vault` (added by [spec 0005](0005-vault-devices-and-notifications.md)) |
-| `apps/api` | `domain`, `api-contract`, `db`, `knowledge` (added by [spec 0002](0002-rules-engine-and-knowledge-base.md)), `i18n` (added by [spec 0003](0003-identity-and-access.md), for email), `telemetry` (added by spec 0004) |
+| `apps/api` | `domain`, `api-contract`, `db`, `knowledge` (added by [spec 0002](0002-rules-engine-and-knowledge-base.md)), `i18n` (added by [spec 0003](0003-identity-and-access.md), for email), `telemetry` (added by spec 0004); `apps/web` in `devDependencies` only, as a build it serves and never imports ([ADR-0030](../adr/0030-no-preview-builds.md)) |
 | `packages/ui` | `i18n` |
 | `packages/knowledge` | `domain` (added by spec 0002) |
 | `packages/platform` | `vault`, for types only (added by spec 0005; ESLint fails any import that would load it at run time) |
@@ -71,6 +71,7 @@ tooling/
   - `packages/domain`: no imports of `node:*`, database clients, HTTP clients or `fetch`; no `Date.now()` or `new Date()` without arguments (time is passed in).
   - `apps/web`, `packages/ui`: no `navigator.userAgent`, `navigator.platform` or `navigator.userAgentData`; no imports of Capacitor or Tauri APIs (native access goes through `packages/platform`); `i18next/no-literal-string` in JSX, so text goes through i18n; React rules from `@eslint-react/eslint-plugin` and `eslint-plugin-react-hooks`.
   - `apps/web`: imports from `@arca/api-contract` only through `@arca/api-contract/client`.
+  - `apps/api`: no imports of `@arca/web`, static or dynamic.
   - `packages/api-contract/src/routes` and `src/client`: no imports of `hono` or `@hono/*`.
   - `apps/api/src/workflows`: `start` from `workflow/api` may be imported only by the shared start helper (R6).
   - `packages/knowledge/src`: the `packages/domain` rules, since the runtime entry is pure; its build scripts and tests read files; only its entry points import the built catalog ([spec 0002](0002-rules-engine-and-knowledge-base.md) R1).
