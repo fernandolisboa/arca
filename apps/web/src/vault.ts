@@ -18,7 +18,7 @@ import {
   splitIdentities,
   type VaultIdentity,
 } from '@arca/vault';
-import { trackAccount } from './account-generation.js';
+import { requireAccount, trackAccount } from './account-generation.js';
 import { api } from './api.js';
 import { base64url, fromBase64url } from './base64url.js';
 import { reportCaught } from './monitoring.js';
@@ -242,13 +242,14 @@ async function dropReplaced(
 /**
  * Makes sure this device opens the vault without the secret about to be replaced: a cancelled
  * passkey prompt at the unlock leaves it with no envelope and nothing wrapped. Answers whether it
- * keeps identities wrapped, rather than sealed for the passkey.
+ * keeps identities wrapped, or must now, rather than sealed for the passkey.
  */
-async function opensWrapped(
+async function ensureOpensHere(
   device: VaultDevice,
   vault: UnlockedVault,
   kept: VaultEnvelopesResponse,
   credentialId: string,
+  stays: () => boolean,
 ): Promise<boolean> {
   if ((await wrappedIdentities(device, vault.accountId)).has(vault.recipient)) return true;
   const current = kept.recipients.find((candidate) => candidate.current);
@@ -258,6 +259,7 @@ async function opensWrapped(
   if (hasEnvelope) return false;
   const sealed = await sealForPasskey(device, vault.identity, credentialId);
   if (sealed === undefined) return true;
+  requireAccount(stays);
   await addEnvelope(vault.recipient, credentialId, sealed);
   return false;
 }
@@ -523,7 +525,7 @@ export async function replaceVaultSecret(
     targets: envelopes.map(({ recipientId }) => recipientId),
   });
   // A page lost before the secret is kept would leave these sealed to one nobody saw (#666).
-  if (await opensWrapped(device, vault, kept, credentialId)) {
+  if (await ensureOpensHere(device, vault, kept, credentialId, stays)) {
     await wrapAlso(device, vault.accountId, identitiesOf(vault), stays);
   }
   // Every envelope is replaced or none, so the current one tells for all.
@@ -649,11 +651,13 @@ export async function rotateVault(
     targets: [current.id],
     fields: { recipient },
   });
+  // First, so a retry does not repeat it when the browser refuses the next prompt.
+  const keepsWrapped = await ensureOpensHere(device, vault, kept, credentialId, stays);
   const passkeyEnvelope = await sealForPasskey(device, identity, credentialId);
   // Before it is sent: a page lost later, until the secret is kept, still opens them all (#666).
   if (passkeyEnvelope === undefined) {
     await wrapAlso(device, vault.accountId, [identity, ...identitiesOf(vault)], stays);
-  } else if (await opensWrapped(device, vault, kept, credentialId)) {
+  } else if (keepsWrapped) {
     await wrapAlso(device, vault.accountId, identitiesOf(vault), stays);
   }
   await sendNewSecret(
