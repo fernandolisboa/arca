@@ -294,6 +294,16 @@ export const sessionReviews: readonly SessionReview[] = [
       { routeId: 'gb-skilled-worker', number: 5 },
     ],
   },
+  {
+    id: '2027-01-pt',
+    migration: 'knowledge_session_review_2027_01_pt',
+    versions: [
+      { routeId: 'pt-d7', number: 9 },
+      { routeId: 'pt-d8', number: 9 },
+      { routeId: 'pt-d2', number: 2 },
+      { routeId: 'pt-d3', number: 2 },
+    ],
+  },
 ];
 
 /** A reviewed version as its migration stores it, with the hash of its cases the decision binds. */
