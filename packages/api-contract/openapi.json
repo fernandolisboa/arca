@@ -3950,7 +3950,7 @@
       },
       "post": {
         "operationId": "addVaultEnvelope",
-        "summary": "Adds a passkey's envelope for the current recipient, within a vault_unlock window, keeping one already there; 403 step_up_required, 404 not_found before the vault is set up, 400 invalid_request for a credential that is not an active passkey of the account",
+        "summary": "Adds a passkey's envelope for the current recipient, within a vault_unlock window, keeping one already there; 403 step_up_required, 404 not_found before the vault is set up, 409 vault_changed unless the recipient is the current one, 400 invalid_request for a credential that is not an active passkey of the account",
         "requestBody": {
           "required": true,
           "content": {
@@ -3967,11 +3967,17 @@
                     "minLength": 86,
                     "maxLength": 21846,
                     "format": "base64url"
+                  },
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 2100,
+                    "pattern": "^age1pq1[02-9ac-hj-np-z]+$"
                   }
                 },
                 "required": [
                   "credentialId",
-                  "ciphertext"
+                  "ciphertext",
+                  "recipient"
                 ],
                 "additionalProperties": false
               }
@@ -5522,7 +5528,7 @@
     "/vault/documents/replace": {
       "post": {
         "operationId": "replaceDocuments",
-        "summary": "Approves new ciphertext for confirmed documents the account owns, encrypted to the given linked accounts, and says where to upload each; for sharing, revoking and rotating; needs a consumed vault_write step-up for this exact request; 401 without a session, 403 step_up_required, 404 not_found unless every document is a confirmed one of the account, 409 not_linked for an account without a link, 409 document_quota",
+        "summary": "Approves new ciphertext for confirmed documents the account owns, encrypted to the given linked accounts, and says where to upload each; for sharing, revoking and rotating; needs a consumed vault_write step-up for this exact request; 401 without a session, 403 step_up_required, 404 not_found unless every document is a confirmed one of the account, 409 vault_changed unless the recipient is the current one, 409 not_linked for an account without a link, 409 document_quota",
         "requestBody": {
           "required": true,
           "content": {
@@ -5530,6 +5536,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 2100,
+                    "pattern": "^age1pq1[02-9ac-hj-np-z]+$"
+                  },
                   "recipients": {
                     "type": "array",
                     "items": {
@@ -5575,6 +5586,7 @@
                   }
                 },
                 "required": [
+                  "recipient",
                   "recipients",
                   "documents"
                 ],

@@ -148,7 +148,7 @@ function Vault() {
           part="vault"
           code={secret.secret}
           onSaved={async () => {
-            const opens = await confirmVaultSecret(secret);
+            const opens = await confirmVaultSecret(vaultDevice, accountId, secret);
             // With the secret still up, so no screen shows from the status it just changed.
             await refreshStatus();
             setReplaced(!opens);

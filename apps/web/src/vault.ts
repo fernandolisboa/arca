@@ -11,12 +11,14 @@ import {
   WrongRecoverySecret,
   generateRecoverySecret,
   generateVaultIdentity,
+  joinIdentities,
   openRecoveryEnvelope,
   recipientOf,
   sealRecoveryEnvelope,
+  splitIdentities,
   type VaultIdentity,
 } from '@arca/vault';
-import { trackAccount } from './account-generation.js';
+import { requireAccount, trackAccount } from './account-generation.js';
 import { api } from './api.js';
 import { base64url, fromBase64url } from './base64url.js';
 import { reportCaught } from './monitoring.js';
@@ -25,7 +27,7 @@ import { sha256Of } from './sha256.js';
 import { checkedView, forgetVersion, rememberVersion, rotatedSharingState } from './sharing.js';
 import { approvedWith, openVaultWindow, stepUpFor } from './step-up.js';
 import { signOutWaitMs, within } from './time-limit.js';
-import { holdVault, type UnlockedVault } from './vault-session.js';
+import { holdVault, identitiesOf, type UnlockedVault } from './vault-session.js';
 
 /** What the vault screens need from the platform, so a native build can supply its own. */
 export interface VaultDevice {
@@ -59,6 +61,11 @@ const keyContext = (device: VaultDevice, accountId: string): KeyContext => ({
   relyingPartyId: device.relyingPartyId,
 });
 
+const addEnvelope = (recipient: string, credentialId: string, sealed: Uint8Array) =>
+  reach(
+    api.call(routes.addVaultEnvelope, { recipient, credentialId, ciphertext: base64url(sealed) }),
+  );
+
 /** A passkey without PRF keeps the identity wrapped on the device instead (ADR-0018). */
 async function sealForPasskey(
   device: VaultDevice,
@@ -76,23 +83,59 @@ async function sealForPasskey(
 }
 
 /**
- * Best effort: the vault is already open here, and may have a new secret still to show, so a
- * store that refuses or never answers only means asking for the secret at the next unlock. An
- * identity whose account left is not stored, and one that was being stored then is deleted after,
- * even if the next account kept its own there: it only has to give its secret again.
+ * Replaces what the device keeps wrapped. Best effort: a store that refuses or never answers only
+ * means asking for the secret at the next unlock. An identity whose account left is not stored,
+ * and one that was being stored then is deleted after, even if the next account kept its own
+ * there: it only has to give its secret again.
  */
 async function keepWrapped(
   device: VaultDevice,
   accountId: string,
-  identity: VaultIdentity,
+  identities: readonly VaultIdentity[],
   stays: () => boolean,
 ): Promise<void> {
   const { keyStorage } = device;
   if (keyStorage === undefined || !stays()) return;
-  const storing = keyStorage.store(keyContext(device, accountId), identity).then(async () => {
-    if (!stays()) await keyStorage.forget();
-  });
+  const storing = keyStorage
+    .store(keyContext(device, accountId), joinIdentities(identities))
+    .then(async () => {
+      if (!stays()) await keyStorage.forget();
+    });
   await within(signOutWaitMs, storing).catch(reportCaught);
+}
+
+/** Best effort, like {@link keepWrapped}. */
+async function forgetWrapped({ keyStorage }: VaultDevice): Promise<void> {
+  if (keyStorage === undefined) return;
+  await within(signOutWaitMs, keyStorage.forget()).catch(reportCaught);
+}
+
+/**
+ * The identities the device keeps wrapped, by recipient; none when the store holds nothing it can
+ * open or never answers.
+ */
+async function wrappedIdentities(
+  device: VaultDevice,
+  accountId: string,
+): Promise<ReadonlyMap<string, VaultIdentity>> {
+  if (device.keyStorage === undefined) return new Map();
+  try {
+    const stored = await within(
+      signOutWaitMs,
+      device.keyStorage.load(keyContext(device, accountId)),
+    );
+    if (stored.status !== 'stored') return new Map();
+    return new Map(
+      await Promise.all(
+        splitIdentities(stored.secret).map(
+          async (identity) => [await recipientOf(identity), identity] as const,
+        ),
+      ),
+    );
+  } catch (error) {
+    reportCaught(error);
+    return new Map();
+  }
 }
 
 const pause = (milliseconds: number) =>
@@ -158,28 +201,100 @@ async function sendNewSecret(
   }
 }
 
+/**
+ * Wraps these identities too, leaving any already there: it may be the identity of a rotation
+ * still on its way, or made in another tab. What is all there already is not written again, since
+ * a failed write deletes it.
+ */
+async function wrapAlso(
+  device: VaultDevice,
+  accountId: string,
+  identities: readonly VaultIdentity[],
+  stays: () => boolean,
+): Promise<void> {
+  const here = await wrappedIdentities(device, accountId);
+  const all = new Map(here);
+  for (const identity of identities) all.set(await recipientOf(identity), identity);
+  if (all.size > here.size) await keepWrapped(device, accountId, [...all.values()], stays);
+}
+
+/** Drops the wrapped identities a rotation replaced, once a secret the person kept opens them. */
+async function dropReplaced(
+  device: VaultDevice,
+  accountId: string,
+  replaced: readonly string[],
+  stays: () => boolean,
+): Promise<void> {
+  const here = await wrappedIdentities(device, accountId);
+  const left = [...here].filter(([recipient]) => !replaced.includes(recipient));
+  if (left.length === here.size || !stays()) return;
+  if (left.length === 0) await forgetWrapped(device);
+  else {
+    await keepWrapped(
+      device,
+      accountId,
+      left.map(([, identity]) => identity),
+      stays,
+    );
+  }
+}
+
+/**
+ * Makes sure this device opens the vault without the secret about to be replaced: a cancelled
+ * passkey prompt at the unlock leaves it with no envelope and nothing wrapped. Answers whether it
+ * keeps identities wrapped, or must now, rather than sealed for the passkey.
+ */
+async function ensureOpensHere(
+  device: VaultDevice,
+  vault: UnlockedVault,
+  kept: VaultEnvelopesResponse,
+  credentialId: string,
+  stays: () => boolean,
+): Promise<boolean> {
+  if ((await wrappedIdentities(device, vault.accountId)).has(vault.recipient)) return true;
+  const current = kept.recipients.find((candidate) => candidate.current);
+  const hasEnvelope = kept.envelopes.some(
+    (envelope) => envelope.recipientId === current?.id && envelope.credentialId === credentialId,
+  );
+  if (hasEnvelope) return false;
+  const sealed = await sealForPasskey(device, vault.identity, credentialId);
+  if (sealed === undefined) return true;
+  requireAccount(stays);
+  await addEnvelope(vault.recipient, credentialId, sealed);
+  return false;
+}
+
 /** A new vault recovery secret, to show once. */
 export interface NewSecret {
   readonly secret: string;
   /** The SHA-256 of the current recovery envelope sealed to it, which names it to the server. */
   readonly envelope: string;
+  /** The recipients a rotation replaced, whose identities the secret opens too. */
+  readonly replaced: readonly string[];
 }
 
 const digestOf = async (ciphertext: Uint8Array) =>
   base64url(await sha256Of(new Uint8Array(ciphertext)));
 
 /**
- * Records that the person kept the secret, so the vault stops asking for another one. Answers
- * whether it still opens the vault: another device may have replaced it, or reset the vault.
+ * Records that the person kept the secret, so the vault stops asking for another one and the
+ * device drops what it kept wrapped only until then. Answers whether the secret still opens the
+ * vault: another device may have replaced it, or reset the vault.
  */
-export async function confirmVaultSecret({ envelope }: NewSecret): Promise<boolean> {
+export async function confirmVaultSecret(
+  device: VaultDevice,
+  accountId: string,
+  { envelope, replaced }: NewSecret,
+): Promise<boolean> {
+  const stays = trackAccount();
   try {
     await reach(api.call(routes.confirmVaultSecret, { recoveryEnvelope: envelope }));
-    return true;
   } catch (error) {
     if (error instanceof ApiError && error.code === 'vault_changed') return false;
     throw error;
   }
+  await dropReplaced(device, accountId, replaced, stays);
+  return true;
 }
 
 const isCurrentRecipient = (recipient: string) => async () =>
@@ -214,9 +329,9 @@ export async function setUpVault(
       }),
     isCurrentRecipient(recipient),
   );
-  if (sealed === undefined) await keepWrapped(device, accountId, identity, stays);
+  if (sealed === undefined) await keepWrapped(device, accountId, [identity], stays);
   if (stays()) holdVault({ accountId, recipient, identity, retained: [] });
-  return { secret, envelope: await digestOf(recoveryEnvelope) };
+  return { secret, envelope: await digestOf(recoveryEnvelope), replaced: [] };
 }
 
 /** The window is open but neither the passkey nor the device opened the vault. */
@@ -239,10 +354,21 @@ async function check(identity: VaultIdentity, recipient: string): Promise<VaultI
   return identity;
 }
 
+/** Whether the person kept the latest secret and no other is due; no answer counts as no. */
+const isSecretSettled = () =>
+  reach(api.call(routes.vaultStatus)).then(
+    ({ secretUnsaved, resealDue }) => !secretUnsaved && !resealDue,
+    () => false,
+  );
+
+const isOfKept = ({ recipients }: VaultEnvelopesResponse, recipient: string) =>
+  recipients.some((candidate) => candidate.recipient === recipient);
+
 /**
  * Unlock (spec 0005, R2): the `vault_unlock` window, then this passkey's envelope through its
- * PRF ceremony, else the identity wrapped on this device, else the recovery secret. `undefined`
- * once unlocked.
+ * PRF ceremony, else the identity wrapped on this device, else the recovery secret. The ones a
+ * rotation replaced open with it when the device still keeps them all wrapped, which it does only
+ * until the secret that opens them is kept. `undefined` once unlocked.
  */
 export async function unlockVault(
   device: VaultDevice,
@@ -255,8 +381,22 @@ export async function unlockVault(
   if (current === undefined) throw new Error('the vault has no current recipient');
   const ofCurrent = kept.envelopes.filter((envelope) => envelope.recipientId === current.id);
   const own = ofCurrent.find((envelope) => envelope.credentialId === credentialId);
+  const rotated = kept.recipients.filter((candidate) => !candidate.current);
+  const here = await wrappedIdentities(device, accountId);
+  const replaced = rotated.flatMap(({ recipient }) => here.get(recipient) ?? []);
+  // One the server does not know may be of a rotation still on its way, which would seal them anew.
+  const mayRotate = [...here.keys()].some((recipient) => !isOfKept(kept, recipient));
+  if (replaced.length > 0 && !mayRotate && (await isSecretSettled())) {
+    await dropReplaced(
+      device,
+      accountId,
+      rotated.map(({ recipient }) => recipient),
+      stays,
+    );
+  }
   const hold = (identity: VaultIdentity) => {
-    if (stays()) holdVault({ accountId, recipient: current.recipient, identity, retained: [] });
+    const retained = replaced.length === rotated.length ? replaced : [];
+    if (stays()) holdVault({ accountId, recipient: current.recipient, identity, retained });
   };
 
   let sealHere = own === undefined;
@@ -274,14 +414,13 @@ export async function unlockVault(
     }
   }
 
-  const stored = await device.keyStorage?.load(keyContext(device, accountId));
-  if (stored?.status === 'stored') {
-    try {
-      hold(await check(stored.secret as VaultIdentity, current.recipient));
-      return undefined;
-    } catch {
-      await device.keyStorage?.forget();
-    }
+  const wrapped = here.get(current.recipient);
+  if (wrapped !== undefined) {
+    hold(wrapped);
+    return undefined;
+  }
+  if (here.size > 0 && ![...here.keys()].some((recipient) => isOfKept(kept, recipient))) {
+    await forgetWrapped(device);
   }
 
   const recovery = ofCurrent.find((envelope) => envelope.kind === 'recovery');
@@ -296,7 +435,7 @@ export async function unlockVault(
       if (!stays()) return;
       hold(identity);
       if (!sealHere) {
-        await keepWrapped(device, accountId, identity, stays);
+        await wrapAlso(device, accountId, [identity], stays);
         return;
       }
       // A cancelled PRF prompt leaves the vault open; the envelope waits for the next unlock.
@@ -306,11 +445,9 @@ export async function unlockVault(
           throw error;
         },
       );
-      if (sealed === undefined) await keepWrapped(device, accountId, identity, stays);
+      if (sealed === undefined) await wrapAlso(device, accountId, [identity], stays);
       if (sealed instanceof Uint8Array && stays()) {
-        await reach(
-          api.call(routes.addVaultEnvelope, { credentialId, ciphertext: base64url(sealed) }),
-        );
+        await addEnvelope(current.recipient, credentialId, sealed);
       }
     },
   };
@@ -374,28 +511,38 @@ export async function replaceVaultSecret(
   vault: UnlockedVault,
   screen: SecretScreen,
 ): Promise<NewSecret> {
-  const { current, sealed } = await sealedIdentities(vault, await keptEnvelopes(device));
+  const stays = trackAccount();
+  const kept = await keptEnvelopes(device);
+  const { current, sealed } = await sealedIdentities(vault, kept);
   const secret = generateRecoverySecret();
   const envelopes = await sealedTo(secret, sealed);
   const own = envelopes.find(({ recipientId }) => recipientId === current.id);
   if (own === undefined) throw new WrongVaultIdentity();
   const ownCiphertext = fromBase64url(own.ciphertext);
   await check(await openRecoveryEnvelope(ownCiphertext, secret), vault.recipient);
-  const approved = await stepUpFor(device.passkeys, {
+  const { client, credentialId } = await approvedWith(device.passkeys, {
     action: routes.resealVaultRecovery.operationId,
     targets: envelopes.map(({ recipientId }) => recipientId),
   });
+  // A page lost before the secret is kept would leave these sealed to one nobody saw (#666).
+  if (await ensureOpensHere(device, vault, kept, credentialId, stays)) {
+    await wrapAlso(device, vault.accountId, identitiesOf(vault), stays);
+  }
   // Every envelope is replaced or none, so the current one tells for all.
   await sendNewSecret(
     screen,
-    () => approved.call(routes.resealVaultRecovery, { envelopes }),
+    () => client.call(routes.resealVaultRecovery, { envelopes }),
     async () =>
       (await keptEnvelopes(device)).envelopes.some(
         ({ recipientId, kind, ciphertext }) =>
           recipientId === current.id && kind === 'recovery' && ciphertext === own.ciphertext,
       ),
   );
-  return { secret, envelope: await digestOf(ownCiphertext) };
+  return {
+    secret,
+    envelope: await digestOf(ownCiphertext),
+    replaced: await Promise.all(vault.retained.map(recipientOf)),
+  };
 }
 
 /** Deletes the vault; `not_found` means an earlier request, whose answer was lost, already did. */
@@ -416,9 +563,7 @@ async function resetVault(
     if (!(error instanceof ApiError && error.code === 'not_found')) throw error;
   }
   forgetVersion(accountId);
-  if (device.keyStorage !== undefined && stays()) {
-    await within(signOutWaitMs, device.keyStorage.forget()).catch(reportCaught);
-  }
+  if (stays()) await forgetWrapped(device);
 }
 
 /**
@@ -482,7 +627,8 @@ export async function openRetained(
  * the secret, the verified sharing state re-tagged under the new share key, and an envelope for
  * the approving passkey (or the identity wrapped on a device without PRF), all stored in one
  * `sensitive_settings` step-up. The replaced identity stays open here for the documents still
- * encrypted to it. Returns the secret to show once.
+ * encrypted to it, and wrapped on a device that cannot open it with the passkey until the secret
+ * is kept. Returns the secret to show once.
  */
 export async function rotateVault(
   device: VaultDevice,
@@ -491,7 +637,8 @@ export async function rotateVault(
 ): Promise<NewSecret> {
   const stays = trackAccount();
   const view = await checkedView(vault);
-  const { current, sealed } = await sealedIdentities(vault, await keptEnvelopes(device));
+  const kept = await keptEnvelopes(device);
+  const { current, sealed } = await sealedIdentities(vault, kept);
   const identity = await generateVaultIdentity();
   const recipient = await recipientOf(identity);
   const secret = generateRecoverySecret();
@@ -504,7 +651,15 @@ export async function rotateVault(
     targets: [current.id],
     fields: { recipient },
   });
+  // First, so a retry does not repeat it when the browser refuses the next prompt.
+  const keepsWrapped = await ensureOpensHere(device, vault, kept, credentialId, stays);
   const passkeyEnvelope = await sealForPasskey(device, identity, credentialId);
+  // Before it is sent: a page lost later, until the secret is kept, still opens them all (#666).
+  if (passkeyEnvelope === undefined) {
+    await wrapAlso(device, vault.accountId, [identity, ...identitiesOf(vault)], stays);
+  } else if (keepsWrapped) {
+    await wrapAlso(device, vault.accountId, identitiesOf(vault), stays);
+  }
   await sendNewSecret(
     screen,
     () =>
@@ -522,7 +677,6 @@ export async function rotateVault(
     isCurrentRecipient(recipient),
   );
   if (sharingState !== null) rememberVersion(vault.accountId, sharingState.sharingState.version);
-  if (passkeyEnvelope === undefined) await keepWrapped(device, vault.accountId, identity, stays);
   if (stays()) {
     holdVault({
       accountId: vault.accountId,
@@ -531,5 +685,9 @@ export async function rotateVault(
       retained: [vault.identity, ...vault.retained],
     });
   }
-  return { secret, envelope: await digestOf(recoveryEnvelope) };
+  return {
+    secret,
+    envelope: await digestOf(recoveryEnvelope),
+    replaced: await Promise.all(identitiesOf(vault).map(recipientOf)),
+  };
 }

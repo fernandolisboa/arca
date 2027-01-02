@@ -5,7 +5,6 @@ import {
   maxDocumentBytes,
   type ObjectUploadUrlResponse,
 } from '@arca/api-contract/routes';
-import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { createDocuments, type Documents } from '../../src/vault/documents.js';
@@ -16,7 +15,7 @@ import {
 } from '../../src/storage/object-storage.js';
 import { putObject } from '../objects.js';
 import { accountFixtures } from './accounts.js';
-import { authTestDatabase, type AuthTestDatabase } from './auth-database.js';
+import { authTestDatabase, lockWaiter, type AuthTestDatabase } from './auth-database.js';
 
 // Documents on the real migrations: requests on app_api, the jobs on app_jobs, each under the
 // account's identity, with an in-memory object store (spec 0005, R4). Synthetic data only.
@@ -122,21 +121,6 @@ const events = (accountId: string) =>
     `SELECT code, details FROM audit.event WHERE subject_account_id = $1 ORDER BY time, code`,
     [accountId],
   );
-
-/** Resolves once another connection waits for a lock this one holds. */
-async function lockWaiter(client: pg.Client) {
-  for (let waited = 0; ; waited += 1) {
-    const [blocked] = (
-      await client.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      )
-    ).rows;
-    if ((blocked?.n ?? 0) > 0) break;
-    if (waited > 200) throw new Error('the create never waited for the lock');
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 describe('creating a document (spec 0005, R4)', () => {
   it('adds a pending document under a fresh pathname with a direct upload grant', async () => {
@@ -568,6 +552,7 @@ describe('document countries', () => {
     });
     const body = randomBytes(32);
     const started = await documents.replace(accountId, {
+      recipient,
       recipients: [],
       documents: [{ documentId, size: body.length, sha256: sha256Of(body), label: newLabel }],
     });
@@ -700,6 +685,7 @@ describe('replacing, sharing and deleting documents (spec 0005, R4)', () => {
     bodies: readonly (readonly [string, Uint8Array])[],
   ) {
     return documents.replace(accountId, {
+      recipient,
       recipients: [...recipients].sort(),
       documents: bodies.map(([documentId, body]) => ({
         documentId,
@@ -823,6 +809,7 @@ describe('replacing, sharing and deleting documents (spec 0005, R4)', () => {
     ).toBe('over_quota');
     expect(
       await documents.replace(accountId, {
+        recipient,
         recipients: [],
         documents: [{ documentId, size: left + 1, sha256, label }],
       }),
@@ -830,10 +817,27 @@ describe('replacing, sharing and deleting documents (spec 0005, R4)', () => {
     expect(await replacementOf(documentId)).toEqual(earlier);
     expect(
       typeof (await documents.replace(accountId, {
+        recipient,
         recipients: [],
         documents: [{ documentId, size: left, sha256, label }],
       })),
     ).toBe('object');
+  });
+
+  it('refuses ciphertext encrypted to a vault another device replaced, keeping the old one', async () => {
+    const accountId = await owner();
+    const documentId = await confirmed(accountId);
+    await testDatabase.asAdmin(async (client) => {
+      await client.query(`UPDATE vault.recipient SET rotated_at = now() WHERE account_id = $1`, [
+        accountId,
+      ]);
+      await client.query(
+        `INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, 'age1pq1zzzz')`,
+        [accountId],
+      );
+    });
+    expect(await replacing(accountId, [], [[documentId, randomBytes(30)]])).toBe('vault_changed');
+    expect(await replacementOf(documentId)).toBeUndefined();
   });
 
   it('discards an earlier replacement still unconfirmed when a new one is approved', async () => {

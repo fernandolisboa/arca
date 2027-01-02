@@ -1205,6 +1205,12 @@ export const vaultEnvelopes = {
   response: { description: 'The envelopes', schema: VaultEnvelopesResponse },
 } as const satisfies RouteDefinition<typeof VaultEnvelopesResponse>;
 
+export const AddVaultEnvelopeRequest = PasskeyEnvelope.extend({
+  /** The recipient whose identity the envelope seals, so one of a replaced vault is never kept. */
+  recipient: VaultRecipient,
+});
+export type AddVaultEnvelopeRequest = z.infer<typeof AddVaultEnvelopeRequest>;
+
 export const AddVaultEnvelopeResponse = z.object({});
 
 export const addVaultEnvelope = {
@@ -1212,8 +1218,8 @@ export const addVaultEnvelope = {
   path: '/vault/envelopes',
   operationId: 'addVaultEnvelope',
   summary:
-    "Adds a passkey's envelope for the current recipient, within a vault_unlock window, keeping one already there; 403 step_up_required, 404 not_found before the vault is set up, 400 invalid_request for a credential that is not an active passkey of the account",
-  body: PasskeyEnvelope,
+    "Adds a passkey's envelope for the current recipient, within a vault_unlock window, keeping one already there; 403 step_up_required, 404 not_found before the vault is set up, 409 vault_changed unless the recipient is the current one, 400 invalid_request for a credential that is not an active passkey of the account",
+  body: AddVaultEnvelopeRequest,
   response: { description: 'Envelope stored', schema: AddVaultEnvelopeResponse },
 } as const satisfies RouteDefinition<typeof AddVaultEnvelopeResponse>;
 
@@ -1671,6 +1677,8 @@ const documentIds = z
   .refine((ids) => new Set(ids).size === ids.length, 'each document once');
 
 export const ReplaceDocumentsRequest = z.strictObject({
+  /** The owner's own recipient the new ciphertexts are encrypted to, which must be current. */
+  recipient: VaultRecipient,
   /**
    * The linked accounts the new ciphertexts are encrypted to, besides the owner, in ascending
    * order; the shares become exactly these. Empty shares with nobody.
@@ -1715,10 +1723,15 @@ async function labelDigest(label: string): Promise<string> {
 
 /**
  * The `vault_write` step-up's action for a replace (spec 0003, R5): the documents in order as
- * targets, and the recipients and each new object's size, SHA-256 and sealed label's SHA-256 as
- * fields, so the passkey approves exactly these ciphertexts for exactly these accounts.
+ * targets, and the owner's recipient, the accounts and each new object's size, SHA-256 and sealed
+ * label's SHA-256 as fields, so the passkey approves exactly these ciphertexts for exactly these
+ * accounts.
  */
-export async function replaceDocumentsAction({ recipients, documents }: ReplaceDocumentsRequest) {
+export async function replaceDocumentsAction({
+  recipient,
+  recipients,
+  documents,
+}: ReplaceDocumentsRequest) {
   const objects = await Promise.all(
     documents.map(
       async ({ size, sha256, label }) => `${String(size)}:${sha256}:${await labelDigest(label)}`,
@@ -1727,7 +1740,7 @@ export async function replaceDocumentsAction({ recipients, documents }: ReplaceD
   return {
     action: 'replaceDocuments',
     targets: documents.map(({ documentId }) => documentId),
-    fields: { recipients: recipients.join(','), objects: objects.join(',') },
+    fields: { recipient, recipients: recipients.join(','), objects: objects.join(',') },
   };
 }
 
@@ -1741,7 +1754,7 @@ export const replaceDocuments = {
   path: '/vault/documents/replace',
   operationId: 'replaceDocuments',
   summary:
-    'Approves new ciphertext for confirmed documents the account owns, encrypted to the given linked accounts, and says where to upload each; for sharing, revoking and rotating; needs a consumed vault_write step-up for this exact request; 401 without a session, 403 step_up_required, 404 not_found unless every document is a confirmed one of the account, 409 not_linked for an account without a link, 409 document_quota',
+    'Approves new ciphertext for confirmed documents the account owns, encrypted to the given linked accounts, and says where to upload each; for sharing, revoking and rotating; needs a consumed vault_write step-up for this exact request; 401 without a session, 403 step_up_required, 404 not_found unless every document is a confirmed one of the account, 409 vault_changed unless the recipient is the current one, 409 not_linked for an account without a link, 409 document_quota',
   body: ReplaceDocumentsRequest,
   response: {
     description: 'Where to upload each new ciphertext',

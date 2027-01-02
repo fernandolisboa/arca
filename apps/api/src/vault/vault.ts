@@ -1,8 +1,8 @@
 import type {
   AccountLink,
+  AddVaultEnvelopeRequest,
   AuditEventCode,
   ConfirmVaultSecretRequest,
-  PasskeyEnvelope,
   ResealVaultRecoveryRequest,
   ResetVaultRequest,
   RotateVaultIdentityRequest,
@@ -19,9 +19,10 @@ import { document, envelope, recipient, sharingState } from '@arca/db/vault-sche
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { AuditLog } from '../audit/log.js';
+import { anyRecipient, lockCurrent } from './current-recipient.js';
 
 export type VaultSetUp = 'created' | 'exists' | 'unknown_passkey';
-export type EnvelopeAdded = 'added' | 'no_vault' | 'unknown_passkey';
+export type EnvelopeAdded = 'added' | 'no_vault' | 'vault_changed' | 'unknown_passkey';
 export type VaultRotation =
   'rotated' | 'no_vault' | 'changed' | 'sharing_state_changed' | 'unknown_passkey';
 export type RecoveryResealed = 'resealed' | 'no_vault' | 'changed';
@@ -42,8 +43,14 @@ export interface Vault {
    * set-up.
    */
   readonly envelopes: (accountId: string) => Promise<VaultEnvelopesResponse | null>;
-  /** Stores a passkey's envelope for the current recipient, keeping one already there. */
-  readonly addEnvelope: (accountId: string, sealed: PasskeyEnvelope) => Promise<EnvelopeAdded>;
+  /**
+   * Stores a passkey's envelope for the current recipient, keeping one already there;
+   * `vault_changed` when it seals an identity another vault took the place of.
+   */
+  readonly addEnvelope: (
+    accountId: string,
+    sealed: AddVaultEnvelopeRequest,
+  ) => Promise<EnvelopeAdded>;
   /** Deletes the passkey's envelopes, for every recipient; idempotent. */
   readonly forgetPasskey: (accountId: string, credentialId: string) => Promise<void>;
   /**
@@ -165,14 +172,6 @@ const insertEnvelopes = (
     ON CONFLICT DO NOTHING`);
 
 const isRecipientOf = (accountId: string) => eq(recipient.accountId, accountId);
-
-const anyRecipient = (tx: Transaction, accountId: string) =>
-  tx
-    .select({ id: recipient.id })
-    .from(recipient)
-    .where(isRecipientOf(accountId))
-    .limit(1)
-    .then(([found]) => found);
 
 /**
  * What the vault owes, read from the account's own audit trail, which row-level security lets
@@ -471,12 +470,12 @@ export function createVault({ db, activeCredentials, emailsOf, audit }: VaultSet
       };
     },
 
-    addEnvelope: async (accountId, { credentialId, ciphertext }) => {
+    addEnvelope: async (accountId, { recipient: sealedFor, credentialId, ciphertext }) => {
       if (!(await allActive(accountId, [credentialId]))) return 'unknown_passkey';
       return asAccount(accountId, async (tx) => {
-        const found = await current(tx, accountId);
-        if (found === undefined) return 'no_vault' as const;
-        await insertEnvelopes(tx, accountId, found.id, [
+        const held = await lockCurrent(tx, accountId, sealedFor, 'share');
+        if (typeof held === 'string') return held;
+        await insertEnvelopes(tx, accountId, held.id, [
           { kind: 'passkey_prf', credentialId, ciphertext },
         ]);
         return 'added' as const;
@@ -595,19 +594,9 @@ export function createVault({ db, activeCredentials, emailsOf, audit }: VaultSet
 
     storeSharingState: (accountId, { recipient: tagger, expectedVersion, sharingState: stored }) =>
       asAccount(accountId, async (tx) => {
-        // Shared with the lock a rotation's update and a reset take, so neither runs beside this:
-        // the state is stored only for the identity still current, whose share key tagged it.
-        const [held] = await tx
-          .select({ recipient: recipient.recipient })
-          .from(recipient)
-          .where(and(eq(recipient.accountId, accountId), isNull(recipient.rotatedAt)))
-          .for('share');
-        if (held === undefined) {
-          return (await anyRecipient(tx, accountId)) === undefined
-            ? ('no_vault' as const)
-            : ('vault_changed' as const);
-        }
-        if (held.recipient !== tagger) return 'vault_changed' as const;
+        // Only for the identity still current, whose share key tagged the state.
+        const held = await lockCurrent(tx, accountId, tagger, 'share');
+        if (typeof held === 'string') return held;
         return writeSharingState(tx, accountId, { expectedVersion, sharingState: stored });
       }),
 
