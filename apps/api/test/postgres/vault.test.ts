@@ -7,7 +7,12 @@ import { createDevices, type Devices } from '../../src/auth/devices.js';
 import { createVault, type Vault, type VaultSettings } from '../../src/vault/vault.js';
 import { accountFixtures, type Account } from './accounts.js';
 import { quietNotifier } from '../notifications.js';
-import { authTestDatabase, silentLogger, type AuthTestDatabase } from './auth-database.js';
+import {
+  authTestDatabase,
+  lockWaiter,
+  silentLogger,
+  type AuthTestDatabase,
+} from './auth-database.js';
 
 // The vault's server side on the real migrations: app_api under the account's identity, the
 // active passkeys read on app_auth (spec 0005, R2). Synthetic data only.
@@ -413,6 +418,25 @@ describe('vault envelopes (spec 0005, R2)', () => {
     expect(found?.envelopes.map(({ credentialId }) => credentialId)).not.toContain(
       credentialOf(owner, 1),
     );
+  });
+
+  it('refuses an envelope that waited for a rotation to finish', async () => {
+    const owner = await fixtures.account(2);
+    const { recipient } = await setUp(owner);
+    await testDatabase.asAdmin(async (client) => {
+      await client.query('BEGIN');
+      await client.query(`UPDATE vault.recipient SET rotated_at = now() WHERE account_id = $1`, [
+        owner.accountId,
+      ]);
+      await client.query(`INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, $2)`, [
+        owner.accountId,
+        recipientText(),
+      ]);
+      const adding = addEnvelope(owner, recipient);
+      await lockWaiter(client);
+      await client.query('COMMIT');
+      expect(await adding).toBe('vault_changed');
+    });
   });
 
   it("refuses to add an envelope for another account's passkey", async () => {

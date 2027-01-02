@@ -16,6 +16,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { AuditLog } from '../audit/log.js';
 import { ciphertextType, type ObjectStorage } from '../storage/object-storage.js';
 import { uuidArray } from '../sql-arrays.js';
+import { lockCurrent } from './current-recipient.js';
 
 export type DocumentCreated =
   CreateDocumentResponse | 'no_vault' | 'vault_changed' | 'over_quota' | 'unknown_country';
@@ -186,22 +187,11 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
     ).rows[0];
 
   /**
-   * Locks the current recipient and says whether it is the one named: the lock queues the
-   * account's creates and replaces, so the quota holds, and orders them with a vault reset, which
-   * takes it before checking for documents.
+   * Locked for update, which queues the account's creates and replaces, so the quota holds, and
+   * orders them with a vault reset, which takes the lock before checking for documents.
    */
-  const lockRecipient = async (tx: Transaction, accountId: string, named: string) => {
-    const [held] = (
-      await tx.execute<{ recipient: string }>(sql`
-        SELECT recipient FROM vault.recipient
-         WHERE account_id = ${accountId} AND rotated_at IS NULL FOR UPDATE`)
-    ).rows;
-    if (held !== undefined) return held.recipient === named ? 'current' : 'vault_changed';
-    // The lock may have waited for a rotation, whose new recipient that query cannot see.
-    const rotated = await tx.execute<{ id: string }>(sql`
-      SELECT id FROM vault.recipient WHERE account_id = ${accountId} LIMIT 1`);
-    return rotated.rows.length > 0 ? 'vault_changed' : 'no_vault';
-  };
+  const lockRecipient = (tx: Transaction, accountId: string, named: string) =>
+    lockCurrent(tx, accountId, named, 'update');
 
   /** Documents and bytes held, replacements included, leaving out the replacements of `except`. */
   const usage = async (tx: Transaction, accountId: string, except: readonly string[] = []) => {
@@ -354,7 +344,7 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
           return 'unknown_country' as const;
         }
         const held = await lockRecipient(tx, accountId, recipient);
-        if (held !== 'current') return held;
+        if (typeof held === 'string') return held;
         const used = await usage(tx, accountId);
         if (
           used.documents >= documentQuota.documents ||
@@ -489,7 +479,7 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
       const discarded: string[] = [];
       const outcome = await asAccount(accountId, async (tx): Promise<ReplacementStarted> => {
         const locked = await lockRecipient(tx, accountId, recipient);
-        if (locked !== 'current') return locked === 'no_vault' ? 'not_found' : locked;
+        if (typeof locked === 'string') return locked === 'no_vault' ? 'not_found' : locked;
         const owned = await tx.execute<{ id: string }>(sql`
           SELECT id FROM vault.document
            WHERE owner_id = ${accountId} AND confirmed_at IS NOT NULL AND id IN ${listOf(ids)}

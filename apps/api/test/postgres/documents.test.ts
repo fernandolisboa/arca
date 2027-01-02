@@ -5,7 +5,6 @@ import {
   maxDocumentBytes,
   type ObjectUploadUrlResponse,
 } from '@arca/api-contract/routes';
-import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLog } from '../../src/audit/log.js';
 import { createDocuments, type Documents } from '../../src/vault/documents.js';
@@ -16,7 +15,7 @@ import {
 } from '../../src/storage/object-storage.js';
 import { putObject } from '../objects.js';
 import { accountFixtures } from './accounts.js';
-import { authTestDatabase, type AuthTestDatabase } from './auth-database.js';
+import { authTestDatabase, lockWaiter, type AuthTestDatabase } from './auth-database.js';
 
 // Documents on the real migrations: requests on app_api, the jobs on app_jobs, each under the
 // account's identity, with an in-memory object store (spec 0005, R4). Synthetic data only.
@@ -122,21 +121,6 @@ const events = (accountId: string) =>
     `SELECT code, details FROM audit.event WHERE subject_account_id = $1 ORDER BY time, code`,
     [accountId],
   );
-
-/** Resolves once another connection waits for a lock this one holds. */
-async function lockWaiter(client: pg.Client) {
-  for (let waited = 0; ; waited += 1) {
-    const [blocked] = (
-      await client.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
-      )
-    ).rows;
-    if ((blocked?.n ?? 0) > 0) break;
-    if (waited > 200) throw new Error('the create never waited for the lock');
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 describe('creating a document (spec 0005, R4)', () => {
   it('adds a pending document under a fresh pathname with a direct upload grant', async () => {

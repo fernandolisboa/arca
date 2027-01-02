@@ -124,3 +124,18 @@ export async function authTestDatabase({
     },
   };
 }
+
+/** Resolves once another connection waits for a lock this one holds. */
+export async function lockWaiter(client: pg.Client) {
+  for (let waited = 0; ; waited += 1) {
+    const [blocked] = (
+      await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+      )
+    ).rows;
+    if ((blocked?.n ?? 0) > 0) break;
+    if (waited > 200) throw new Error('nothing waited for the lock');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}

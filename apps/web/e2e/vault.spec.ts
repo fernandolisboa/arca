@@ -1084,13 +1084,16 @@ test('without PRF, a page lost during a rotation loses neither key nor document'
 
   // The server stores the rotation, and the page is gone before it hears so.
   const stored = Promise.withResolvers<undefined>();
-  await page.route('**/v1/vault/rotate', async (route) => {
-    await route.fetch();
-    stored.resolve(undefined);
-  });
+  await page.route(
+    '**/v1/vault/rotate',
+    async (route) => {
+      await route.fetch();
+      stored.resolve(undefined);
+    },
+    { times: 1 },
+  );
   await page.getByRole('button', { name: 'Trocar a chave do cofre' }).click();
   await stored.promise;
-  await page.unroute('**/v1/vault/rotate');
   await loseThePage();
   await page.getByRole('button', { name: 'Deixar para depois' }).click();
   expect(await downloaded(page, document)).toBe('synthetic birth certificate');

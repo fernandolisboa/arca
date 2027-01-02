@@ -83,7 +83,9 @@ export function identityParts(identity: Uint8Array): IdentityParts {
 
 /** Identities one after the other, for a store that keeps one secret; one alone is unchanged. */
 export function joinIdentities(identities: readonly VaultIdentity[]): Uint8Array<ArrayBuffer> {
-  return lengthPrefixed(identities.flatMap((identity) => splitLengthPrefixed(identity) ?? []));
+  return Uint8Array.from(
+    identities.flatMap((identity) => [...identityFrom(identityParts(identity))]),
+  );
 }
 
 /** The identities `joinIdentities` joined, each checked. */
