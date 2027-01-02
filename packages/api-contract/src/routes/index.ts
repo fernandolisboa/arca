@@ -1723,8 +1723,9 @@ async function labelDigest(label: string): Promise<string> {
 
 /**
  * The `vault_write` step-up's action for a replace (spec 0003, R5): the documents in order as
- * targets, and the owner's recipient, the accounts and each new object's size, SHA-256 and sealed label's SHA-256 as
- * fields, so the passkey approves exactly these ciphertexts for exactly these accounts.
+ * targets, and the owner's recipient, the accounts and each new object's size, SHA-256 and sealed
+ * label's SHA-256 as fields, so the passkey approves exactly these ciphertexts for exactly these
+ * accounts.
  */
 export async function replaceDocumentsAction({
   recipient,

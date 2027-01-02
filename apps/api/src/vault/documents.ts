@@ -343,8 +343,8 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
         if (country !== undefined && !knownCountries.has(country)) {
           return 'unknown_country' as const;
         }
-        const held = await lockRecipient(tx, accountId, recipient);
-        if (typeof held === 'string') return held;
+        const locked = await lockRecipient(tx, accountId, recipient);
+        if (typeof locked === 'string') return locked;
         const used = await usage(tx, accountId);
         if (
           used.documents >= documentQuota.documents ||
