@@ -33,11 +33,11 @@ Every quote was found again on its page by the app's quote check, which read all
 
 ## Rounds
 
-One adversarial round, on both angles: every changed value, quote, case boundary and Portuguese text against the provisions, and anything official up to 2027-01-02 that makes a route wrong in 2027. It found nothing against the rules of any version. Its two points were the year in `pt-d7`'s evidence (leftover 2) and whether every source was read again, which the quote check did. With nothing to correct in the rules, there was no second round.
+One adversarial round, on both angles: every changed value, quote, case boundary and Portuguese text against the provisions, and anything official up to 2027-01-02 that makes a route wrong in 2027. It found nothing against the rules of any version. It raised two points about the record: `pt-d7`'s evidence does not quote the decree's date of effect, which the five-passage limit keeps open (leftover 2), and whether every source was read again on the date its `verifiedAt` states, which the quote check had done, so nothing changed. With nothing to correct in the rules, there was no second round.
 
 ## Leftover
 
-1. **The leftovers of the versions before stand**: [2026-11-pt](../2026-11-pt/README.md), [2026-11-pt-documents](../2026-11-pt-documents/README.md), [2026-11-pt-d2](../2026-11-pt-d2/README.md) and [2026-11-pt-d3](../2026-11-pt-d3/README.md).
+1. **The leftovers of the versions before stand, except the 2027 minimum wage, which this review stores**: [2026-11-pt](../2026-11-pt/README.md), [2026-11-pt-documents](../2026-11-pt-documents/README.md), [2026-11-pt-d2](../2026-11-pt-d2/README.md) and [2026-11-pt-d3](../2026-11-pt-d3/README.md).
 2. **`pt-d7`'s evidence does not quote the date of effect.** Its `household-income` requirement already carries five passages, the limit, so it quotes article 3.º of the decree (the amount) and not article 7.º (1 January 2027), which the other three routes quote. The date is the version's `effectiveFrom`, not a value of the item.
 3. **A request filed in 2026 and decided in 2027.** No text read says which year's wage applies; a version is picked by the date of the evaluation.
 4. **The mainland wage.** The decree applies to mainland Portugal (article 2.º, as in 2025); Madeira and the Azores set higher regional wages. The routes use the mainland amount, as the versions before did: Portaria n.º 1563/2007 points to the wage of the Código do Trabalho, and no text read ties a visa's means to the region where the applicant will live.
