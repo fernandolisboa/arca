@@ -223,7 +223,7 @@ describe('vault routes (spec 0005, R2)', () => {
   it.each([
     ['POST', '/vault', setUpBody],
     ['GET', '/vault/envelopes', undefined],
-    ['POST', '/vault/envelopes', { credentialId, ciphertext: sealed }],
+    ['POST', '/vault/envelopes', { recipient, credentialId, ciphertext: sealed }],
   ] as const)('answers 403 to %s %s outside a vault_unlock window', async (method, path, body) => {
     const { call, calls } = setup({ unlocked: false });
     const response = await call(method, path, body);
@@ -275,12 +275,20 @@ describe('vault routes (spec 0005, R2)', () => {
   it.each([
     ['added', 200],
     ['no_vault', 404],
+    ['vault_changed', 409],
     ['unknown_passkey', 400],
   ] as const)('answers an %s passkey envelope with %i', async (outcome, status) => {
     const { call, calls } = setup({ added: outcome });
-    const body = { credentialId, ciphertext: sealed };
+    const body = { recipient, credentialId, ciphertext: sealed };
     expect((await call('POST', '/vault/envelopes', body)).status).toBe(status);
     expect(calls).toEqual([['addEnvelope', owner.accountId, body]]);
+  });
+
+  it('refuses a passkey envelope that does not name its recipient', async () => {
+    const { call, calls } = setup();
+    const body = { credentialId, ciphertext: sealed };
+    expect((await call('POST', '/vault/envelopes', body)).status).toBe(400);
+    expect(calls).toEqual([]);
   });
 
   it("deletes a revoked passkey's envelope before the passkey", async () => {

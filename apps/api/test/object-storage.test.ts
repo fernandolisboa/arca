@@ -150,6 +150,7 @@ describe('the document limits', () => {
   it("let the largest replace fit the step-up's caps (spec 0003, R5)", async () => {
     const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
     const action = await replaceDocumentsAction({
+      recipient: `age1pq1${'q'.repeat(2093)}`,
       recipients: Array.from({ length: maxDocumentRecipients }, (_, index) => id(index)),
       documents: Array.from({ length: maxDocumentBatch }, (_, index) => ({
         documentId: id(100 + index),

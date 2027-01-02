@@ -568,6 +568,7 @@ describe('document countries', () => {
     });
     const body = randomBytes(32);
     const started = await documents.replace(accountId, {
+      recipient,
       recipients: [],
       documents: [{ documentId, size: body.length, sha256: sha256Of(body), label: newLabel }],
     });
@@ -700,6 +701,7 @@ describe('replacing, sharing and deleting documents (spec 0005, R4)', () => {
     bodies: readonly (readonly [string, Uint8Array])[],
   ) {
     return documents.replace(accountId, {
+      recipient,
       recipients: [...recipients].sort(),
       documents: bodies.map(([documentId, body]) => ({
         documentId,
@@ -823,6 +825,7 @@ describe('replacing, sharing and deleting documents (spec 0005, R4)', () => {
     ).toBe('over_quota');
     expect(
       await documents.replace(accountId, {
+        recipient,
         recipients: [],
         documents: [{ documentId, size: left + 1, sha256, label }],
       }),
@@ -830,10 +833,27 @@ describe('replacing, sharing and deleting documents (spec 0005, R4)', () => {
     expect(await replacementOf(documentId)).toEqual(earlier);
     expect(
       typeof (await documents.replace(accountId, {
+        recipient,
         recipients: [],
         documents: [{ documentId, size: left, sha256, label }],
       })),
     ).toBe('object');
+  });
+
+  it('refuses ciphertext encrypted to a vault another device replaced, keeping the old one', async () => {
+    const accountId = await owner();
+    const documentId = await confirmed(accountId);
+    await testDatabase.asAdmin(async (client) => {
+      await client.query(`UPDATE vault.recipient SET rotated_at = now() WHERE account_id = $1`, [
+        accountId,
+      ]);
+      await client.query(
+        `INSERT INTO vault.recipient (account_id, recipient) VALUES ($1, 'age1pq1zzzz')`,
+        [accountId],
+      );
+    });
+    expect(await replacing(accountId, [], [[documentId, randomBytes(30)]])).toBe('vault_changed');
+    expect(await replacementOf(documentId)).toBeUndefined();
   });
 
   it('discards an earlier replacement still unconfirmed when a new one is approved', async () => {

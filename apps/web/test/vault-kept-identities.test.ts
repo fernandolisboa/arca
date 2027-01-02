@@ -1,0 +1,238 @@
+import type { VaultEnvelopesResponse } from '@arca/api-contract/client';
+import { routes } from '@arca/api-contract/client';
+import { EnvelopeNotSealedError, type KeyStorage } from '@arca/platform';
+import {
+  generateVaultIdentity,
+  joinIdentities,
+  recipientOf,
+  splitIdentities,
+  type VaultIdentity,
+} from '@arca/vault';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { base64url, fromBase64url } from '../src/base64url.js';
+import { lockVault, unlockedVault, type UnlockedVault } from '../src/vault-session.js';
+import {
+  confirmVaultSecret,
+  replaceVaultSecret,
+  rotateVault,
+  unlockVault,
+  type NewSecret,
+  type VaultDevice,
+} from '../src/vault.js';
+
+const respond = vi.hoisted(() => {
+  const respond = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+  // The API client keeps the fetch it finds when it loads.
+  vi.stubGlobal('fetch', respond);
+  return respond;
+});
+vi.mock('@arca/vault', async (original) => ({
+  ...(await original<typeof import('@arca/vault')>()),
+  // Without scrypt's seconds of work.
+  sealRecoveryEnvelope: (identity: Uint8Array) => Promise.resolve(identity),
+  openRecoveryEnvelope: (envelope: Uint8Array) => Promise.resolve(envelope),
+}));
+vi.mock('../src/step-up.js', async () => {
+  const { api } = await import('../src/api.js');
+  return {
+    openVaultWindow: () => Promise.resolve('synthetic-credential'),
+    approvedWith: () => Promise.resolve({ client: api, credentialId: 'synthetic-credential' }),
+  };
+});
+vi.mock('../src/sharing.js', () => ({
+  checkedView: () => Promise.resolve({}),
+  rotatedSharingState: () => Promise.resolve(null),
+}));
+
+const accountId = '00000000-0000-4000-8000-000000000001';
+const currentId = '00000000-0000-4000-8000-00000000000a';
+const rotatedId = '00000000-0000-4000-8000-00000000000b';
+const screen = { signal: new AbortController().signal, onUnanswered: () => undefined };
+
+/** What the device keeps, and what it kept when each request was sent. */
+let wrapped: Uint8Array | undefined;
+let sent: { path: string; body: unknown; wrapped: VaultIdentity[] }[];
+let kept: VaultEnvelopesResponse;
+const identities = () => (wrapped === undefined ? [] : splitIdentities(wrapped));
+
+const keyStorage: KeyStorage = {
+  store: (_, secret) => {
+    wrapped = secret;
+    return Promise.resolve('stored');
+  },
+  load: () =>
+    Promise.resolve(
+      wrapped === undefined ? { status: 'not stored' } : { status: 'stored', secret: wrapped },
+    ),
+  forget: () => {
+    wrapped = undefined;
+    return Promise.resolve();
+  },
+};
+
+const device = (prf: boolean): VaultDevice => ({
+  passkeys: {} as VaultDevice['passkeys'],
+  envelopes: {
+    seal: (identity, credentialId) =>
+      prf
+        ? Promise.resolve({ credentialId, bytes: identity })
+        : Promise.reject(new EnvelopeNotSealedError('prf_unavailable')),
+    open: ({ bytes }) => Promise.resolve(bytes as VaultIdentity),
+  },
+  keyStorage,
+  relyingPartyId: 'example.test',
+});
+
+const recovery = (recipientId: string, identity: VaultIdentity) => ({
+  recipientId,
+  kind: 'recovery' as const,
+  credentialId: null,
+  ciphertext: base64url(new Uint8Array(identity)),
+});
+const passkey = (recipientId: string, identity: VaultIdentity) => ({
+  ...recovery(recipientId, identity),
+  kind: 'passkey_prf' as const,
+  credentialId: 'synthetic-credential',
+});
+
+let old: VaultIdentity;
+let current: VaultIdentity;
+let vault: UnlockedVault;
+
+beforeEach(async () => {
+  onTestFinished(lockVault);
+  [old, current] = await Promise.all([generateVaultIdentity(), generateVaultIdentity()]);
+  const recipient = await recipientOf(current);
+  kept = {
+    recipients: [
+      { id: rotatedId, recipient: await recipientOf(old), current: false },
+      { id: currentId, recipient, current: true },
+    ],
+    envelopes: [recovery(rotatedId, old), recovery(currentId, current)],
+  };
+  vault = { accountId, recipient, identity: current, retained: [old] };
+  wrapped = undefined;
+  sent = [];
+  respond.mockImplementation((url, init) => {
+    const path = new URL(url, 'https://example.test').pathname.replace(/^\/v1/, '');
+    if (init?.method !== undefined && init.method.toUpperCase() !== 'GET') {
+      const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
+      sent.push({ path, body, wrapped: identities() });
+    }
+    return Promise.resolve(Response.json(path === routes.vaultEnvelopes.path ? kept : {}));
+  });
+});
+
+const sentTo = (path: string) => sent.find((request) => request.path === path);
+
+const rotation = (prf: boolean) => rotateVault(device(prf), vault, screen);
+const reseal = (prf: boolean) => replaceVaultSecret(device(prf), vault, screen);
+
+describe('a new secret nobody confirmed keeping yet (#666)', () => {
+  it('without PRF, a rotation is sent with every identity already wrapped', async () => {
+    wrapped = joinIdentities([current]);
+    const made = await rotation(false);
+    const next = unlockedVault()?.identity;
+    expect(sentTo('/vault/rotate')?.wrapped).toEqual([next, current, old]);
+
+    await confirmVaultSecret(device(false), accountId, made);
+    expect(identities()).toEqual([next]);
+  });
+
+  it('keeps the identity of an earlier rotation that may still be stored', async () => {
+    const late = await generateVaultIdentity();
+    wrapped = joinIdentities([late, current]);
+    await rotation(false);
+    expect(identities()).toContainEqual(late);
+  });
+
+  it('without PRF, a re-seal is sent with every identity already wrapped', async () => {
+    wrapped = joinIdentities([current]);
+    const made = await reseal(false);
+    expect(sentTo('/vault/recovery-envelopes')?.wrapped).toEqual([current, old]);
+    await confirmVaultSecret(device(false), accountId, made);
+    expect(identities()).toEqual([current]);
+  });
+
+  it.each([
+    ['rotation', rotation],
+    ['re-seal', reseal],
+  ])('with PRF, a %s wraps nothing when the passkey opens every identity', async (_, make) => {
+    kept.envelopes.push(passkey(rotatedId, old), passkey(currentId, current));
+    await make(true);
+    expect(wrapped).toBeUndefined();
+  });
+
+  it('with PRF, wraps what the passkey does not open, only until the secret is kept', async () => {
+    kept.envelopes.push(passkey(currentId, current));
+    const made: NewSecret = await rotation(true);
+    expect(sentTo('/vault/rotate')?.wrapped).toContainEqual(old);
+    await confirmVaultSecret(device(true), accountId, made);
+    expect(wrapped).toBeUndefined();
+  });
+
+  it('drops nothing when another secret took its place', async () => {
+    const made = await rotation(false);
+    const before = identities();
+    respond.mockResolvedValue(Response.json({ error: { code: 'vault_changed' } }, { status: 409 }));
+    expect(await confirmVaultSecret(device(false), accountId, made)).toBe(false);
+    expect(identities()).toEqual(before);
+  });
+});
+
+describe('an unlock', () => {
+  it.each([
+    ['without PRF', false],
+    ['with PRF', true],
+  ])('%s opens the replaced identities the device keeps wrapped', async (_, prf) => {
+    if (prf) kept.envelopes.push(passkey(currentId, current));
+    wrapped = joinIdentities([current, old]);
+    expect(await unlockVault(device(prf), accountId)).toBeUndefined();
+    expect(unlockedVault()).toEqual(vault);
+  });
+
+  it('opens the identity still current when the rotation was never stored', async () => {
+    wrapped = joinIdentities([await generateVaultIdentity(), current, old]);
+    expect(await unlockVault(device(false), accountId)).toBeUndefined();
+    expect(unlockedVault()).toEqual(vault);
+  });
+
+  it('opens no replaced identity while one is missing, so the screen still offers them', async () => {
+    const older = await generateVaultIdentity();
+    kept.recipients.push({
+      id: '00000000-0000-4000-8000-00000000000c',
+      recipient: await recipientOf(older),
+      current: false,
+    });
+    wrapped = joinIdentities([current, old]);
+    await unlockVault(device(false), accountId);
+    expect(unlockedVault()?.retained).toEqual([]);
+  });
+
+  it('keeps a replaced identity until the secret opens the vault', async () => {
+    wrapped = joinIdentities([old]);
+    const needed = await unlockVault(device(false), accountId);
+    expect(identities()).toEqual([old]);
+    await needed?.openWithSecret('secret');
+    expect(identities()).toEqual([current]);
+  });
+
+  it('forgets an identity of no kept recipient', async () => {
+    wrapped = joinIdentities([await generateVaultIdentity()]);
+    expect(await unlockVault(device(false), accountId)).toBeDefined();
+    expect(wrapped).toBeUndefined();
+  });
+
+  it('with the secret, seals for the passkey naming the recipient and keeps nothing wrapped', async () => {
+    wrapped = joinIdentities([old]);
+    const needed = await unlockVault(device(true), accountId);
+    await needed?.openWithSecret('secret');
+    const body = sentTo('/vault/envelopes')?.body as {
+      recipient: string;
+      ciphertext: string;
+    };
+    expect(body.recipient).toBe(vault.recipient);
+    expect(fromBase64url(body.ciphertext)).toEqual(new Uint8Array(current));
+    expect(wrapped).toBeUndefined();
+  });
+});

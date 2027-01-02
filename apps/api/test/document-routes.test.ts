@@ -49,6 +49,7 @@ const relative = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const cousin = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a';
 const otherDocument = 'c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e6f';
 const replaceBody = {
+  recipient,
   recipients: [relative, cousin],
   documents: [
     { documentId, size: 2048, sha256, label },
@@ -396,6 +397,7 @@ describe('replacing documents (spec 0005, R4)', () => {
           action: 'replaceDocuments',
           targets: [documentId, otherDocument],
           fields: {
+            recipient,
             recipients: `${relative},${cousin}`,
             objects: `2048:${sha256}:${labelSha256},10:${sha256}:${labelSha256}`,
           },
@@ -416,6 +418,7 @@ describe('replacing documents (spec 0005, R4)', () => {
 
   it.each([
     ['not_found' as const, 404, 'not_found'],
+    ['vault_changed' as const, 409, 'vault_changed'],
     ['not_linked' as const, 409, 'not_linked'],
     ['over_quota' as const, 409, 'document_quota'],
   ])('answers %s with %i', async (replaced, status, code) => {
@@ -430,6 +433,7 @@ describe('replacing documents (spec 0005, R4)', () => {
 
   it.each([
     ['recipients out of order', { ...replaceBody, recipients: [cousin, relative] }],
+    ['no recipient of the owner', { ...replaceBody, recipient: undefined }],
     ['a recipient twice', { ...replaceBody, recipients: [relative, relative] }],
     [
       'too many recipients',

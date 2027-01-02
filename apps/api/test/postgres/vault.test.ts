@@ -381,44 +381,47 @@ describe('vault envelopes (spec 0005, R2)', () => {
     );
   });
 
+  const addEnvelope = (
+    owner: Account,
+    recipient: string,
+    { credentialId = credentialOf(owner, 1), ciphertext = sealed() } = {},
+  ) => vault.addEnvelope(owner.accountId, { recipient, credentialId, ciphertext });
+
   it("adds a passkey's envelope for the current recipient and keeps one already there", async () => {
     const owner = await fixtures.account(2);
-    expect(
-      await vault.addEnvelope(owner.accountId, {
-        credentialId: credentialOf(owner, 1),
-        ciphertext: sealed(),
-      }),
-    ).toBe('no_vault');
-    await setUp(owner);
+    expect(await addEnvelope(owner, recipientText())).toBe('no_vault');
+    const { recipient } = await setUp(owner);
     const first = sealed();
-    expect(
-      await vault.addEnvelope(owner.accountId, {
-        credentialId: credentialOf(owner, 1),
-        ciphertext: first,
-      }),
-    ).toBe('added');
-    expect(
-      await vault.addEnvelope(owner.accountId, {
-        credentialId: credentialOf(owner, 1),
-        ciphertext: sealed(),
-      }),
-    ).toBe('added');
+    expect(await addEnvelope(owner, recipient, { ciphertext: first })).toBe('added');
+    expect(await addEnvelope(owner, recipient)).toBe('added');
     const found = await vault.envelopes(owner.accountId);
     expect(
       found?.envelopes.filter(({ credentialId }) => credentialId === credentialOf(owner, 1)),
     ).toEqual([expect.objectContaining({ ciphertext: first })]);
   });
 
+  it('refuses an envelope for a vault another device rotated or reset (#666)', async () => {
+    const owner = await fixtures.account(2);
+    const { recipient } = await setUp(owner);
+    const next = await identity(owner, await currentId(owner));
+    await vault.rotate(owner.accountId, next);
+    expect(await addEnvelope(owner, recipient)).toBe('vault_changed');
+    await vault.reset(owner.accountId, { recipient: next.recipient });
+    await setUp(owner);
+    expect(await addEnvelope(owner, next.recipient)).toBe('vault_changed');
+    const found = await vault.envelopes(owner.accountId);
+    expect(found?.envelopes.map(({ credentialId }) => credentialId)).not.toContain(
+      credentialOf(owner, 1),
+    );
+  });
+
   it("refuses to add an envelope for another account's passkey", async () => {
     const owner = await fixtures.account(1);
     const stranger = await fixtures.account(1);
-    await setUp(owner);
-    expect(
-      await vault.addEnvelope(owner.accountId, {
-        credentialId: credentialOf(stranger),
-        ciphertext: sealed(),
-      }),
-    ).toBe('unknown_passkey');
+    const { recipient } = await setUp(owner);
+    expect(await addEnvelope(owner, recipient, { credentialId: credentialOf(stranger) })).toBe(
+      'unknown_passkey',
+    );
   });
 });
 

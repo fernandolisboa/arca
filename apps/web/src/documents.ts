@@ -275,6 +275,7 @@ export async function replaceDocuments(
     replaced.push({ document, label, bytes, sha256 });
   }
   const request = {
+    recipient: vault.recipient,
     recipients: sharedWith.map(({ accountId }) => accountId).sort(),
     documents: await Promise.all(
       replaced.map(async ({ document, label, bytes, sha256 }) => ({

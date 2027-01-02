@@ -362,6 +362,7 @@ test('keeps documents encrypted on the server, and changes one only after a vaul
   const replace = await page.request.post(`${databaseServer.origin}/v1/vault/documents/replace`, {
     headers: { origin: databaseServer.origin },
     data: {
+      recipient: `age1pq1${'q'.repeat(80)}`,
       recipients: [],
       documents: [{ documentId, size: 64, sha256: 'A'.repeat(43), label: 'AAAA' }],
     },
@@ -1061,6 +1062,59 @@ test('after a rotation and a reload, opens the old key so a new kit can re-seal 
   await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
   expect(await keepSecret(page)).not.toBe(rotated);
   expect(problems).toEqual([]);
+});
+
+test('without PRF, a page lost during a rotation loses neither key nor document', async ({
+  page,
+}) => {
+  const problems = watchProblems(page);
+  const credential = newCredential();
+  const { userId, email } = await seedAccount(credential, undefined, { confirmed: true });
+  await virtualAuthenticator(page, credential, { userId });
+  await signIn(page, email);
+  await openVaultPage(page);
+  const { secret: old } = await setUp(page);
+  await addFile(page, 'certidao-exemplo.txt', 'synthetic birth certificate');
+  const document = page.getByRole('list', { name: 'Documentos' }).getByRole('listitem');
+  const loseThePage = async () => {
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.reload();
+    await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  };
+
+  // The server stores the rotation, and the page is gone before it hears so.
+  const stored = Promise.withResolvers<undefined>();
+  await page.route('**/v1/vault/rotate', async (route) => {
+    await route.fetch();
+    stored.resolve(undefined);
+  });
+  await page.getByRole('button', { name: 'Trocar a chave do cofre' }).click();
+  await stored.promise;
+  await page.unroute('**/v1/vault/rotate');
+  await loseThePage();
+  await page.getByRole('button', { name: 'Deixar para depois' }).click();
+  expect(await downloaded(page, document)).toBe('synthetic birth certificate');
+
+  // Then again, with the new secret on screen and nobody having kept it.
+  await page.getByRole('button', { name: 'Trocar a chave do cofre' }).click();
+  await expect(page.getByRole('group', { name: 'Segredo de recuperação do cofre' })).toBeVisible(
+    scrypt,
+  );
+  await loseThePage();
+  await page.getByRole('button', { name: 'Criar o novo segredo' }).click();
+  const secret = await keepSecret(page);
+  expect(secret).not.toBe(old);
+  await page.getByRole('button', { name: 'Passar para a chave nova' }).click();
+  await expect(page.getByText('Pronto, seus documentos já usam a chave nova.')).toBeVisible();
+
+  await signOutAndIn(page, email);
+  await openVaultPage(page);
+  await page.getByRole('button', { name: 'Abrir o cofre' }).click();
+  await page.getByLabel('Segredo de recuperação do cofre').fill(secret);
+  await page.getByRole('button', { name: 'Abrir com o segredo' }).click();
+  await expect(opened(page)).toBeVisible(scrypt);
+  expect(await downloaded(page, document)).toBe('synthetic birth certificate');
+  expect(withoutCutConnections(problems)).toEqual([]);
 });
 
 test('a new kit can wait once it needs an old key that only the lost kit opens', async ({

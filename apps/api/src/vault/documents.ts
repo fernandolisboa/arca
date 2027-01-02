@@ -22,7 +22,7 @@ export type DocumentCreated =
 export type CountryChanged = 'changed' | 'not_found' | 'unknown_country';
 export type UploadConfirmed = 'confirmed' | 'not_found' | 'not_uploaded' | 'mismatch';
 export type ReplacementStarted =
-  ReplaceDocumentsResponse | 'not_found' | 'not_linked' | 'over_quota';
+  ReplaceDocumentsResponse | 'not_found' | 'vault_changed' | 'not_linked' | 'over_quota';
 export type ReplacementOutcome = ConfirmReplacementsResponse['results'][number]['outcome'];
 
 /** Documents in the vault (spec 0005, R4): metadata here, ciphertext in the object store. */
@@ -52,7 +52,8 @@ export interface DocumentRequests {
   readonly downloadUrl: (accountId: string, documentId: string) => Promise<string | undefined>;
   /**
    * Approves new ciphertext for the account's confirmed documents, encrypted to these linked
-   * accounts, replacing any replacement still unconfirmed; all of them or none.
+   * accounts, replacing any replacement still unconfirmed; all of them or none, and
+   * `vault_changed` when they are encrypted to a recipient a rotation or reset replaced.
    */
   readonly replace: (
     accountId: string,
@@ -185,15 +186,22 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
     ).rows[0];
 
   /**
-   * The current recipient, locked: the lock queues the account's creates and replaces, so the
-   * quota holds, and orders them with a vault reset, which takes it before checking for documents.
+   * Locks the current recipient and says whether it is the one named: the lock queues the
+   * account's creates and replaces, so the quota holds, and orders them with a vault reset, which
+   * takes it before checking for documents.
    */
-  const lockCurrentRecipient = async (tx: Transaction, accountId: string) =>
-    (
+  const lockRecipient = async (tx: Transaction, accountId: string, named: string) => {
+    const [held] = (
       await tx.execute<{ recipient: string }>(sql`
         SELECT recipient FROM vault.recipient
          WHERE account_id = ${accountId} AND rotated_at IS NULL FOR UPDATE`)
-    ).rows[0]?.recipient;
+    ).rows;
+    if (held !== undefined) return held.recipient === named ? 'current' : 'vault_changed';
+    // The lock may have waited for a rotation, whose new recipient that query cannot see.
+    const rotated = await tx.execute<{ id: string }>(sql`
+      SELECT id FROM vault.recipient WHERE account_id = ${accountId} LIMIT 1`);
+    return rotated.rows.length > 0 ? 'vault_changed' : 'no_vault';
+  };
 
   /** Documents and bytes held, replacements included, leaving out the replacements of `except`. */
   const usage = async (tx: Transaction, accountId: string, except: readonly string[] = []) => {
@@ -345,18 +353,12 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
         if (country !== undefined && !knownCountries.has(country)) {
           return 'unknown_country' as const;
         }
-        const current = await lockCurrentRecipient(tx, accountId);
-        if (current === undefined) {
-          // The lock may have waited for a rotation, whose new recipient that query cannot see.
-          const rotated = await tx.execute<{ id: string }>(sql`
-            SELECT id FROM vault.recipient WHERE account_id = ${accountId} LIMIT 1`);
-          return rotated.rows.length > 0 ? ('vault_changed' as const) : ('no_vault' as const);
-        }
-        if (current !== recipient) return 'vault_changed' as const;
-        const held = await usage(tx, accountId);
+        const held = await lockRecipient(tx, accountId, recipient);
+        if (held !== 'current') return held;
+        const used = await usage(tx, accountId);
         if (
-          held.documents >= documentQuota.documents ||
-          held.bytes + BigInt(size) > BigInt(documentQuota.bytes)
+          used.documents >= documentQuota.documents ||
+          used.bytes + BigInt(size) > BigInt(documentQuota.bytes)
         ) {
           return 'over_quota' as const;
         }
@@ -482,11 +484,12 @@ export function createDocuments({ db, storage, audit, countries }: DocumentSetti
       return objectKey === undefined ? undefined : storage.downloadUrl(objectKey);
     },
 
-    async replace(accountId, { recipients, documents }) {
+    async replace(accountId, { recipient, recipients, documents }) {
       const ids = documents.map(({ documentId }) => documentId);
       const discarded: string[] = [];
       const outcome = await asAccount(accountId, async (tx): Promise<ReplacementStarted> => {
-        if ((await lockCurrentRecipient(tx, accountId)) === undefined) return 'not_found';
+        const locked = await lockRecipient(tx, accountId, recipient);
+        if (locked !== 'current') return locked === 'no_vault' ? 'not_found' : locked;
         const owned = await tx.execute<{ id: string }>(sql`
           SELECT id FROM vault.document
            WHERE owner_id = ${accountId} AND confirmed_at IS NOT NULL AND id IN ${listOf(ids)}

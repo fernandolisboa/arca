@@ -14,11 +14,8 @@ export function lengthPrefixed(parts: readonly Uint8Array[]): Uint8Array<ArrayBu
   return joined;
 }
 
-/** Splits what `lengthPrefixed` joined into exactly `count` parts, or returns undefined. */
-export function splitLengthPrefixed(
-  bytes: Uint8Array,
-  count: number,
-): Uint8Array<ArrayBuffer>[] | undefined {
+/** Splits what `lengthPrefixed` joined, or returns undefined. */
+export function splitLengthPrefixed(bytes: Uint8Array): Uint8Array<ArrayBuffer>[] | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const parts: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
@@ -30,7 +27,7 @@ export function splitLengthPrefixed(
     parts.push(bytes.slice(start, start + length));
     offset = start + length;
   }
-  return parts.length === count ? parts : undefined;
+  return parts;
 }
 
 export const utf8 = {

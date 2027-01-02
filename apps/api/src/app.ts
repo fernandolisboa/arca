@@ -1147,6 +1147,7 @@ export function createApp({
     const sealed = addVaultEnvelope.body.parse(await c.req.json());
     const outcome = await vault.addEnvelope(current.accountId, sealed);
     if (outcome === 'no_vault') return fail(c, 'not_found', 404);
+    if (outcome === 'vault_changed') return fail(c, 'vault_changed', 409);
     if (outcome === 'unknown_passkey') return fail(c, 'invalid_request', 400);
     return c.json({}, 200);
   });
@@ -1323,6 +1324,7 @@ export function createApp({
     }
     const outcome = await documents.replace(current.accountId, request);
     if (outcome === 'not_found') return fail(c, 'not_found', 404);
+    if (outcome === 'vault_changed') return fail(c, 'vault_changed', 409);
     if (outcome === 'not_linked') return fail(c, 'not_linked', 409);
     if (outcome === 'over_quota') return fail(c, 'document_quota', 409);
     return c.json(outcome, 200);

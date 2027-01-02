@@ -1,8 +1,10 @@
 export {
   generateVaultIdentity,
   InvalidVaultIdentity,
+  joinIdentities,
   recipientFingerprint,
   recipientOf,
+  splitIdentities,
   type VaultIdentity,
 } from './identity.js';
 export {

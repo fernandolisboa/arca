@@ -32,6 +32,8 @@ u32be(32)  share key               (32 random bytes)
 - an identity that is not an upper-case Bech32 `AGE-SECRET-KEY-PQ-1…` string holding 32 bytes;
 - a share key of any length other than 32 bytes.
 
+A device that keeps identities wrapped in its own storage may keep several in one secret: the serialized identities one after the other, so their fields come in threes and one identity alone is unchanged. Each is checked as above. An envelope always holds exactly one.
+
 ## Envelopes
 
 An envelope is an age file whose plaintext is the serialized identity.
